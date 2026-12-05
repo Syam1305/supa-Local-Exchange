@@ -222,7 +222,7 @@ void main() {
   );
 
   test(
-    'LocalityPresets.closestHubFor maps owned area labels and Android manifests forbid location/SMS permissions',
+    'LocalityPresets.closestHubFor maps owned area labels and Android manifests declare minimal foreground-only permissions',
     () {
       final hub = LocalityPresets.closestHubFor('Koramangala 4th Block');
       expect(hub.id, 'blr_koramangala');
@@ -236,12 +236,15 @@ void main() {
       final combined = '$mainManifest\n$debugManifest';
 
       expect(combined, contains('android.permission.INTERNET'));
+      expect(combined, contains('android.permission.ACCESS_COARSE_LOCATION'));
+      expect(combined, contains('android.permission.ACCESS_FINE_LOCATION'));
       expect(combined, contains('com.google.android.geo.API_KEY'));
-      expect(combined, isNot(contains('ACCESS_FINE_LOCATION')));
-      expect(combined, isNot(contains('ACCESS_COARSE_LOCATION')));
       expect(combined, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
       expect(combined, isNot(contains('READ_SMS')));
+      expect(combined, isNot(contains('SEND_SMS')));
       expect(combined, isNot(contains('READ_CONTACTS')));
+      expect(combined, isNot(contains('WRITE_EXTERNAL_STORAGE')));
+      expect(combined, isNot(contains('MANAGE_EXTERNAL_STORAGE')));
     },
   );
 

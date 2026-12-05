@@ -9,12 +9,14 @@ import '../../../../core/money/paise_formatter.dart';
 import '../../../intents/domain/liquidity_intent.dart';
 import '../../../intents/domain/locality_presets.dart';
 import '../../../intents/presentation/widgets/intent_status_badge.dart';
+import '../../data/device_location_service.dart';
 import '../../domain/compatible_intent_match.dart';
 import '../../domain/discovery_zone_cluster.dart';
+import '../user_location_controller.dart';
 import 'discovery_candidate_action_bar.dart';
 
 /// Builder hook used by [DiscoveryMapView] so widget tests can exercise marker
-/// taps, clustering, and map defaults without requiring a live GPU map view.
+/// taps, clustering, My Location gating, and defaults without a live GPU map.
 typedef DiscoveryMapCanvasBuilder =
     Widget Function({
       required BuildContext context,
@@ -22,19 +24,24 @@ typedef DiscoveryMapCanvasBuilder =
       required double initialZoom,
       required List<DiscoveryZoneCluster> clusters,
       required String? selectedZoneKey,
+      required bool myLocationEnabled,
       required void Function(DiscoveryZoneCluster cluster) onClusterTap,
       required VoidCallback onMapTap,
       required void Function(GoogleMapController controller) onMapCreated,
     });
 
-/// Default production builder rendering the interactive Google Map with GPS,
-/// MyLocation button, and navigation map-toolbar strictly disabled.
+/// Default production builder rendering the interactive Google Map.
+///
+/// [myLocationEnabled] remains strictly `false` until the user explicitly taps
+/// the My Location control and grants foreground location consent; Google's
+/// built-in MyLocationButton and navigation toolbar always stay disabled.
 Widget defaultDiscoveryMapCanvasBuilder({
   required BuildContext context,
   required LocalityPreset centerHub,
   required double initialZoom,
   required List<DiscoveryZoneCluster> clusters,
   required String? selectedZoneKey,
+  required bool myLocationEnabled,
   required void Function(DiscoveryZoneCluster cluster) onClusterTap,
   required VoidCallback onMapTap,
   required void Function(GoogleMapController controller) onMapCreated,
@@ -90,9 +97,10 @@ Widget defaultDiscoveryMapCanvasBuilder({
     ),
     markers: markers,
     circles: circles,
-    // Privacy & boundary guarantees: never request/display GPS or directions.
-    myLocationEnabled: false,
+    // Controlled strictly by explicit user consent; never auto-enabled.
+    myLocationEnabled: myLocationEnabled,
     myLocationButtonEnabled: false,
+    // Keep external Google Maps navigation/directions disabled.
     mapToolbarEnabled: false,
     compassEnabled: true,
     zoomControlsEnabled: true,
@@ -105,7 +113,8 @@ final discoveryMapCanvasBuilderProvider = Provider<DiscoveryMapCanvasBuilder>(
   (ref) => defaultDiscoveryMapCanvasBuilder,
 );
 
-/// Interactive neighborhood discovery map displaying clustered ~1 km zone pins.
+/// Interactive neighborhood discovery map displaying clustered ~1 km zone pins
+/// and an opt-in foreground My Location control.
 class DiscoveryMapView extends ConsumerStatefulWidget {
   const DiscoveryMapView({
     super.key,
@@ -115,6 +124,7 @@ class DiscoveryMapView extends ConsumerStatefulWidget {
     required this.eligibleMyIntents,
     required this.selectedIntentId,
     required this.onSwitchToList,
+    this.hasLoaded = true,
     this.hasMore = false,
     this.isLoadingMore = false,
     this.onLoadMore,
@@ -126,6 +136,7 @@ class DiscoveryMapView extends ConsumerStatefulWidget {
   final List<LiquidityIntent> eligibleMyIntents;
   final String? selectedIntentId;
   final VoidCallback onSwitchToList;
+  final bool hasLoaded;
   final bool hasMore;
   final bool isLoadingMore;
   final VoidCallback? onLoadMore;
@@ -139,11 +150,17 @@ class DiscoveryMapView extends ConsumerStatefulWidget {
     return 11.2;
   }
 
+  /// Readable zoom level when the user centers the camera on their device.
+  static double zoomForPrecision(LocationPrecisionLevel level) {
+    return level == LocationPrecisionLevel.approximate ? 13.8 : 15.0;
+  }
+
   @override
   ConsumerState<DiscoveryMapView> createState() => _DiscoveryMapViewState();
 }
 
-class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
+class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView>
+    with WidgetsBindingObserver {
   GoogleMapController? _mapController;
   Timer? _initTimeoutTimer;
   bool _mapInitialized = false;
@@ -155,11 +172,24 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initTimeoutTimer = Timer(const Duration(seconds: 6), () {
       if (mounted && !_mapInitialized) {
         setState(() => _mapInitTimedOut = true);
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    final controller = ref.read(userLocationProvider.notifier);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      controller.pauseForBackground();
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(controller.handleAppResumed());
+    }
   }
 
   @override
@@ -194,6 +224,7 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _initTimeoutTimer?.cancel();
     _mapController?.dispose();
     super.dispose();
@@ -210,48 +241,36 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
     }
   }
 
+  void _animateToUserLocation(UserLocationState locState) {
+    final snapshot = locState.currentLocation;
+    if (snapshot == null || _mapController == null) return;
+    final zoom = DiscoveryMapView.zoomForPrecision(locState.precisionLevel);
+    unawaited(
+      _mapController!.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: LatLng(snapshot.latitude, snapshot.longitude),
+            zoom: zoom,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final clusters = clusterDiscoveryCandidates(widget.items);
+    final locState = ref.watch(userLocationProvider);
+    final locController = ref.read(userLocationProvider.notifier);
 
-    if (clusters.isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            children: [
-              Icon(
-                Icons.map_outlined,
-                size: 40,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Coarse Map Zones Unavailable',
-                style: textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'The loaded results do not include coarse zone coordinates yet. Switch to List View to inspect every intent.',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                onPressed: widget.onSwitchToList,
-                icon: const Icon(Icons.view_list_rounded),
-                label: const Text('Switch to List View'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    ref.listen<UserLocationState>(userLocationProvider, (previous, next) {
+      if (next.recenterSequence != previous?.recenterSequence &&
+          next.currentLocation != null) {
+        _animateToUserLocation(next);
+      }
+    });
 
     final selectedCluster = _selectedZoneKey == null
         ? null
@@ -261,6 +280,8 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
           );
 
     final canvasBuilder = ref.watch(discoveryMapCanvasBuilderProvider);
+    final hasItemsWithoutCoords = widget.items.isNotEmpty && clusters.isEmpty;
+    final isEmptySearch = widget.hasLoaded && widget.items.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -284,7 +305,12 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  'Centered on ${widget.centerHub.areaLabel} • ~1 km zone pins only (no GPS or exact locations)',
+                  locState.shouldShowBlueDot
+                      ? locState.precisionLevel ==
+                                LocationPrecisionLevel.approximate
+                            ? 'Approximate device location active (local only, never shared) • Zone pins ~1 km'
+                            : 'Device location visible to you only (never uploaded) • Zone pins ~1 km'
+                      : 'Centered on ${widget.centerHub.areaLabel} • ~1 km zone pins only (no GPS or exact locations)',
                   style: textTheme.labelSmall?.copyWith(
                     color: colorScheme.onSecondaryContainer,
                   ),
@@ -293,9 +319,20 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
             ],
           ),
         ),
+        if (locState.errorMessage != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _LocationMessageCard(
+            state: locState,
+            onRetry: () => unawaited(locController.onMyLocationButtonPressed()),
+            onOpenAppSettings: () => unawaited(locController.openAppSettings()),
+            onOpenLocationSettings: () =>
+                unawaited(locController.openLocationSettings()),
+            onDismiss: locController.dismissMessage,
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         SizedBox(
-          height: selectedCluster != null ? 420 : 360,
+          height: selectedCluster != null ? 440 : 380,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.md),
             child: Stack(
@@ -309,6 +346,7 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
                     ),
                     clusters: clusters,
                     selectedZoneKey: _selectedZoneKey,
+                    myLocationEnabled: locState.shouldShowBlueDot,
                     onClusterTap: (cluster) {
                       setState(() {
                         _selectedZoneKey = cluster.zoneKey;
@@ -362,12 +400,61 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
                   ),
                 Positioned(
                   top: AppSpacing.sm,
+                  left: AppSpacing.sm,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.layers_outlined, size: 16),
+                        label: Text(
+                          '${widget.items.length} intent(s) • ${clusters.length} zone(s)',
+                        ),
+                      ),
+                      if (locState.shouldShowBlueDot) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        InputChip(
+                          key: const ValueKey<String>(
+                            'disable_my_location_chip',
+                          ),
+                          avatar: Icon(
+                            Icons.my_location_rounded,
+                            size: 16,
+                            color: colorScheme.primary,
+                          ),
+                          label: const Text('My Location On'),
+                          deleteButtonTooltipMessage: 'Turn off My Location',
+                          onDeleted: () => locController.disable(),
+                          onPressed: () => locController.disable(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Positioned(
+                  top: AppSpacing.sm,
                   right: AppSpacing.sm,
-                  child: Chip(
-                    avatar: const Icon(Icons.layers_outlined, size: 16),
-                    label: Text(
-                      '${widget.items.length} intent(s) • ${clusters.length} zone(s)',
-                    ),
+                  child: FloatingActionButton.small(
+                    key: const ValueKey<String>('my_location_button'),
+                    heroTag: null,
+                    tooltip: locState.shouldShowBlueDot
+                        ? 'Recenter on My Location'
+                        : 'My Location',
+                    onPressed: locState.isBusy
+                        ? null
+                        : () => unawaited(
+                            locController.onMyLocationButtonPressed(),
+                          ),
+                    child: locState.isBusy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            locState.shouldShowBlueDot
+                                ? Icons.my_location_rounded
+                                : Icons.location_searching_rounded,
+                          ),
                   ),
                 ),
                 if (selectedCluster != null)
@@ -390,6 +477,68 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
                         });
                       },
                     ),
+                  )
+                else if (isEmptySearch)
+                  Positioned(
+                    left: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                    bottom: AppSpacing.sm,
+                    child: Card(
+                      elevation: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'No Compatible Intents Found',
+                              style: textTheme.titleSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              'Try widening your radius band, adjusting your INR filter, or switching zones.',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            OutlinedButton.icon(
+                              onPressed: widget.onSwitchToList,
+                              icon: const Icon(Icons.view_list_rounded),
+                              label: const Text('Return to List & Filters'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else if (hasItemsWithoutCoords)
+                  Positioned(
+                    left: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                    bottom: AppSpacing.sm,
+                    child: Card(
+                      elevation: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Coarse Map Zones Unavailable for loaded results.',
+                                style: textTheme.bodySmall,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: widget.onSwitchToList,
+                              child: const Text('Switch to List View'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -408,6 +557,90 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _LocationMessageCard extends StatelessWidget {
+  const _LocationMessageCard({
+    required this.state,
+    required this.onRetry,
+    required this.onOpenAppSettings,
+    required this.onOpenLocationSettings,
+    required this.onDismiss,
+  });
+
+  final UserLocationState state;
+  final VoidCallback onRetry;
+  final VoidCallback onOpenAppSettings;
+  final VoidCallback onOpenLocationSettings;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    final String actionLabel;
+    final VoidCallback actionCallback;
+    switch (state.status) {
+      case UserLocationStatus.permissionPermanentlyDenied:
+        actionLabel = 'Open Settings';
+        actionCallback = onOpenAppSettings;
+        break;
+      case UserLocationStatus.serviceDisabled:
+        actionLabel = 'Location Settings';
+        actionCallback = onOpenLocationSettings;
+        break;
+      default:
+        actionLabel = 'Try Again';
+        actionCallback = onRetry;
+        break;
+    }
+
+    return Card(
+      color: colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.location_off_outlined,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    state.errorMessage ?? '',
+                    style: textTheme.bodySmall,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Dismiss location notice',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDismiss,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: actionCallback,
+                child: Text(actionLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

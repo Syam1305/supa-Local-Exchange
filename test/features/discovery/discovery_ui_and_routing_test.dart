@@ -271,13 +271,14 @@ void main() {
               required initialZoom,
               required clusters,
               required selectedZoneKey,
+              required myLocationEnabled,
               required onClusterTap,
               required onMapTap,
               required onMapCreated,
             }) {
               return Container(
                 color: Theme.of(context).colorScheme.surfaceContainerLowest,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(12, 72, 12, 12),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,

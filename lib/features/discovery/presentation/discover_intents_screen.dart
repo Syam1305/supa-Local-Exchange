@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/paise_formatter.dart';
 import '../../../core/widgets/lex_button.dart';
@@ -215,18 +213,14 @@ class _DiscoverIntentsScreenState extends ConsumerState<DiscoverIntentsScreen> {
                   message: discoveryState.errorMessage!,
                   onRetry: _runSearch,
                 )
-              else if (discoveryState.hasLoaded && discoveryState.items.isEmpty)
-                LexEmptyState(
+              else if (_viewMode == DiscoveryViewMode.list &&
+                  discoveryState.hasLoaded &&
+                  discoveryState.items.isEmpty)
+                const LexEmptyState(
                   icon: Icons.manage_search_rounded,
                   title: 'No Compatible Intents Found',
                   description:
                       'Try widening your radius band, adjusting your INR amount filter, or choosing another approximate city zone.',
-                  actionLabel: _viewMode == DiscoveryViewMode.map
-                      ? 'Return to List & Filters'
-                      : null,
-                  onAction: _viewMode == DiscoveryViewMode.map
-                      ? () => setState(() => _viewMode = DiscoveryViewMode.list)
-                      : null,
                 )
               else ...[
                 if (discoveryState.errorMessage != null) ...[
@@ -245,6 +239,7 @@ class _DiscoverIntentsScreenState extends ConsumerState<DiscoverIntentsScreen> {
                     items: discoveryState.items,
                     eligibleMyIntents: eligibleIntents,
                     selectedIntentId: effectiveIntentId,
+                    hasLoaded: discoveryState.hasLoaded,
                     hasMore: discoveryState.hasMore,
                     isLoadingMore: discoveryState.isLoadingMore,
                     onLoadMore: () =>
@@ -374,6 +369,7 @@ class _DiscoverIntentsScreenState extends ConsumerState<DiscoverIntentsScreen> {
               DropdownButtonFormField<String>(
                 key: ValueKey<String>(_selectedHub.id),
                 initialValue: _selectedHub.id,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Approximate City Zone',
                   prefixIcon: Icon(Icons.place_outlined),
@@ -382,7 +378,10 @@ class _DiscoverIntentsScreenState extends ConsumerState<DiscoverIntentsScreen> {
                     .map(
                       (hub) => DropdownMenuItem<String>(
                         value: hub.id,
-                        child: Text(hub.areaLabel),
+                        child: Text(
+                          hub.areaLabel,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(growable: false),
@@ -402,16 +401,32 @@ class _DiscoverIntentsScreenState extends ConsumerState<DiscoverIntentsScreen> {
             DropdownButtonFormField<int>(
               key: ValueKey<int>(_radiusMeters),
               initialValue: _radiusMeters,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Max Approximate Radius',
                 prefixIcon: Icon(Icons.radar_rounded),
               ),
               items: const [
-                DropdownMenuItem(value: 1000, child: Text('Within 1 km')),
-                DropdownMenuItem(value: 3000, child: Text('Within 3 km')),
-                DropdownMenuItem(value: 5000, child: Text('Within 5 km')),
-                DropdownMenuItem(value: 10000, child: Text('Within 10 km')),
-                DropdownMenuItem(value: 25000, child: Text('Within 25 km')),
+                DropdownMenuItem(
+                  value: 1000,
+                  child: Text('Within 1 km', overflow: TextOverflow.ellipsis),
+                ),
+                DropdownMenuItem(
+                  value: 3000,
+                  child: Text('Within 3 km', overflow: TextOverflow.ellipsis),
+                ),
+                DropdownMenuItem(
+                  value: 5000,
+                  child: Text('Within 5 km', overflow: TextOverflow.ellipsis),
+                ),
+                DropdownMenuItem(
+                  value: 10000,
+                  child: Text('Within 10 km', overflow: TextOverflow.ellipsis),
+                ),
+                DropdownMenuItem(
+                  value: 25000,
+                  child: Text('Within 25 km', overflow: TextOverflow.ellipsis),
+                ),
               ],
               onChanged: isLoading
                   ? null

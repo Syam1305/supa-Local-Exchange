@@ -1,6 +1,6 @@
 # LocalExchange — Non-Custodial Liquidity Matching & Coordination Platform
 
-> **Current Phase:** **Stage 3 Complete — Phone OTP Authentication** (Waiting for Stage 4 Approval; Identity Provisioning / `LEX-XXXXXX`, Profiles, Intents, Matching, Maps, Chat & Calling are not yet implemented)
+> **Current Phase:** **Stage 4 Complete (Phases 1–6) + Google Maps & Foreground My Location** — Identity Provisioning (`LEX-XXXXXX`), Profiles, Liquidity Intents, Coarse-Zone Discovery (List + Map + My Location), Match Requests & Allocations, and Lifecycle Expiry are implemented. Offline meetup confirmation, exchange completion, Realtime chat, LiveKit calling, disputes, and FCM push arrive in **Stage 5+**.
 
 LocalExchange is a **non-custodial, peer-to-peer liquidity discovery and coordination platform** designed for India. It connects individuals who have opposite physical cash and UPI liquidity needs so they can discover each other nearby, communicate privately, mutually agree on a public meeting location, and independently coordinate an offline exchange.
 
@@ -28,22 +28,24 @@ LocalExchange **MUST NOT**:
 |---|---|
 | Flutter SDK | `3.44.8` (`stable` channel, DevTools `2.57.0`) |
 | Dart SDK | `3.12.2` (`stable`) |
-| Primary Target | Android (`minSdk >= 24`, Kotlin/Gradle KTS) |
-| Secondary Scaffold | iOS (cleanly scaffolded for future build target) |
-| Supabase CLI / Docker | Local stack verified running by user (`env.dev.local.json` present) |
+| Primary Target | Android (`minSdk >= 24`, Kotlin/Gradle KTS, foreground location only) |
+| Secondary Scaffold | iOS & Web (cleanly scaffolded) |
+| Supabase CLI / Docker | Local stack supported (`env.dev.local.json`, gitignored); Cloud-ready 13 migrations |
 
 ### Installed Dependencies (`pubspec.yaml`)
 - `flutter_riverpod: ^3.5.0` — State management (`NotifierProvider`)
 - `go_router: ^18.1.4` — Declarative routing (`StatefulShellRoute.indexedStack`)
-- `supabase_flutter: ^2.18.3` — Supabase client integration (startup bootstrap + health repository)
+- `supabase_flutter: ^2.18.3` — Supabase Auth & RPC client integration
+- `google_maps_flutter: ^2.18.1` — Coarse-zone discovery map rendering
+- `geolocator: ^14.1.1` — Opt-in, local-only foreground `My Location` overlay
 - `cupertino_icons: ^1.0.8` — iOS icon assets
 - `flutter_lints: ^6.0.0` (dev) — Static lint rules
 
-*(Stage 3+ packages such as `google_maps_flutter`, `firebase_messaging`, `geolocator`, and `livekit_client` remain uninstalled.)*
+*(Stage 5+ packages such as `firebase_messaging` and `livekit_client` remain uninstalled.)*
 
 ---
 
-## 3. Project Folder Structure (Stage 3)
+## 3. Project Folder Structure
 
 ```text
 lib/
@@ -51,30 +53,50 @@ lib/
 ├── app/
 │   ├── app.dart                                     # MaterialApp.router + light/dark themes
 │   ├── config/env_config.dart                       # --dart-define config + service_role key guard
-│   ├── router/                                      # Auth-protected GoRouter + AuthRouterListenable
+│   ├── router/                                      # Auth + provisioning + profile GoRouter guards
 │   └── theme/                                       # Material 3 Light & Dark themes, tokens, ThemeModeNotifier
-├── core/                                            # AppException (incl. AuthFailureException), AppLogger, PaiseFormatter, widgets
+├── core/                                            # AppException, AppLogger (redaction), PaiseFormatter, shared widgets
 ├── services/
 │   └── supabase_bootstrap.dart                      # Safe single-instance Supabase.initialize (graceful if unconfigured)
 └── features/
-    ├── auth/                                        # PhoneValidator, AuthState, SupabaseAuthRepository, AuthNotifier, PhoneEntry, OtpVerify
-    ├── diagnostics/                                 # Dev-only BackendHealthRepository, provider, Diagnostics screen
-    ├── home/presentation/home_placeholder_screen.dart
-    ├── onboarding/presentation/
-    ├── profile/presentation/profile_placeholder_screen.dart   # Auth-aware status + private phone + Sign Out
-    ├── settings/presentation/settings_placeholder_screen.dart # ThemeMode + Diagnostics + Sign Out
-    └── shell/presentation/main_shell_screen.dart
+    ├── auth/                                        # PhoneValidator, AuthState, SupabaseAuthRepository, PhoneEntry, OtpVerify
+    ├── diagnostics/                                 # Dev-only BackendHealthRepository (health_ping), Diagnostics screen
+    ├── discovery/                                   # Coarse-zone discovery RPC, List/Map views, My Location controller & service
+    ├── home/                                        # Authenticated summary dashboard & quick actions
+    ├── identity/                                    # provision_user() (LEX-XXXXXX), IdentitySetupScreen, ProfileFormScreen
+    ├── intents/                                     # Cash <-> UPI intent CRUD, locality presets, pause/resume/cancel, status history
+    ├── matching/                                    # Match requests, atomic reservation holds, accept/decline/withdraw/cancel hold
+    ├── onboarding/                                  # SplashScreen, WelcomeScreen
+    ├── profile/                                     # Provisioned profile details, standing & Sign Out
+    ├── settings/                                    # ThemeMode switching, environment status, Diagnostics entry
+    └── shell/                                       # Bottom navigation shell (Home, Intents, Matches, Profile, Settings)
 
 supabase/
-├── config.toml                                      # Local Supabase CLI project config
+├── config.toml                                      # Local Supabase CLI config (test_otp / placeholder Twilio)
+├── functions/
+│   └── expire-stale-allocations/index.ts            # Optional HTTP expiry trigger (Bearer service_role)
 ├── migrations/
 │   ├── 202611270001_extensions_and_helpers.sql      # pgcrypto, postgis (extensions schema), set_updated_at()
 │   ├── 202611270002_identity_and_liquidity_tables.sql
 │   ├── 202611270003_matching_and_coordination_tables.sql
 │   ├── 202611270004_communication_trust_and_ops_tables.sql
-│   └── 202611270005_security_helpers_and_rls.sql    # Hardened helpers, health_ping(), 25-table RLS policies
+│   ├── 202611270005_security_helpers_and_rls.sql    # Hardened helpers, health_ping(), 25-table RLS policies
+│   ├── 202611300001_identity_provisioning_and_profile_rpcs.sql
+│   ├── 202611300002_revoke_authenticated_identity_writes.sql
+│   ├── 202611300003_liquidity_intent_rpcs.sql
+│   ├── 202612020001_intent_discovery_rpc.sql
+│   ├── 202612020002_match_requests_and_allocations.sql
+│   ├── 202612020003_lifecycle_expiry_and_cancel_allocation.sql
+│   ├── 202612020004_phase6_security_and_reputation_fixes.sql
+│   └── 202612020005_discovery_coarse_zone_coords.sql
 └── tests/
-    └── verify_stage2_schema.sql                     # Post-migration SQL verification checks
+    ├── verify_stage2_schema.sql                     # 25 tables, RLS 25/25, PostGIS, BIGINT, search_path, grants
+    ├── verify_stage4_phase1_identity.sql
+    ├── verify_stage4_phase2_intents.sql
+    ├── verify_stage4_phase3_discovery.sql
+    ├── verify_stage4_phase4_matching.sql
+    ├── verify_stage4_phase5_lifecycle.sql
+    └── verify_stage4_phase6_final.sql
 ```
 
 ---
@@ -87,25 +109,24 @@ supabase/
    Copy-Item env.example.json env.dev.local.json
    ```
 2. Add only `SUPABASE_URL` and `SUPABASE_ANON_KEY` (publishable/anon key) when connecting to a local or cloud Supabase project. **Never** place `SUPABASE_SERVICE_ROLE_KEY`, database passwords, or third-party server secrets in client configuration files.
-3. Without `env.dev.local.json`, the Flutter app launches safely in offline foundation mode (`BackendHealthStatus.unconfigured`).
+3. For Android Maps rendering, supply `MAPS_API_KEY` in gitignored `android/key.properties` or via environment variable (`android/app/build.gradle.kts`).
+4. Without `env.dev.local.json`, the Flutter app launches safely in offline foundation mode (`BackendHealthStatus.unconfigured`).
 
-### Local Supabase Prerequisites (Optional for Local DB Verification)
-To run migrations locally:
-1. Install **Docker Desktop** (WSL2 backend on Windows) and start it.
-2. Install **Supabase CLI** (e.g., via Scoop or release binary).
-3. Run:
+### Local Supabase Prerequisites
+1. Ensure **Docker Desktop** and **Supabase CLI** are installed.
+2. Start local services (and apply migrations cleanly with `npx supabase db reset` only on fresh local dev setup):
    ```powershell
-   supabase start
-   supabase db reset
+   npx supabase start
+   npx supabase status
    ```
-4. Apply `supabase/tests/verify_stage2_schema.sql` against the local Postgres database to verify all 25 tables, PostGIS, and RLS policies live.
+3. Run the verification scripts in `supabase/tests/` (`BEGIN ... ROLLBACK`) against local Postgres to verify schema, RLS, RPC isolation, discovery privacy, and lifecycle rules.
 
 ### Flutter Commands
 ```powershell
 # Format code
 dart format lib test
 
-# Static analysis (use --no-pub if OneDrive locks ios/Flutter/ephemeral/Packages/.packages)
+# Static analysis
 flutter analyze --no-pub
 
 # Run unit & widget tests sequentially
@@ -117,16 +138,20 @@ flutter run --dart-define-from-file=env.dev.local.json
 
 ---
 
-## 5. Confirmed Technology Baseline (Full Project)
+## 5. Confirmed Technology & Implementation Status
 
-| Layer | Technology | Status |
+| Layer | Technology / Scope | Status |
 |---|---|---|
-| Mobile Application | Flutter `3.44.8` / Dart `3.12.2` | **Implemented (Stage 1)** |
-| State Management & Routing | `flutter_riverpod ^3.5.0`, `go_router ^18.1.4` | **Implemented (Stage 1)** |
-| Supabase Client & Migrations | `supabase_flutter ^2.18.3`, 25-table SQL + PostGIS + RLS | **Implemented (Stage 2 — Verified by user)** |
-| Authentication | Supabase Phone OTP (`SupabaseAuthRepository`, `AuthNotifier`, Protected GoRouter) | **Implemented (Stage 3 — Mocked tests pass; live SMS/OTP requires test_otp or DLT)** |
-| Maps & Push Notifications | Google Maps Platform, FCM | Planned (Stages 9 & 11) |
-| Private In-App Voice Calling | LiveKit (Audio-Only WebRTC) | Proposed — Subject to Stage 8 Validation |
+| Mobile App Shell & Design System | Flutter `3.44.8`, Riverpod `^3.5.0`, GoRouter `^18.1.4`, Material 3 | **Implemented (Stage 1)** |
+| Database Schema & RLS Baseline | 25 tables, `BIGINT` integer paise, PostGIS (`extensions`), 33 RLS policies | **Implemented (Stage 2)** |
+| Phone OTP Authentication | `SupabaseAuthRepository`, `AuthNotifier`, route guards | **Implemented (Stage 3)** *(local `[auth.sms.test_otp]`; hosted SMS requires provider / Send SMS Hook + TRAI DLT)* |
+| Identity & Profile Provisioning | `provision_user()` (`LEX-XXXXXX`), `update_my_profile(...)`, `ProfileFormScreen` | **Implemented (Stage 4 Phase 1)** |
+| Liquidity Intent Lifecycle | Create/read/edit/pause/resume/cancel RPCs, ~1.1 km snapping + 6-char geohash | **Implemented (Stage 4 Phase 2)** *(UI publishes directly as `active`; backend also supports `draft`)* |
+| Discovery, Maps & My Location | `discover_compatible_intents`, List + Google Maps zone clusters, opt-in local foreground `My Location` | **Implemented (Stage 4 Phase 3 + Maps/Location)** *(GPS stays local; never uploaded)* |
+| Match Requests & Allocations | Send/accept/decline/withdraw, atomic reservation holds, `ProposeMatchSheet` | **Implemented (Stage 4 Phase 4)** |
+| Lifecycle Expiry & Cancellation | `pg_cron` (`* * * * *`), lazy read expiry, `cancel_allocation`, `expire-stale-allocations` Edge Function | **Implemented (Stage 4 Phases 5–6)** |
+| Meetup Coordination, Completion & Trust | `exchange_sessions`, `location_proposals`, `meeting_confirmed` / completion RPCs, tier updates | **Schema Only — Stage 5+ (Not Implemented in RPCs/UI)** |
+| Chat, Voice Calling, Safety & Push | Realtime `messages`, LiveKit `call_sessions`, blocking/reporting/disputes UI, FCM push | **Schema Only — Stage 5+ (Not Implemented in RPCs/UI)** |
 
 ---
 
@@ -173,9 +198,12 @@ flutter run --dart-define-from-file=env.dev.local.json
 
 ---
 
-## 7. Implementation Status & Next Stage
+## 7. Current Limitations & Next Milestone
 
-- **Completed:** Stage 0, Stage 0.1, Stage 1, Stage 2 (Supabase Foundation), **Stage 3 (Phone OTP Authentication)**.
-- **Not Started:** Stage 4 (Profiles & Identity Provisioning `LEX-XXXXXX`) and all later stages.
-- **Git Status:**  Initialized; connected to GitHub
-- **Next Gate:** User review of Stage 3 (and optional local `[auth.sms.test_otp]` / live SMS testing) before approving **Stage 4 — Profiles & Verification**.
+- **Implemented Scope:** Stages 0–4 (Phone OTP, Identity & Profile provisioning, Liquidity Intent lifecycle, Coarse-zone Discovery + Google Maps + foreground-only My Location, Match Requests & Atomic Allocations, and Expiry / Pre-Confirmation Cancellation).
+- **Current Limitations:**
+  - Schema tables for Stage 5+ features (`exchange_sessions`, `location_proposals`, `temporary_location_shares`, `conversations`, `messages`, `call_sessions`, `user_blocks`, `user_reports`, `disputes`, `appeals`, `device_tokens`, `notification_events`) do not yet have client RPCs or Flutter UI.
+  - Because no RPC transitions allocations to `meeting_confirmed` or `completed` yet, `late_cancellation` penalties and `completed_exchanges_count` / `reliability_tier` progression are not reachable from the client UI.
+  - `android/app/build.gradle.kts` currently uses `debug` signing config for `release` builds; a production release keystore is required before Play Store distribution.
+- **Git Status:** Initialized in `C:\Projects\LocalExchange` with `origin` pointing to `https://github.com/Syam1305/supa-Local-Exchange.git`.
+- **Next Milestone:** Synchronize latest workspace to GitHub `main`, execute Supabase Cloud staging migration, and proceed to Stage 5 (Meeting Coordination, Chat & Safety).
