@@ -1,0 +1,18 @@
+# Regulatory Research Corrections & Verification — LocalExchange
+
+**Audit Date:** 2026-11-26  
+**Source Audited:** [REGULATORY_RESEARCH.md](../research/REGULATORY_RESEARCH.md)
+
+---
+
+## 1. Claim-by-Claim Verification Matrix
+
+| Claim in Stage 0 Docs | Audit Verdict | Primary Source & Provision | Date / Status | Corrected Interpretation & Product Implication | Remaining Uncertainty |
+|---|---|---|---|---|---|
+| Non-custodial status exempts LocalExchange from RBI PSS Act, 2007 Section 4 | **Corrected / Caution Maintained** (Stage 0 already avoided claiming exemption; reinforced) | India Code / RBI — *Payment and Settlement Systems Act, 2007*, §§ 2(1)(i), 4; RBI PA/PG Guidelines | Enacted 2007; PA/PG active | Non-custodial design avoids holding/clearing/settling funds, **but does not guarantee automatic legal exemption** if regulators view structured matching + completion workflows as facilitating clearing/money-changing. | **`LEGAL REVIEW REQUIRED`** (`REG-01`) |
+| Income-tax Act § 269ST restricts cash receipts ≥ ₹2,00,000; arbitrary ₹50k/₹1L caps guarantee safety | **Verified (Statute) / Rejected (Cap Safe-Harbor)** | Income Tax Dept (`incometaxindia.gov.in`) — Finance Act 2017, **§§ 269ST, 271DA, 273B** | Effective Apr 1, 2017 | Applies to **user receiving ≥ ₹2,00,000 cash** (single txn, aggregate/day from a person, or one event/occasion), carrying 100% penalty (§ 271DA). Platform limits are operational guardrails only—never a legal safe harbor. | **`LEGAL REVIEW REQUIRED`** (`REG-02`) |
+| Universal ₹1,00,000 UPI P2P limit exists for all users | **Corrected / Nuance Verified** | NPCI UPI Guidelines (`npci.org.in`) | Active (verified 2026-11-26) | ₹1,00,000/day & 20 txns/day is the **NPCI ceiling** (plus ₹5,000/24h Android & ₹5,000/24h × 3 days iOS new-user cooling caps). **Issuer banks have discretion to enforce lower limits** (₹25k–₹50k or lower on BSBD). | **`LEGAL REVIEW REQUIRED`** (`REG-01`/`REG-03`) |
+| LocalExchange is outside PMLA / FIU-IND Reporting Entity status | **Partially Supported / Risk Remains** | Ministry of Finance / FIU-IND (`fiuindia.gov.in`) — **PMLA, 2002 § 2(1)(sa)**; S.O. 1072(E) | Active (S.O. 1072(E) Mar 2023) | LocalExchange handles no VDAs and no custody, so VDA RE rules don't apply directly. However, cash-to-UPI coordination poses high mule-account/layering abuse risk requiring AML counsel review. | **`LEGAL REVIEW REQUIRED`** (`REG-03`) |
+| DPDP Act, 2023 & DPDP Rules, 2025 govern user phone/location data | **Verified** | MeitY / PIB (`meity.gov.in`, `pib.gov.in`) — **DPDP Act 2023** & **DPDP Rules 2025 (G.S.R. 846(E))** | Assent Aug 11, 2023; Rules Nov 2025; Phase 3 **May 14, 2027** | Phased rollout: Phase 1 (Nov 2025 DPBI), Phase 2 (Nov 2026 Consent Managers), Phase 3 (May 14, 2027 full fiduciary duties & 72h breach notice). **Audit addition:** LiveKit Ship lacks region pinning (Scale $500/mo or self-host needed for India media residency). | **`LEGAL REVIEW REQUIRED`** (`REG-04`) |
+| TRAI TCCCPR 2018 requires DLT registration for Indian SMS OTP | **Verified** | TRAI — **TCCCPR, 2018** | Enforced across Indian telcos | Mandatory PE registration (~₹5,900 one-time), Header, Content Template, and PE-TM binding before production Indian OTP delivery. | Operational gate (`REG-05`) |
+| IT Act 2000 & IT Rules 2021 require Grievance Officer & moderation rules | **Partially Supported → Expanded** | MeitY — **IT (Intermediary Guidelines & Digital Media Ethics Code) Rules, 2021**, Rules 3 & 3A | Enforced (GAC live at `gac.gov.in`) | **Added missing specifics:** Rule 3(2) requires acknowledging complaints within **24 hours** and resolving within **15 days**; Rule 3A allows 30-day appeals to the **Grievance Appellate Committee (GAC)**. | **`LEGAL REVIEW REQUIRED`** (`REG-06`) |

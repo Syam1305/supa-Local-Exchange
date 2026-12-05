@@ -1,0 +1,42 @@
+# Supabase Local Development Configuration — LocalExchange (Stage 2)
+# Requires Supabase CLI + Docker Desktop to run `supabase start`.
+
+project_id = "local_exchange"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "extensions"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+enable_signup = true
+
+# Phone OTP authentication enabled for local development (Stage 3).
+# Production Indian SMS delivery requires TRAI DLT registration + Send SMS Hook.
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "5s"
+
+[auth.sms.test_otp]
+919999999999 = "123456"
+
+[auth.sms.twilio]
+enabled = true
+account_sid = "placeholder"
+message_service_sid = "placeholder"
+auth_token = "placeholder"
