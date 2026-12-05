@@ -177,5 +177,5 @@ flutter run --dart-define-from-file=env.dev.local.json
 
 - **Completed:** Stage 0, Stage 0.1, Stage 1, Stage 2 (Supabase Foundation), **Stage 3 (Phone OTP Authentication)**.
 - **Not Started:** Stage 4 (Profiles & Identity Provisioning `LEX-XXXXXX`) and all later stages.
-- **Git Status:** Not initialized as a Git repository (`fatal: not a git repository`).
+- **Git Status:**  Initialized; connected to GitHub
 - **Next Gate:** User review of Stage 3 (and optional local `[auth.sms.test_otp]` / live SMS testing) before approving **Stage 4 — Profiles & Verification**.
