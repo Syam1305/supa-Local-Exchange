@@ -13,6 +13,7 @@ class IdentityState {
     required this.status,
     this.identity,
     this.isSavingProfile = false,
+    this.isRefreshingProfile = false,
     this.errorMessage,
     this.errorCode,
   });
@@ -26,12 +27,14 @@ class IdentityState {
   const IdentityState.ready(
     PlatformIdentity identity, {
     bool isSavingProfile = false,
+    bool isRefreshingProfile = false,
     String? errorMessage,
     String? errorCode,
   }) : this._(
          status: IdentityProvisioningStatus.ready,
          identity: identity,
          isSavingProfile: isSavingProfile,
+         isRefreshingProfile: isRefreshingProfile,
          errorMessage: errorMessage,
          errorCode: errorCode,
        );
@@ -46,6 +49,7 @@ class IdentityState {
   final IdentityProvisioningStatus status;
   final PlatformIdentity? identity;
   final bool isSavingProfile;
+  final bool isRefreshingProfile;
   final String? errorMessage;
   final String? errorCode;
 
@@ -55,6 +59,7 @@ class IdentityState {
     IdentityProvisioningStatus? status,
     PlatformIdentity? identity,
     bool? isSavingProfile,
+    bool? isRefreshingProfile,
     String? errorMessage,
     String? errorCode,
     bool clearError = false,
@@ -63,6 +68,7 @@ class IdentityState {
       status: status ?? this.status,
       identity: identity ?? this.identity,
       isSavingProfile: isSavingProfile ?? this.isSavingProfile,
+      isRefreshingProfile: isRefreshingProfile ?? this.isRefreshingProfile,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       errorCode: clearError ? null : (errorCode ?? this.errorCode),
     );

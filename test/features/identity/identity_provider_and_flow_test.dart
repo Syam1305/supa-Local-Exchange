@@ -43,6 +43,8 @@ class FakeIdentityRepository implements IdentityRepository {
     String preferredCity = '',
     String preferredLanguage = 'en',
     String? bio,
+    int completedExchangesCount = 0,
+    ReliabilityTier reliabilityTier = ReliabilityTier.newMember,
   }) {
     final now = DateTime.utc(2026, 11, 30, 10, 0);
     return PlatformIdentity(
@@ -55,8 +57,8 @@ class FakeIdentityRepository implements IdentityRepository {
       bio: bio,
       profileCompleted: profileCompleted,
       basicVerificationStatus: BasicVerificationStatus.phoneVerified,
-      completedExchangesCount: 0,
-      reliabilityTier: ReliabilityTier.newMember,
+      completedExchangesCount: completedExchangesCount,
+      reliabilityTier: reliabilityTier,
       termsAcceptedAt: profileCompleted ? now : null,
       privacyAcceptedAt: profileCompleted ? now : null,
     );
@@ -234,4 +236,103 @@ void main() {
     );
     expect(container.read(identityProvider).identity, isNull);
   });
+
+  test(
+    'refreshIdentity updates reliability standing in place without leaving ready state',
+    () async {
+      final authRepo = FakeAuthRepository(initialSession: createTestSession());
+      final identityRepo = FakeIdentityRepository(
+        initialIdentity: FakeIdentityRepository.createDefaultIdentity(
+          profileCompleted: true,
+          displayName: 'Aarav',
+          preferredCity: 'Bengaluru',
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(authRepo),
+          identityRepositoryProvider.overrideWithValue(identityRepo),
+        ],
+      );
+      addTearDown(() {
+        container.dispose();
+        authRepo.dispose();
+      });
+
+      final statusChanges = <IdentityProvisioningStatus>[];
+      container.listen<IdentityState>(
+        identityProvider,
+        (prev, next) => statusChanges.add(next.status),
+      );
+
+      container.read(identityProvider);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(identityProvider).status,
+        IdentityProvisioningStatus.ready,
+      );
+      statusChanges.clear();
+
+      // Simulate server updating completed exchanges count & reliability tier
+      final prev = identityRepo.storedIdentity!;
+      identityRepo.storedIdentity = FakeIdentityRepository.createDefaultIdentity(
+        platformUserId: prev.platformUserId,
+        publicId: prev.publicId,
+        profileCompleted: prev.profileCompleted,
+        displayName: prev.displayName,
+        preferredCity: prev.preferredCity,
+        preferredLanguage: prev.preferredLanguage,
+        bio: prev.bio,
+        completedExchangesCount: 3,
+        reliabilityTier: ReliabilityTier.established,
+      );
+
+      final refreshed = await container
+          .read(identityProvider.notifier)
+          .refreshIdentity(silent: true);
+      expect(refreshed, isTrue);
+      expect(
+        container.read(identityProvider).status,
+        IdentityProvisioningStatus.ready,
+      );
+      expect(
+        container.read(identityProvider).identity?.completedExchangesCount,
+        3,
+      );
+      expect(
+        container.read(identityProvider).identity?.reliabilityTier,
+        ReliabilityTier.established,
+      );
+      // Must stay ready throughout so router never triggers an unwanted redirect loop.
+      expect(
+        statusChanges.every((s) => s == IdentityProvisioningStatus.ready),
+        isTrue,
+      );
+
+      // Silent failure preserves identity with no error banner; explicit failure surfaces message while keeping ready state.
+      identityRepo.failProvision = true;
+      final silentFailed = await container
+          .read(identityProvider.notifier)
+          .refreshIdentity(silent: true);
+      expect(silentFailed, isFalse);
+      expect(container.read(identityProvider).errorMessage, isNull);
+      expect(
+        container.read(identityProvider).identity?.completedExchangesCount,
+        3,
+      );
+
+      final manualFailed = await container
+          .read(identityProvider.notifier)
+          .refreshIdentity(silent: false);
+      expect(manualFailed, isFalse);
+      expect(
+        container.read(identityProvider).status,
+        IdentityProvisioningStatus.ready,
+      );
+      expect(
+        container.read(identityProvider).errorMessage,
+        contains('Unable to reach server'),
+      );
+    },
+  );
 }

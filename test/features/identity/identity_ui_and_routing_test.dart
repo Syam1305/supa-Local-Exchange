@@ -5,6 +5,7 @@ import 'package:local_exchange/app/app.dart';
 import 'package:local_exchange/app/router/app_router.dart';
 import 'package:local_exchange/features/auth/data/auth_repository.dart';
 import 'package:local_exchange/features/identity/data/identity_repository.dart';
+import 'package:local_exchange/features/identity/domain/platform_identity.dart';
 import 'package:local_exchange/features/intents/data/intent_repository.dart';
 import 'package:local_exchange/features/matching/data/matching_repository.dart';
 
@@ -93,6 +94,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Home — Authenticated Shell'), findsOneWidget);
+      expect(find.text('Offline Coordination Ready'), findsOneWidget);
       expect(find.textContaining('LEX-7K9M2P'), findsOneWidget);
 
       // Open Profile tab -> verify Public ID, display name, server reliability, private phone
@@ -120,6 +122,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Mysuru'), findsOneWidget);
+
+      // Simulate backend-completed exchanges and tap manual Refresh Profile button
+      final prev = identityRepo.storedIdentity!;
+      identityRepo.storedIdentity = FakeIdentityRepository.createDefaultIdentity(
+        platformUserId: prev.platformUserId,
+        publicId: prev.publicId,
+        profileCompleted: prev.profileCompleted,
+        displayName: prev.displayName,
+        preferredCity: prev.preferredCity,
+        preferredLanguage: prev.preferredLanguage,
+        bio: prev.bio,
+        completedExchangesCount: 3,
+        reliabilityTier: ReliabilityTier.established,
+      );
+      await tester.tap(find.byTooltip('Refresh Profile'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Established • 3 completed exchanges (server-managed)'),
+        findsOneWidget,
+      );
     },
   );
 }

@@ -60,6 +60,15 @@ class ProfilePlaceholderScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Profile'),
         actions: [
+          IconButton(
+            tooltip: 'Refresh Profile',
+            onPressed: (identityState.isRefreshingProfile || authState.isBusy)
+                ? null
+                : () => ref
+                      .read(identityProvider.notifier)
+                      .refreshIdentity(silent: false),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           if (identity != null)
             IconButton(
               tooltip: 'Edit Profile',
@@ -167,10 +176,11 @@ class ProfilePlaceholderScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (authState.errorMessage != null) ...[
+              if (identityState.errorMessage != null ||
+                  authState.errorMessage != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  authState.errorMessage!,
+                  identityState.errorMessage ?? authState.errorMessage!,
                   style: textTheme.bodyMedium?.copyWith(
                     color: colorScheme.error,
                   ),

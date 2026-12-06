@@ -87,9 +87,9 @@ class HomePlaceholderScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               const LexEmptyState(
                 icon: Icons.explore_outlined,
-                title: 'Offline Coordination Next',
+                title: 'Offline Coordination Ready',
                 description:
-                    'Accepted match requests atomically reserve capacity on both intents. Chat and meeting coordination arrive in Phase 5 / Stage 5.',
+                    'Accepted match requests reserve capacity atomically on both intents. Propose a public meeting point, get peer approval, and confirm completion independently offline.',
               ),
             ],
           ),

@@ -16,6 +16,7 @@ import '../domain/profile_validator.dart';
 class IdentityNotifier extends Notifier<IdentityState> {
   int _generation = 0;
   bool _disposed = false;
+  bool _isRefreshing = false;
 
   @override
   IdentityState build() {
@@ -100,6 +101,72 @@ class IdentityNotifier extends Notifier<IdentityState> {
       expectedAuthUserId: userId,
       expectedGeneration: nextGeneration,
     );
+  }
+
+  /// Refreshes provisioned identity and reliability counters in place without
+  /// leaving [IdentityProvisioningStatus.ready] or triggering router redirects.
+  Future<bool> refreshIdentity({bool silent = true}) async {
+    if (_disposed || _isRefreshing) return false;
+
+    final currentAuth = ref.read(authProvider);
+    final userId = currentAuth.session?.user.id;
+    if (!currentAuth.isAuthenticated || userId == null || userId.isEmpty) {
+      return false;
+    }
+
+    if (!state.isReady) {
+      if (silent || state.status == IdentityProvisioningStatus.loading) {
+        return false;
+      }
+      await retryProvisioning();
+      return !_disposed && state.isReady;
+    }
+
+    final expectedGen = _generation;
+    _isRefreshing = true;
+    if (!silent) {
+      state = state.copyWith(isRefreshingProfile: true, clearError: true);
+    }
+
+    try {
+      final updated = await ref.read(identityRepositoryProvider).provisionUser();
+      if (_disposed || _generation != expectedGen) return false;
+      final latestAuth = ref.read(authProvider);
+      if (!latestAuth.isAuthenticated ||
+          latestAuth.session?.user.id != userId) {
+        return false;
+      }
+      state = IdentityState.ready(updated);
+      return true;
+    } on AppException catch (err) {
+      if (_disposed || _generation != expectedGen) return false;
+      AppLogger.warning(
+        'IdentityNotifier',
+        'Profile refresh failed (${err.code ?? 'error'}).',
+      );
+      if (!silent) {
+        state = state.copyWith(
+          isRefreshingProfile: false,
+          errorMessage: err.message,
+          errorCode: err.code,
+        );
+      }
+      return false;
+    } catch (err) {
+      if (_disposed || _generation != expectedGen) return false;
+      AppLogger.error('IdentityNotifier', 'Unexpected profile refresh error', err);
+      if (!silent) {
+        state = state.copyWith(
+          isRefreshingProfile: false,
+          errorMessage:
+              'Could not refresh your profile right now. Please try again.',
+          errorCode: 'unexpected',
+        );
+      }
+      return false;
+    } finally {
+      _isRefreshing = false;
+    }
   }
 
   /// Updates the signed-in user's non-credential profile fields.
