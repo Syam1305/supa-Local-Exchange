@@ -10,6 +10,7 @@ import '../../identity/domain/identity_state.dart';
 import '../../identity/presentation/identity_provider.dart';
 import '../../intents/presentation/intents_provider.dart';
 import '../data/matching_repository.dart';
+import '../domain/location_proposal.dart';
 import '../domain/match_request.dart';
 import '../domain/matches_state.dart';
 
@@ -184,6 +185,190 @@ class MatchesNotifier extends Notifier<MatchesState> {
     }
   }
 
+  /// Proposes a public meeting point and refreshes the exchange session state.
+  Future<MatchRequestRecord?> proposeMeetingPoint({
+    required String allocationId,
+    required String placeName,
+    required String placeAddress,
+    String? googlePlaceId,
+    required double exactLat,
+    required double exactLng,
+    required DateTime proposedMeetAt,
+    required bool isPublicPlaceAttested,
+    String? idempotencyKey,
+  }) async {
+    if (state.isSubmitting) return null;
+    state = state.copyWith(isSubmitting: true, clearError: true);
+
+    try {
+      final repo = ref.read(matchingRepositoryProvider);
+      final updated = await repo.proposeMeetingPoint(
+        allocationId: allocationId,
+        placeName: placeName,
+        placeAddress: placeAddress,
+        googlePlaceId: googlePlaceId,
+        exactLat: exactLat,
+        exactLng: exactLng,
+        proposedMeetAt: proposedMeetAt,
+        isPublicPlaceAttested: isPublicPlaceAttested,
+        idempotencyKey: idempotencyKey,
+      );
+      if (_disposed) return null;
+      await _syncAfterMutation(fallbackRecord: updated, refreshIntents: false);
+      return updated;
+    } on AppException catch (err) {
+      if (_disposed) return null;
+      if (err.code == 'proposal_already_pending' ||
+          err.code == 'allocation_expired' ||
+          err.code == 'invalid_session_status' ||
+          err.code == 'meeting_already_confirmed') {
+        await _refreshSilently();
+      }
+      if (_disposed) return null;
+      state = state.copyWith(isSubmitting: false, errorMessage: err.message);
+      return null;
+    } catch (err) {
+      if (_disposed) return null;
+      AppLogger.error(
+        'MatchesNotifier',
+        'Unexpected propose meeting point error',
+        err,
+      );
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: 'Could not propose meeting location right now.',
+      );
+      return null;
+    }
+  }
+
+  /// Responds to a meeting location proposal (`approve`, `reject`, `withdraw`).
+  Future<MatchRequestRecord?> respondToMeetingProposal({
+    required String proposalId,
+    required MeetingProposalAction action,
+    String? idempotencyKey,
+  }) async {
+    if (state.isSubmitting) return null;
+
+    // Client-side authorization guard mirroring backend self-approval block.
+    final localProposal = _findProposalInState(proposalId);
+    if (localProposal != null) {
+      if (localProposal.proposedByMe &&
+          action != MeetingProposalAction.withdraw) {
+        state = state.copyWith(
+          errorMessage:
+              'You cannot approve or reject your own meeting proposal. Only your peer can respond.',
+        );
+        return null;
+      }
+      if (!localProposal.proposedByMe &&
+          action == MeetingProposalAction.withdraw) {
+        state = state.copyWith(
+          errorMessage:
+              'Only the user who proposed this meeting location can withdraw it.',
+        );
+        return null;
+      }
+    }
+
+    state = state.copyWith(isSubmitting: true, clearError: true);
+
+    try {
+      final repo = ref.read(matchingRepositoryProvider);
+      final updated = await repo.respondToMeetingProposal(
+        proposalId: proposalId,
+        action: action,
+        idempotencyKey: idempotencyKey,
+      );
+      if (_disposed) return null;
+      await _syncAfterMutation(fallbackRecord: updated, refreshIntents: false);
+      return updated;
+    } on AppException catch (err) {
+      if (_disposed) return null;
+      if (err.code == 'proposal_not_pending' ||
+          err.code == 'allocation_expired' ||
+          err.code == 'invalid_session_status' ||
+          err.code == 'meeting_already_confirmed') {
+        await _refreshSilently();
+      }
+      if (_disposed) return null;
+      state = state.copyWith(isSubmitting: false, errorMessage: err.message);
+      return null;
+    } catch (err) {
+      if (_disposed) return null;
+      AppLogger.error(
+        'MatchesNotifier',
+        'Unexpected respond meeting proposal error',
+        err,
+      );
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: 'Could not update meeting proposal right now.',
+      );
+      return null;
+    }
+  }
+
+  /// Submits the caller's independent completion confirmation and refreshes
+  /// intents once the backend marks the allocation completed.
+  Future<MatchRequestRecord?> confirmExchangeCompletion({
+    required String allocationId,
+    String? idempotencyKey,
+  }) async {
+    if (state.isSubmitting) return null;
+    state = state.copyWith(isSubmitting: true, clearError: true);
+
+    try {
+      final repo = ref.read(matchingRepositoryProvider);
+      final updated = await repo.confirmExchangeCompletion(
+        allocationId: allocationId,
+        idempotencyKey: idempotencyKey,
+      );
+      if (_disposed) return null;
+      final didComplete = updated.allocation?.isCompleted ?? false;
+      await _syncAfterMutation(
+        fallbackRecord: updated,
+        refreshIntents: didComplete,
+        refreshIdentity: didComplete,
+      );
+      return updated;
+    } on AppException catch (err) {
+      if (_disposed) return null;
+      if (err.code == 'already_confirmed' ||
+          err.code == 'allocation_expired' ||
+          err.code == 'allocation_not_completable' ||
+          err.code == 'meeting_not_confirmed') {
+        await _refreshSilently();
+      }
+      if (_disposed) return null;
+      state = state.copyWith(isSubmitting: false, errorMessage: err.message);
+      return null;
+    } catch (err) {
+      if (_disposed) return null;
+      AppLogger.error(
+        'MatchesNotifier',
+        'Unexpected confirm exchange completion error',
+        err,
+      );
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: 'Could not record completion confirmation right now.',
+      );
+      return null;
+    }
+  }
+
+  LocationProposal? _findProposalInState(String proposalId) {
+    for (final req in state.requests) {
+      final proposals = req.allocation?.locationProposals;
+      if (proposals == null) continue;
+      for (final prop in proposals) {
+        if (prop.id == proposalId) return prop;
+      }
+    }
+    return null;
+  }
+
   /// Cancels an active pre-coordination reservation and refreshes both
   /// match requests and underlying intent balances.
   Future<MatchRequestRecord?> cancelAllocation({
@@ -202,7 +387,11 @@ class MatchesNotifier extends Notifier<MatchesState> {
         idempotencyKey: idempotencyKey,
       );
       if (_disposed) return null;
-      await _syncAfterMutation(fallbackRecord: updated, refreshIntents: true);
+      await _syncAfterMutation(
+        fallbackRecord: updated,
+        refreshIntents: true,
+        refreshIdentity: true,
+      );
       return updated;
     } on AppException catch (err) {
       if (_disposed) return null;
@@ -233,6 +422,9 @@ class MatchesNotifier extends Notifier<MatchesState> {
       await ref.read(intentsProvider.notifier).refresh();
     } catch (_) {}
     try {
+      await ref.read(identityProvider.notifier).refreshIdentity(silent: true);
+    } catch (_) {}
+    try {
       final list = await ref
           .read(matchingRepositoryProvider)
           .fetchMyMatchRequests();
@@ -250,10 +442,16 @@ class MatchesNotifier extends Notifier<MatchesState> {
   Future<void> _syncAfterMutation({
     required MatchRequestRecord fallbackRecord,
     required bool refreshIntents,
+    bool refreshIdentity = false,
   }) async {
     if (refreshIntents) {
       try {
         await ref.read(intentsProvider.notifier).refresh();
+      } catch (_) {}
+    }
+    if (refreshIdentity) {
+      try {
+        await ref.read(identityProvider.notifier).refreshIdentity(silent: true);
       } catch (_) {}
     }
     final repo = ref.read(matchingRepositoryProvider);

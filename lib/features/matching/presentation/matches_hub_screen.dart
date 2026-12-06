@@ -271,17 +271,48 @@ class _MatchRequestCard extends ConsumerWidget {
                     final alloc = record.allocation!;
                     final isExpiredHold = alloc.isExpiredAt(nowUtc);
                     final isCancelledHold = alloc.isCancelled;
-                    final summaryText = isExpiredHold
-                        ? 'Hold expired ${formatShortDateTime(alloc.reservationExpiresAt)} — capacity released'
-                        : isCancelledHold
-                        ? '${alloc.statusDisplayLabel(nowUtc)} — capacity released'
-                        : 'In-app availability hold (${alloc.myRoleLabel}) • Expires ${formatShortDateTime(alloc.reservationExpiresAt)}';
+                    final isCompleted = alloc.isCompleted;
+                    final String summaryText;
+                    final Color textColor;
+
+                    if (isExpiredHold) {
+                      summaryText =
+                          'Match expired — reserved capacity released';
+                      textColor = colorScheme.onSurfaceVariant;
+                    } else if (isCancelledHold) {
+                      summaryText =
+                          '${alloc.statusDisplayLabel(nowUtc)} — capacity released';
+                      textColor = colorScheme.onSurfaceVariant;
+                    } else if (isCompleted) {
+                      summaryText = alloc.completedAt != null
+                          ? 'Exchange completed • ${formatShortDateTime(alloc.completedAt!)}'
+                          : 'Exchange completed';
+                      textColor = AppColors.deepPlum;
+                    } else if (alloc.isInProgress) {
+                      summaryText = alloc.viewerHasConfirmed
+                          ? 'Exchange in progress • Waiting for peer confirmation'
+                          : 'Exchange in progress • Your confirmation needed';
+                      textColor = AppColors.aubergine;
+                    } else if (alloc.status == 'meeting_confirmed') {
+                      final meetAt = alloc.exchangeSession?.scheduledMeetAt;
+                      summaryText = meetAt != null
+                          ? 'Meeting confirmed • ${formatShortDateTime(meetAt)}'
+                          : 'Meeting confirmed (${alloc.myRoleLabel})';
+                      textColor = colorScheme.primary;
+                    } else if (alloc.status == 'meeting_proposed') {
+                      summaryText =
+                          'Meeting proposal pending • Hold expires ${formatShortDateTime(alloc.reservationExpiresAt)}';
+                      textColor = colorScheme.primary;
+                    } else {
+                      summaryText =
+                          'Match reserved (${alloc.myRoleLabel}) • Expires ${formatShortDateTime(alloc.reservationExpiresAt)}';
+                      textColor = colorScheme.primary;
+                    }
+
                     return Text(
                       summaryText,
                       style: textTheme.bodySmall?.copyWith(
-                        color: (isExpiredHold || isCancelledHold)
-                            ? colorScheme.onSurfaceVariant
-                            : colorScheme.primary,
+                        color: textColor,
                         fontWeight: FontWeight.w600,
                       ),
                     );

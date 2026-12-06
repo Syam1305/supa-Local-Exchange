@@ -7,6 +7,13 @@ import 'package:flutter/material.dart';
 class AppColors {
   const AppColors._();
 
+  // Brand Palette Accents (Stage 4.8 Exchange Coordination)
+  static const Color turmericYellow = Color(0xFFECA400);
+  static const Color deepPlum = Color(0xFF4A192C);
+  static const Color dustyCyan = Color(0xFF7A9E9F);
+  static const Color chalk = Color(0xFFF4F1EA);
+  static const Color aubergine = Color(0xFF1C0F13);
+
   // Brand & Primary
   static const Color primaryLight = Color(0xFF0F5E59);
   static const Color onPrimaryLight = Color(0xFFFFFFFF);

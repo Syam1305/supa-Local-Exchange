@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../services/supabase_bootstrap.dart';
+import '../domain/location_proposal.dart';
 import '../domain/match_request.dart';
 
-/// Abstracts Stage 4 Phase 4 match request creation, response, and retrieval
-/// for clean Riverpod testing.
+/// Abstracts Stage 4 match request, allocation coordination, and exchange
+/// session RPCs for clean Riverpod testing.
 abstract class MatchingRepository {
   Future<List<MatchRequestRecord>> fetchMyMatchRequests();
 
@@ -25,6 +27,29 @@ abstract class MatchingRepository {
   Future<MatchRequestRecord> respondToMatchRequest({
     required String matchRequestId,
     required MatchAction action,
+    String? idempotencyKey,
+  });
+
+  Future<MatchRequestRecord> proposeMeetingPoint({
+    required String allocationId,
+    required String placeName,
+    required String placeAddress,
+    String? googlePlaceId,
+    required double exactLat,
+    required double exactLng,
+    required DateTime proposedMeetAt,
+    required bool isPublicPlaceAttested,
+    String? idempotencyKey,
+  });
+
+  Future<MatchRequestRecord> respondToMeetingProposal({
+    required String proposalId,
+    required MeetingProposalAction action,
+    String? idempotencyKey,
+  });
+
+  Future<MatchRequestRecord> confirmExchangeCompletion({
+    required String allocationId,
     String? idempotencyKey,
   });
 
@@ -231,6 +256,199 @@ class SupabaseMatchingRepository implements MatchingRepository {
   }
 
   @override
+  Future<MatchRequestRecord> proposeMeetingPoint({
+    required String allocationId,
+    required String placeName,
+    required String placeAddress,
+    String? googlePlaceId,
+    required double exactLat,
+    required double exactLng,
+    required DateTime proposedMeetAt,
+    required bool isPublicPlaceAttested,
+    String? idempotencyKey,
+  }) async {
+    final client = _requireClient();
+    if (client.auth.currentUser == null) {
+      throw const AuthFailureException(
+        'Please sign in before proposing a meeting point.',
+        code: 'unauthorized',
+      );
+    }
+    try {
+      final raw = await client
+          .rpc(
+            'propose_meeting_point',
+            params: <String, dynamic>{
+              'p_allocation_id': allocationId,
+              'p_place_name': placeName,
+              'p_place_address': placeAddress,
+              'p_google_place_id': googlePlaceId,
+              'p_exact_lat': exactLat,
+              'p_exact_lng': exactLng,
+              'p_proposed_meet_at': proposedMeetAt.toUtc().toIso8601String(),
+              'p_is_public_place_attested': isPublicPlaceAttested,
+              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+            },
+          )
+          .timeout(timeout);
+      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+      AppLogger.info(
+        'SupabaseMatchingRepository',
+        'Proposed public meeting point for allocation ($allocationId).',
+      );
+      return record;
+    } on AppException {
+      rethrow;
+    } on PostgrestException catch (err) {
+      AppLogger.warning(
+        'SupabaseMatchingRepository',
+        'Propose meeting point rejected (code: ${err.code}).',
+      );
+      throw _mapPostgrestError(err);
+    } on TimeoutException {
+      throw const NetworkException(
+        'Submitting meeting proposal timed out. Please try again.',
+        code: 'timeout',
+      );
+    } on SocketException {
+      throw const NetworkException(
+        'Unable to reach server. Check your internet connection.',
+        code: 'network_error',
+      );
+    } catch (err) {
+      AppLogger.error(
+        'SupabaseMatchingRepository',
+        'Unexpected error proposing meeting point',
+        err,
+      );
+      throw const UnexpectedAppException(
+        'Could not submit meeting proposal right now.',
+        code: 'propose_meeting_unexpected',
+      );
+    }
+  }
+
+  @override
+  Future<MatchRequestRecord> respondToMeetingProposal({
+    required String proposalId,
+    required MeetingProposalAction action,
+    String? idempotencyKey,
+  }) async {
+    final client = _requireClient();
+    if (client.auth.currentUser == null) {
+      throw const AuthFailureException(
+        'Please sign in before responding to a meeting proposal.',
+        code: 'unauthorized',
+      );
+    }
+    try {
+      final raw = await client
+          .rpc(
+            'respond_to_meeting_proposal',
+            params: <String, dynamic>{
+              'p_proposal_id': proposalId,
+              'p_action': action.dbValue,
+              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+            },
+          )
+          .timeout(timeout);
+      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+      AppLogger.info(
+        'SupabaseMatchingRepository',
+        'Meeting proposal ${action.dbValue} completed ($proposalId).',
+      );
+      return record;
+    } on AppException {
+      rethrow;
+    } on PostgrestException catch (err) {
+      AppLogger.warning(
+        'SupabaseMatchingRepository',
+        'Respond to meeting proposal rejected (code: ${err.code}).',
+      );
+      throw _mapPostgrestError(err);
+    } on TimeoutException {
+      throw const NetworkException(
+        'Updating meeting proposal timed out. Please try again.',
+        code: 'timeout',
+      );
+    } on SocketException {
+      throw const NetworkException(
+        'Unable to reach server. Check your internet connection.',
+        code: 'network_error',
+      );
+    } catch (err) {
+      AppLogger.error(
+        'SupabaseMatchingRepository',
+        'Unexpected error responding to meeting proposal',
+        err,
+      );
+      throw const UnexpectedAppException(
+        'Could not update meeting proposal right now.',
+        code: 'respond_proposal_unexpected',
+      );
+    }
+  }
+
+  @override
+  Future<MatchRequestRecord> confirmExchangeCompletion({
+    required String allocationId,
+    String? idempotencyKey,
+  }) async {
+    final client = _requireClient();
+    if (client.auth.currentUser == null) {
+      throw const AuthFailureException(
+        'Please sign in before confirming exchange completion.',
+        code: 'unauthorized',
+      );
+    }
+    try {
+      final raw = await client
+          .rpc(
+            'confirm_exchange_completion',
+            params: <String, dynamic>{
+              'p_allocation_id': allocationId,
+              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+            },
+          )
+          .timeout(timeout);
+      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+      AppLogger.info(
+        'SupabaseMatchingRepository',
+        'Recorded completion confirmation for allocation ($allocationId).',
+      );
+      return record;
+    } on AppException {
+      rethrow;
+    } on PostgrestException catch (err) {
+      AppLogger.warning(
+        'SupabaseMatchingRepository',
+        'Confirm completion rejected (code: ${err.code}).',
+      );
+      throw _mapPostgrestError(err);
+    } on TimeoutException {
+      throw const NetworkException(
+        'Completion confirmation timed out. Please try again.',
+        code: 'timeout',
+      );
+    } on SocketException {
+      throw const NetworkException(
+        'Unable to reach server. Check your internet connection.',
+        code: 'network_error',
+      );
+    } catch (err) {
+      AppLogger.error(
+        'SupabaseMatchingRepository',
+        'Unexpected error confirming exchange completion',
+        err,
+      );
+      throw const UnexpectedAppException(
+        'Could not confirm exchange completion right now.',
+        code: 'confirm_completion_unexpected',
+      );
+    }
+  }
+
+  @override
   Future<MatchRequestRecord> cancelAllocation({
     required String allocationId,
     String? reason,
@@ -298,11 +516,21 @@ class SupabaseMatchingRepository implements MatchingRepository {
     );
   }
 
+  @visibleForTesting
+  AppException mapPostgrestError(PostgrestException err) =>
+      _mapPostgrestError(err);
+
   AppException _mapPostgrestError(PostgrestException err) {
     final msg = err.message;
+    if (msg.contains('CANNOT_APPROVE_OWN_PROPOSAL')) {
+      return const ValidationException(
+        'You cannot approve or reject your own meeting proposal. Only your peer can respond.',
+        code: 'cannot_approve_own_proposal',
+      );
+    }
     if (msg.contains('UNAUTHORIZED_ACTION')) {
       return const AuthFailureException(
-        'You are not authorized to perform this action on that request.',
+        'You are not authorized to perform this action.',
         code: 'unauthorized_action',
       );
     }
@@ -316,6 +544,68 @@ class SupabaseMatchingRepository implements MatchingRepository {
       return const AuthFailureException(
         'Your account is currently suspended or inactive.',
         code: 'account_suspended',
+      );
+    }
+    if (msg.contains('PUBLIC_PLACE_ATTESTATION_REQUIRED')) {
+      return const ValidationException(
+        'Please confirm that the meeting venue is a safe public place.',
+        code: 'public_place_attestation_required',
+      );
+    }
+    if (msg.contains('INVALID_MEETING_LOCATION')) {
+      return const ValidationException(
+        'Enter a valid public place name and address without phone numbers, links, or handles.',
+        code: 'invalid_meeting_location',
+      );
+    }
+    if (msg.contains('INVALID_MEETING_TIME')) {
+      return const ValidationException(
+        'Choose a future meeting time within both intents availability windows.',
+        code: 'invalid_meeting_time',
+      );
+    }
+    if (msg.contains('PROPOSAL_ALREADY_PENDING')) {
+      return const ValidationException(
+        'Another meeting location proposal is already waiting for a response.',
+        code: 'proposal_already_pending',
+      );
+    }
+    if (msg.contains('PROPOSAL_NOT_PENDING') ||
+        msg.contains('PROPOSAL_NOT_FOUND')) {
+      return const ValidationException(
+        'This meeting proposal is no longer available.',
+        code: 'proposal_not_pending',
+      );
+    }
+    if (msg.contains('MEETING_ALREADY_CONFIRMED')) {
+      return const ValidationException(
+        'A public meeting point is already confirmed for this exchange.',
+        code: 'meeting_already_confirmed',
+      );
+    }
+    if (msg.contains('MEETING_NOT_CONFIRMED')) {
+      return const ValidationException(
+        'Agree on a public meeting location before confirming exchange completion.',
+        code: 'meeting_not_confirmed',
+      );
+    }
+    if (msg.contains('ALREADY_CONFIRMED')) {
+      return const ValidationException(
+        'Your completion confirmation is already recorded. Waiting for your peer.',
+        code: 'already_confirmed',
+      );
+    }
+    if (msg.contains('ALLOCATION_NOT_COMPLETABLE')) {
+      return const ValidationException(
+        'This exchange can no longer be confirmed as completed.',
+        code: 'allocation_not_completable',
+      );
+    }
+    if (msg.contains('INVALID_ALLOCATION_STATUS') ||
+        msg.contains('INVALID_SESSION_STATUS')) {
+      return const ValidationException(
+        'This action is not permitted in the current stage of the exchange.',
+        code: 'invalid_session_status',
       );
     }
     if (msg.contains('DUPLICATE_PENDING_REQUEST')) {
@@ -356,14 +646,14 @@ class SupabaseMatchingRepository implements MatchingRepository {
     }
     if (msg.contains('ALLOCATION_EXPIRED')) {
       return const ValidationException(
-        'This reservation has already expired and its liquidity was released.',
+        'This match has expired and its reserved capacity was released.',
         code: 'allocation_expired',
       );
     }
     if (msg.contains('ALLOCATION_NOT_CANCELLABLE') ||
         msg.contains('ALLOCATION_NOT_FOUND')) {
       return const ValidationException(
-        'This reservation can no longer be cancelled.',
+        'This match can no longer be modified or cancelled.',
         code: 'allocation_not_cancellable',
       );
     }
@@ -376,7 +666,7 @@ class SupabaseMatchingRepository implements MatchingRepository {
     if (msg.contains('USER_BLOCKED') ||
         msg.contains('COUNTERPARTY_UNAVAILABLE')) {
       return const ValidationException(
-        'This peer is currently unavailable for matching.',
+        'This peer is currently unavailable for coordination.',
         code: 'counterparty_unavailable',
       );
     }
@@ -386,6 +676,14 @@ class SupabaseMatchingRepository implements MatchingRepository {
         code: 'invalid_amount',
       );
     }
+    if (msg.contains('INVALID_ACTION') ||
+        msg.contains('INVALID_PROPOSAL') ||
+        msg.contains('INVALID_ALLOCATION')) {
+      return const ValidationException(
+        'Invalid exchange coordination details. Refresh and try again.',
+        code: 'invalid_input',
+      );
+    }
     if (msg.contains('IDEMPOTENCY_CONFLICT')) {
       return const ValidationException(
         'Duplicate request conflict detected. Refresh and try again.',
@@ -393,7 +691,7 @@ class SupabaseMatchingRepository implements MatchingRepository {
       );
     }
     return UnexpectedAppException(
-      'Unable to complete match request action right now. Please try again.',
+      'Unable to complete this exchange action right now. Please try again.',
       code: err.code ?? 'rpc_error',
     );
   }

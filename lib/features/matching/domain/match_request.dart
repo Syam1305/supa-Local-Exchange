@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../identity/domain/platform_identity.dart';
 import '../../intents/domain/liquidity_intent.dart';
+import 'exchange_session.dart';
+import 'location_proposal.dart';
 
 enum MatchViewerRole {
   requester,
@@ -73,21 +75,96 @@ class MatchAllocationSummary {
     required this.viewerIsCashProvider,
     required this.reservedAt,
     required this.reservationExpiresAt,
-  });
+    this.completedAt,
+    this.cancelledAt,
+    this.cancellationReason,
+    this.cashProviderConfirmedAt,
+    this.upiProviderConfirmedAt,
+    this.myConfirmedAt,
+    this.peerConfirmedAt,
+    bool? viewerHasConfirmed,
+    bool? peerHasConfirmed,
+    this.exchangeSession,
+    this.locationProposals = const <LocationProposal>[],
+  }) : _viewerHasConfirmedOverride = viewerHasConfirmed,
+       _peerHasConfirmedOverride = peerHasConfirmed;
 
   factory MatchAllocationSummary.fromJson(Map<String, dynamic> json) {
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final allocId = json['id']?.toString() ?? '';
+    final viewerIsCash = json['viewer_is_cash_provider'] == true;
+    final cashConfirmedAt = _tryParseDateTime(
+      json['cash_provider_confirmed_at'],
+    );
+    final upiConfirmedAt = _tryParseDateTime(
+      json['upi_provider_confirmed_at'],
+    );
+    final myConfirmedAt =
+        _tryParseDateTime(json['my_confirmed_at']) ??
+        (viewerIsCash ? cashConfirmedAt : upiConfirmedAt);
+    final peerConfirmedAt =
+        _tryParseDateTime(json['peer_confirmed_at']) ??
+        (viewerIsCash ? upiConfirmedAt : cashConfirmedAt);
+    final viewerHasConfirmed = json['viewer_has_confirmed'] is bool
+        ? json['viewer_has_confirmed'] as bool
+        : myConfirmedAt != null;
+    final peerHasConfirmed = json['peer_has_confirmed'] is bool
+        ? json['peer_has_confirmed'] as bool
+        : peerConfirmedAt != null;
+
+    final rawSession = json['exchange_session'];
+    final session = rawSession is Map
+        ? ExchangeSession.fromJson(
+            Map<String, dynamic>.from(rawSession),
+            fallbackAllocationId: allocId,
+            cashProviderConfirmedAt: cashConfirmedAt,
+            upiProviderConfirmedAt: upiConfirmedAt,
+            viewerHasConfirmed: viewerHasConfirmed,
+            peerHasConfirmed: peerHasConfirmed,
+          )
+        : null;
+
+    final rawProposals = json['location_proposals'];
+    final proposals = rawProposals is List
+        ? rawProposals
+              .whereType<Map>()
+              .map(
+                (item) => LocationProposal.fromJson(
+                  Map<String, dynamic>.from(item),
+                  fallbackSessionId: session?.id,
+                ),
+              )
+              .toList(growable: false)
+        : const <LocationProposal>[];
+
     return MatchAllocationSummary(
-      id: json['id'].toString(),
+      id: allocId,
       allocatedAmountPaise: (json['allocated_amount_paise'] as num).toInt(),
       status: json['status']?.toString() ?? 'reserved',
       cashProviderIntentId: json['cash_provider_intent_id'].toString(),
       upiProviderIntentId: json['upi_provider_intent_id'].toString(),
-      viewerIsCashProvider: json['viewer_is_cash_provider'] == true,
-      reservedAt: DateTime.parse(json['reserved_at'].toString()),
-      reservationExpiresAt: DateTime.parse(
-        json['reservation_expires_at'].toString(),
-      ),
+      viewerIsCashProvider: viewerIsCash,
+      reservedAt:
+          _tryParseDateTime(json['reserved_at']) ?? epoch,
+      reservationExpiresAt:
+          _tryParseDateTime(json['reservation_expires_at']) ?? epoch,
+      completedAt: _tryParseDateTime(json['completed_at']),
+      cancelledAt: _tryParseDateTime(json['cancelled_at']),
+      cancellationReason: json['cancellation_reason']?.toString(),
+      cashProviderConfirmedAt: cashConfirmedAt,
+      upiProviderConfirmedAt: upiConfirmedAt,
+      myConfirmedAt: myConfirmedAt,
+      peerConfirmedAt: peerConfirmedAt,
+      viewerHasConfirmed: viewerHasConfirmed,
+      peerHasConfirmed: peerHasConfirmed,
+      exchangeSession: session,
+      locationProposals: proposals,
     );
+  }
+
+  static DateTime? _tryParseDateTime(Object? raw) {
+    if (raw == null) return null;
+    return DateTime.tryParse(raw.toString());
   }
 
   final String id;
@@ -98,17 +175,65 @@ class MatchAllocationSummary {
   final bool viewerIsCashProvider;
   final DateTime reservedAt;
   final DateTime reservationExpiresAt;
+  final DateTime? completedAt;
+  final DateTime? cancelledAt;
+  final String? cancellationReason;
+  final DateTime? cashProviderConfirmedAt;
+  final DateTime? upiProviderConfirmedAt;
+  final DateTime? myConfirmedAt;
+  final DateTime? peerConfirmedAt;
+  final bool? _viewerHasConfirmedOverride;
+  final bool? _peerHasConfirmedOverride;
+  final ExchangeSession? exchangeSession;
+  final List<LocationProposal> locationProposals;
+
+  bool get viewerHasConfirmed =>
+      _viewerHasConfirmedOverride ??
+      (myConfirmedAt != null ||
+          (viewerIsCashProvider
+              ? cashProviderConfirmedAt != null
+              : upiProviderConfirmedAt != null));
+
+  bool get peerHasConfirmed =>
+      _peerHasConfirmedOverride ??
+      (peerConfirmedAt != null ||
+          (viewerIsCashProvider
+              ? upiProviderConfirmedAt != null
+              : cashProviderConfirmedAt != null));
 
   String get myRoleLabel =>
       viewerIsCashProvider ? 'Providing Cash' : 'Providing UPI';
 
-  bool isExpiredAt(DateTime nowUtc) =>
-      status == 'expired' ||
-      ((status == 'reserved' || status == 'meeting_proposed') &&
-          !reservationExpiresAt.toUtc().isAfter(nowUtc));
+  DateTime? get effectiveMeetupExpiryDeadline {
+    if (status != 'meeting_confirmed') return null;
+    final anchor = (exchangeSession?.scheduledMeetAt ?? reservationExpiresAt)
+        .toUtc();
+    return anchor.add(const Duration(hours: 4));
+  }
+
+  bool isExpiredAt(DateTime nowUtc) {
+    if (status == 'expired') return true;
+    if (status == 'reserved' || status == 'meeting_proposed') {
+      return !reservationExpiresAt.toUtc().isAfter(nowUtc);
+    }
+    if (status == 'meeting_confirmed') {
+      final deadline = effectiveMeetupExpiryDeadline!;
+      return !deadline.isAfter(nowUtc);
+    }
+    return false;
+  }
 
   bool get isCancelled =>
       status.startsWith('cancelled_') || status == 'resolved_cancelled';
+
+  bool get isInProgress => status == 'in_progress';
+
+  bool get isCompleted =>
+      status == 'completed' || status == 'resolved_completed';
+
+  bool get isDisputed => status == 'disputed';
+
+  bool get isTerminal => isCompleted || isCancelled || status == 'expired';
 
   bool get isActiveHoldStatus =>
       status == 'reserved' ||
@@ -118,30 +243,83 @@ class MatchAllocationSummary {
   bool canCancelAt(DateTime nowUtc) =>
       isActiveHoldStatus && !isExpiredAt(nowUtc);
 
+  LocationProposal? get pendingProposal {
+    for (final proposal in locationProposals) {
+      if (proposal.isPending) return proposal;
+    }
+    return null;
+  }
+
+  LocationProposal? get agreedProposal {
+    final agreedId = exchangeSession?.agreedLocationProposalId;
+    if (agreedId != null) {
+      for (final proposal in locationProposals) {
+        if (proposal.id == agreedId) return proposal;
+      }
+    }
+    for (final proposal in locationProposals) {
+      if (proposal.isApproved) return proposal;
+    }
+    return null;
+  }
+
+  bool canProposeMeetingAt(DateTime nowUtc) {
+    if (status != 'reserved' && status != 'meeting_proposed') {
+      return false;
+    }
+    if (isExpiredAt(nowUtc) || pendingProposal != null) {
+      return false;
+    }
+    final sessionStatus = exchangeSession?.status;
+    if (sessionStatus == ExchangeSessionStatus.cancelled ||
+        sessionStatus == ExchangeSessionStatus.completed ||
+        sessionStatus == ExchangeSessionStatus.disputed) {
+      return false;
+    }
+    return true;
+  }
+
+  bool canConfirmCompletionAt(DateTime nowUtc) {
+    if (status != 'meeting_confirmed' && status != 'in_progress') {
+      return false;
+    }
+    if (isExpiredAt(nowUtc)) {
+      return false;
+    }
+    return !viewerHasConfirmed;
+  }
+
   String statusDisplayLabel(DateTime nowUtc) {
     if (isExpiredAt(nowUtc)) {
-      return 'Expired (Capacity Released)';
+      return 'Match expired';
     }
     switch (status) {
       case 'reserved':
-        return 'Reserved (In-App Hold)';
+        return 'Match reserved';
       case 'meeting_proposed':
-        return 'Meeting Proposed';
+        return 'Meeting proposal pending';
       case 'meeting_confirmed':
-        return 'Meeting Confirmed';
-      case 'cancelled_by_cash_provider':
-        return 'Cancelled by Cash Provider';
-      case 'cancelled_by_upi_provider':
-        return 'Cancelled by UPI Provider';
-      case 'cancelled_by_system':
-        return 'Cancelled by System';
+        return 'Meeting confirmed';
+      case 'in_progress':
+        return 'Exchange in progress';
       case 'completed':
+        return 'Exchange completed';
       case 'resolved_completed':
-        return 'Completed';
+        return 'Exchange resolved (completed)';
+      case 'cancelled_by_cash_provider':
+        return 'Cancelled by cash provider';
+      case 'cancelled_by_upi_provider':
+        return 'Cancelled by UPI provider';
+      case 'cancelled_by_system':
+        return 'Cancelled by system';
+      case 'resolved_cancelled':
+        return 'Cancelled (resolved)';
       case 'disputed':
         return 'Disputed';
+      case 'expired':
+        return 'Match expired';
       default:
-        return status.toUpperCase();
+        return status.replaceAll('_', ' ');
     }
   }
 }

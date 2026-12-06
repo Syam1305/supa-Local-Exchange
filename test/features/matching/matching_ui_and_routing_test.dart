@@ -145,7 +145,7 @@ void main() {
       expect(find.text('Allocations (2)'), findsOneWidget);
       await tester.tap(find.text('Allocations (2)'));
       await tester.pumpAndSettle();
-      expect(find.text('Reserved Hold'), findsOneWidget);
+      expect(find.text('Match reserved'), findsOneWidget);
     },
   );
 
@@ -276,7 +276,7 @@ void main() {
       await tester.tap(find.text('Allocations (3)'));
       await tester.pumpAndSettle();
       expect(find.text('Expired'), findsOneWidget);
-      expect(find.text('Reserved Hold'), findsOneWidget);
+      expect(find.text('Match reserved'), findsOneWidget);
 
       // Inspect overdue pending request detail: no Accept/Decline/Withdraw buttons
       await tester.tap(find.textContaining('LEX-111OVR'));
@@ -302,10 +302,10 @@ void main() {
         scrollable: listScrollable,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Hold Expired'), findsOneWidget);
+      expect(find.text('Match expired'), findsOneWidget);
       await tester.tap(find.textContaining('LEX-333EXP'));
       await tester.pumpAndSettle();
-      expect(find.text('Hold Expired'), findsOneWidget);
+      expect(find.text('Match expired'), findsWidgets);
       expect(find.text('Cancel & Release Reservation'), findsNothing);
 
       await tester.pageBack();
@@ -341,7 +341,7 @@ void main() {
       await tester.tap(find.text('Confirm Cancel'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Cancelled by cash provider'), findsWidgets);
       expect(find.text('Cancel & Release Reservation'), findsNothing);
     },
   );

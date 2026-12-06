@@ -9,6 +9,8 @@ import 'package:local_exchange/features/intents/data/intent_repository.dart';
 import 'package:local_exchange/features/intents/domain/liquidity_intent.dart';
 import 'package:local_exchange/features/intents/presentation/intents_provider.dart';
 import 'package:local_exchange/features/matching/data/matching_repository.dart';
+import 'package:local_exchange/features/matching/domain/exchange_session.dart';
+import 'package:local_exchange/features/matching/domain/location_proposal.dart';
 import 'package:local_exchange/features/matching/domain/match_request.dart';
 import 'package:local_exchange/features/matching/domain/matches_state.dart';
 import 'package:local_exchange/features/matching/presentation/matches_provider.dart';
@@ -22,10 +24,24 @@ class FakeMatchingRepository implements MatchingRepository {
     : _store = List<MatchRequestRecord>.from(seed ?? const []);
 
   final List<MatchRequestRecord> _store;
+
+  List<MatchRequestRecord> get snapshot => List<MatchRequestRecord>.unmodifiable(_store);
+
+  void replaceSeed(List<MatchRequestRecord> records) {
+    _store
+      ..clear()
+      ..addAll(records);
+  }
   bool failFetch = false;
   bool failMutation = false;
+  String? forcedMutationErrorCode;
   Duration artificialDelay = Duration.zero;
   int createCallCount = 0;
+  int proposeMeetingCallCount = 0;
+  int respondProposalCallCount = 0;
+  int confirmCompletionCallCount = 0;
+  String? lastRpcName;
+  Map<String, dynamic>? lastRpcArgs;
 
   static MatchRequestRecord createRecord({
     required String id,
@@ -153,6 +169,14 @@ class FakeMatchingRepository implements MatchingRepository {
                     current.targetHaveType == LiquidityType.cash),
             reservedAt: now,
             reservationExpiresAt: now.add(const Duration(hours: 2)),
+            exchangeSession: ExchangeSession(
+              id: 'sess-${current.id}',
+              allocationId: 'alloc-${current.id}',
+              status: ExchangeSessionStatus.coordinating,
+              rawStatus: 'coordinating',
+              createdAt: now,
+              updatedAt: now,
+            ),
           )
         : null;
 
@@ -193,6 +217,334 @@ class FakeMatchingRepository implements MatchingRepository {
     );
     _store[idx] = updated;
     return updated;
+  }
+
+  @override
+  Future<MatchRequestRecord> proposeMeetingPoint({
+    required String allocationId,
+    required String placeName,
+    required String placeAddress,
+    String? googlePlaceId,
+    required double exactLat,
+    required double exactLng,
+    required DateTime proposedMeetAt,
+    required bool isPublicPlaceAttested,
+    String? idempotencyKey,
+  }) async {
+    proposeMeetingCallCount++;
+    lastRpcName = 'propose_meeting_point';
+    lastRpcArgs = {
+      'p_allocation_id': allocationId,
+      'p_place_name': placeName,
+      'p_place_address': placeAddress,
+      'p_google_place_id': googlePlaceId,
+      'p_exact_lat': exactLat,
+      'p_exact_lng': exactLng,
+      'p_proposed_meet_at': proposedMeetAt.toUtc().toIso8601String(),
+      'p_is_public_place_attested': isPublicPlaceAttested,
+    };
+    if (artificialDelay > Duration.zero) {
+      await Future<void>.delayed(artificialDelay);
+    }
+    if (failMutation) {
+      throw ValidationException(
+        'Meeting proposal rejected.',
+        code: forcedMutationErrorCode ?? 'proposal_already_pending',
+      );
+    }
+    final idx = _store.indexWhere((r) => r.allocation?.id == allocationId);
+    final current = _store[idx];
+    final currentAlloc = current.allocation!;
+    final now = DateTime.now().toUtc();
+    final proposal = LocationProposal(
+      id: 'prop-${currentAlloc.locationProposals.length + 1}',
+      exchangeSessionId: currentAlloc.exchangeSession?.id ?? 'sess-${current.id}',
+      proposedByMe: true,
+      placeName: placeName,
+      placeAddress: placeAddress,
+      googlePlaceId: googlePlaceId,
+      exactLat: exactLat,
+      exactLng: exactLng,
+      proposedMeetAt: proposedMeetAt,
+      isPublicPlaceAttested: isPublicPlaceAttested,
+      status: LocationProposalStatus.proposed,
+      rawStatus: 'proposed',
+      createdAt: now,
+    );
+    final updatedAlloc = MatchAllocationSummary(
+      id: currentAlloc.id,
+      allocatedAmountPaise: currentAlloc.allocatedAmountPaise,
+      status: 'meeting_proposed',
+      cashProviderIntentId: currentAlloc.cashProviderIntentId,
+      upiProviderIntentId: currentAlloc.upiProviderIntentId,
+      viewerIsCashProvider: currentAlloc.viewerIsCashProvider,
+      reservedAt: currentAlloc.reservedAt,
+      reservationExpiresAt: currentAlloc.reservationExpiresAt,
+      exchangeSession:
+          currentAlloc.exchangeSession ??
+          ExchangeSession(
+            id: 'sess-${current.id}',
+            allocationId: currentAlloc.id,
+            status: ExchangeSessionStatus.coordinating,
+            rawStatus: 'coordinating',
+            createdAt: now,
+            updatedAt: now,
+          ),
+      locationProposals: [proposal, ...currentAlloc.locationProposals],
+    );
+    final updated = _copyWithAllocation(
+      current,
+      updatedAlloc,
+      eventType: 'meeting.proposed',
+      now: now,
+    );
+    _store[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<MatchRequestRecord> respondToMeetingProposal({
+    required String proposalId,
+    required MeetingProposalAction action,
+    String? idempotencyKey,
+  }) async {
+    respondProposalCallCount++;
+    lastRpcName = 'respond_to_meeting_proposal';
+    lastRpcArgs = {
+      'p_proposal_id': proposalId,
+      'p_action': action.dbValue,
+    };
+    if (artificialDelay > Duration.zero) {
+      await Future<void>.delayed(artificialDelay);
+    }
+    if (failMutation) {
+      throw ValidationException(
+        'Cannot respond to meeting proposal.',
+        code: forcedMutationErrorCode ?? 'proposal_not_pending',
+      );
+    }
+    final idx = _store.indexWhere(
+      (r) => r.allocation?.locationProposals.any((p) => p.id == proposalId) ?? false,
+    );
+    final current = _store[idx];
+    final currentAlloc = current.allocation!;
+    final now = DateTime.now().toUtc();
+    final targetProp = currentAlloc.locationProposals.firstWhere(
+      (p) => p.id == proposalId,
+    );
+    if (targetProp.proposedByMe && action != MeetingProposalAction.withdraw) {
+      throw const ValidationException(
+        'You cannot approve or reject your own meeting proposal. Only your peer can respond.',
+        code: 'cannot_approve_own_proposal',
+      );
+    }
+    final nextPropStatus = switch (action) {
+      MeetingProposalAction.approve => LocationProposalStatus.approved,
+      MeetingProposalAction.reject => LocationProposalStatus.rejected,
+      MeetingProposalAction.withdraw => LocationProposalStatus.withdrawn,
+    };
+    final updatedProposals = currentAlloc.locationProposals
+        .map((p) {
+          if (p.id != proposalId) return p;
+          final isRedacted =
+              nextPropStatus == LocationProposalStatus.rejected ||
+              nextPropStatus == LocationProposalStatus.withdrawn;
+          return LocationProposal(
+            id: p.id,
+            exchangeSessionId: p.exchangeSessionId,
+            proposedByMe: p.proposedByMe,
+            placeName: p.placeName,
+            placeAddress: isRedacted ? null : p.placeAddress,
+            googlePlaceId: isRedacted ? null : p.googlePlaceId,
+            exactLat: isRedacted ? null : p.exactLat,
+            exactLng: isRedacted ? null : p.exactLng,
+            proposedMeetAt: p.proposedMeetAt,
+            isPublicPlaceAttested: p.isPublicPlaceAttested,
+            status: nextPropStatus,
+            rawStatus: nextPropStatus.name,
+            respondedByMe: true,
+            respondedAt: now,
+            createdAt: p.createdAt,
+          );
+        })
+        .toList(growable: false);
+
+    final nextAllocStatus = action == MeetingProposalAction.approve
+        ? 'meeting_confirmed'
+        : 'reserved';
+    final nextSessionStatus = action == MeetingProposalAction.approve
+        ? ExchangeSessionStatus.meetingAgreed
+        : ExchangeSessionStatus.coordinating;
+    final currentSession = currentAlloc.exchangeSession;
+    final updatedSession = ExchangeSession(
+      id: currentSession?.id ?? 'sess-${current.id}',
+      allocationId: currentAlloc.id,
+      status: nextSessionStatus,
+      rawStatus: nextSessionStatus.dbValue,
+      agreedLocationProposalId: action == MeetingProposalAction.approve
+          ? proposalId
+          : currentSession?.agreedLocationProposalId,
+      scheduledMeetAt: action == MeetingProposalAction.approve
+          ? targetProp.proposedMeetAt
+          : currentSession?.scheduledMeetAt,
+      createdAt: currentSession?.createdAt ?? now,
+      updatedAt: now,
+    );
+    final updatedAlloc = MatchAllocationSummary(
+      id: currentAlloc.id,
+      allocatedAmountPaise: currentAlloc.allocatedAmountPaise,
+      status: nextAllocStatus,
+      cashProviderIntentId: currentAlloc.cashProviderIntentId,
+      upiProviderIntentId: currentAlloc.upiProviderIntentId,
+      viewerIsCashProvider: currentAlloc.viewerIsCashProvider,
+      reservedAt: currentAlloc.reservedAt,
+      reservationExpiresAt: currentAlloc.reservationExpiresAt,
+      exchangeSession: updatedSession,
+      locationProposals: updatedProposals,
+    );
+    final updated = _copyWithAllocation(
+      current,
+      updatedAlloc,
+      eventType: 'meeting.${action.dbValue}',
+      now: now,
+    );
+    _store[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<MatchRequestRecord> confirmExchangeCompletion({
+    required String allocationId,
+    String? idempotencyKey,
+  }) async {
+    confirmCompletionCallCount++;
+    lastRpcName = 'confirm_exchange_completion';
+    lastRpcArgs = {
+      'p_allocation_id': allocationId,
+    };
+    if (artificialDelay > Duration.zero) {
+      await Future<void>.delayed(artificialDelay);
+    }
+    if (failMutation) {
+      throw ValidationException(
+        'Cannot confirm exchange completion.',
+        code: forcedMutationErrorCode ?? 'already_confirmed',
+      );
+    }
+    final idx = _store.indexWhere((r) => r.allocation?.id == allocationId);
+    final current = _store[idx];
+    final currentAlloc = current.allocation!;
+    final now = DateTime.now().toUtc();
+    if (currentAlloc.isExpiredAt(now)) {
+      throw const ValidationException(
+        'This match has expired and its reserved capacity was released.',
+        code: 'allocation_expired',
+      );
+    }
+    if (currentAlloc.viewerHasConfirmed) {
+      throw const ValidationException(
+        'Your completion confirmation is already recorded. Waiting for your peer.',
+        code: 'already_confirmed',
+      );
+    }
+    final otherAlreadyConfirmed = currentAlloc.peerHasConfirmed;
+    final nextAllocStatus = otherAlreadyConfirmed ? 'completed' : 'in_progress';
+    final nextSessionStatus = otherAlreadyConfirmed
+        ? ExchangeSessionStatus.completed
+        : ExchangeSessionStatus.awaitingDualConfirmation;
+    final myCash = currentAlloc.viewerIsCashProvider
+        ? now
+        : currentAlloc.cashProviderConfirmedAt;
+    final myUpi = !currentAlloc.viewerIsCashProvider
+        ? now
+        : currentAlloc.upiProviderConfirmedAt;
+    final updatedSession = currentAlloc.exchangeSession == null
+        ? null
+        : ExchangeSession(
+            id: currentAlloc.exchangeSession!.id,
+            allocationId: currentAlloc.id,
+            status: nextSessionStatus,
+            rawStatus: nextSessionStatus.dbValue,
+            agreedLocationProposalId:
+                currentAlloc.exchangeSession!.agreedLocationProposalId,
+            scheduledMeetAt: currentAlloc.exchangeSession!.scheduledMeetAt,
+            cashProviderConfirmedAt: myCash,
+            upiProviderConfirmedAt: myUpi,
+            viewerHasConfirmed: true,
+            peerHasConfirmed: otherAlreadyConfirmed,
+            createdAt: currentAlloc.exchangeSession!.createdAt,
+            updatedAt: now,
+          );
+    final updatedAlloc = MatchAllocationSummary(
+      id: currentAlloc.id,
+      allocatedAmountPaise: currentAlloc.allocatedAmountPaise,
+      status: nextAllocStatus,
+      cashProviderIntentId: currentAlloc.cashProviderIntentId,
+      upiProviderIntentId: currentAlloc.upiProviderIntentId,
+      viewerIsCashProvider: currentAlloc.viewerIsCashProvider,
+      reservedAt: currentAlloc.reservedAt,
+      reservationExpiresAt: currentAlloc.reservationExpiresAt,
+      completedAt: otherAlreadyConfirmed ? now : null,
+      cashProviderConfirmedAt: myCash,
+      upiProviderConfirmedAt: myUpi,
+      myConfirmedAt: now,
+      peerConfirmedAt: currentAlloc.peerConfirmedAt,
+      viewerHasConfirmed: true,
+      peerHasConfirmed: otherAlreadyConfirmed,
+      exchangeSession: updatedSession,
+      locationProposals: currentAlloc.locationProposals,
+    );
+    final updated = _copyWithAllocation(
+      current,
+      updatedAlloc,
+      eventType: otherAlreadyConfirmed
+          ? 'exchange.completed'
+          : 'exchange.first_confirmation',
+      now: now,
+    );
+    _store[idx] = updated;
+    return updated;
+  }
+
+  MatchRequestRecord _copyWithAllocation(
+    MatchRequestRecord current,
+    MatchAllocationSummary allocation, {
+    required String eventType,
+    required DateTime now,
+  }) {
+    return MatchRequestRecord(
+      id: current.id,
+      viewerRole: current.viewerRole,
+      requesterIntentId: current.requesterIntentId,
+      targetIntentId: current.targetIntentId,
+      proposedAmountPaise: current.proposedAmountPaise,
+      status: current.status,
+      expiresAt: current.expiresAt,
+      respondedAt: current.respondedAt,
+      createdAt: current.createdAt,
+      updatedAt: now,
+      requesterHaveType: current.requesterHaveType,
+      requesterNeedType: current.requesterNeedType,
+      requesterAreaLabel: current.requesterAreaLabel,
+      targetHaveType: current.targetHaveType,
+      targetNeedType: current.targetNeedType,
+      targetAreaLabel: current.targetAreaLabel,
+      counterpartyPublicId: current.counterpartyPublicId,
+      counterpartyDisplayName: current.counterpartyDisplayName,
+      counterpartyPreferredCity: current.counterpartyPreferredCity,
+      counterpartyReliabilityTier: current.counterpartyReliabilityTier,
+      counterpartyCompletedExchanges: current.counterpartyCompletedExchanges,
+      allocation: allocation,
+      events: [
+        MatchEventEntry(
+          id: 'evt-${now.microsecondsSinceEpoch}',
+          eventType: eventType,
+          actorIsMe: true,
+          createdAt: now,
+        ),
+        ...current.events,
+      ],
+    );
   }
 
   @override
@@ -406,7 +758,7 @@ void main() {
       );
       expect(activeHold.isExpiredAt(now), isFalse);
       expect(activeHold.canCancelAt(now), isTrue);
-      expect(activeHold.statusDisplayLabel(now), 'Reserved (In-App Hold)');
+      expect(activeHold.statusDisplayLabel(now), 'Match reserved');
 
       final expiredHold = MatchAllocationSummary(
         id: 'alloc-expired-hold',
@@ -422,7 +774,7 @@ void main() {
       expect(expiredHold.canCancelAt(now), isFalse);
       expect(
         expiredHold.statusDisplayLabel(now),
-        'Expired (Capacity Released)',
+        'Match expired',
       );
 
       final state = MatchesState(
