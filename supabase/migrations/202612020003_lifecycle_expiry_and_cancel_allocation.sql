@@ -19,11 +19,21 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
 -- ============================================================================
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_catalog.pg_available_extensions WHERE name = 'pg_cron') THEN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_extension
+        WHERE extname = 'pg_cron'
+    )
+    AND EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_available_extensions
+        WHERE name = 'pg_cron'
+    ) THEN
         CREATE EXTENSION IF NOT EXISTS pg_cron;
     END IF;
-EXCEPTION WHEN insufficient_privilege OR undefined_file THEN
-    NULL;
+EXCEPTION
+    WHEN insufficient_privilege OR undefined_file THEN
+        NULL;
 END;
 $$;
 

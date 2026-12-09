@@ -29,9 +29,11 @@ abstract class IdentityRepository {
 /// Calls `public.provision_user()` and `public.update_my_profile(...)`.
 /// Never passes a client-selected user ID for authorization.
 class SupabaseIdentityRepository implements IdentityRepository {
+  static const Duration defaultTimeout = Duration(seconds: 20);
+
   const SupabaseIdentityRepository({
     required this.bootstrapResult,
-    this.timeout = const Duration(seconds: 15),
+    this.timeout = defaultTimeout,
   });
 
   final SupabaseBootstrapResult bootstrapResult;
@@ -72,7 +74,7 @@ class SupabaseIdentityRepository implements IdentityRepository {
         'Account setup timed out. Check your connection and retry.',
         code: 'timeout',
       );
-    } on SocketException {
+    } on IOException {
       throw const NetworkException(
         'Unable to reach LocalExchange backend. Check your internet connection.',
         code: 'network_error',
@@ -134,7 +136,7 @@ class SupabaseIdentityRepository implements IdentityRepository {
         'Profile save timed out. Please try again.',
         code: 'timeout',
       );
-    } on SocketException {
+    } on IOException {
       throw const NetworkException(
         'Unable to reach server. Check your internet connection.',
         code: 'network_error',
@@ -210,6 +212,15 @@ class SupabaseIdentityRepository implements IdentityRepository {
       return const ValidationException(
         'Please accept the Terms of Use and Privacy Policy to continue.',
         code: 'terms_required',
+      );
+    }
+    if (err.code == '408' ||
+        err.code == '502' ||
+        err.code == '503' ||
+        err.code == '504') {
+      return const NetworkException(
+        'Unable to reach LocalExchange backend right now. Please try again.',
+        code: 'network_transient',
       );
     }
     return UnexpectedAppException(

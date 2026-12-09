@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,9 +12,24 @@ import '../data/identity_repository.dart';
 import '../domain/identity_state.dart';
 import '../domain/profile_validator.dart';
 
+typedef ProvisionRetryDelay = Future<void> Function(Duration delay);
+
+/// Backoff duration before the single automatic provisioning retry.
+final identityProvisionRetryBackoffProvider = Provider<Duration>((ref) {
+  return IdentityNotifier.defaultRetryBackoff;
+});
+
+/// Delay implementation used between bounded provisioning retry attempts.
+final identityProvisionDelayProvider = Provider<ProvisionRetryDelay>((ref) {
+  return Future<void>.delayed;
+});
+
 /// Coordinates idempotent `provision_user()` execution after OTP login and
 /// session restoration, plus `update_my_profile()` submissions.
 class IdentityNotifier extends Notifier<IdentityState> {
+  static const int maxAutomaticAttempts = 2;
+  static const Duration defaultRetryBackoff = Duration(milliseconds: 1500);
+
   int _generation = 0;
   bool _disposed = false;
   bool _isRefreshing = false;
@@ -49,41 +65,123 @@ class IdentityNotifier extends Notifier<IdentityState> {
     return const IdentityState.loading();
   }
 
+  bool _canContinueProvisioning({
+    required String expectedAuthUserId,
+    required int expectedGeneration,
+  }) {
+    if (_disposed || _generation != expectedGeneration) {
+      return false;
+    }
+    final currentAuth = ref.read(authProvider);
+    return currentAuth.isAuthenticated &&
+        currentAuth.session?.user.id == expectedAuthUserId;
+  }
+
+  bool _isTransientProvisioningError(Object error) {
+    return error is NetworkException ||
+        error is TimeoutException ||
+        error is IOException;
+  }
+
+  Object _normalizeProvisioningError(Object error) {
+    if (error is TimeoutException) {
+      return const NetworkException(
+        'Account setup timed out. Check your connection and retry.',
+        code: 'timeout',
+      );
+    }
+    if (error is IOException) {
+      return const NetworkException(
+        'Unable to reach LocalExchange backend. Check your internet connection.',
+        code: 'network_error',
+      );
+    }
+    return error;
+  }
+
   Future<void> _provisionForUser({
     required String expectedAuthUserId,
     required int expectedGeneration,
   }) async {
-    if (_disposed || _generation != expectedGeneration) return;
-    final currentAuth = ref.read(authProvider);
-    if (!currentAuth.isAuthenticated ||
-        currentAuth.session?.user.id != expectedAuthUserId) {
+    if (!_canContinueProvisioning(
+      expectedAuthUserId: expectedAuthUserId,
+      expectedGeneration: expectedGeneration,
+    )) {
       return;
     }
 
     final repo = ref.read(identityRepositoryProvider);
-    try {
-      final identity = await repo.provisionUser();
-      if (_disposed || _generation != expectedGeneration) return;
-      final latestAuth = ref.read(authProvider);
-      if (!latestAuth.isAuthenticated ||
-          latestAuth.session?.user.id != expectedAuthUserId) {
+    final retryBackoff = ref.read(identityProvisionRetryBackoffProvider);
+    final retryDelay = ref.read(identityProvisionDelayProvider);
+
+    for (var attempt = 1; attempt <= maxAutomaticAttempts; attempt++) {
+      if (!_canContinueProvisioning(
+        expectedAuthUserId: expectedAuthUserId,
+        expectedGeneration: expectedGeneration,
+      )) {
         return;
       }
-      state = IdentityState.ready(identity);
-    } on AppException catch (err) {
-      if (_disposed || _generation != expectedGeneration) return;
-      AppLogger.warning(
-        'IdentityNotifier',
-        'Provisioning failed (${err.code ?? 'error'}).',
-      );
-      state = IdentityState.error(err.message, code: err.code);
-    } catch (err) {
-      if (_disposed || _generation != expectedGeneration) return;
-      AppLogger.error('IdentityNotifier', 'Unexpected provisioning error', err);
-      state = const IdentityState.error(
-        'Could not complete account setup right now. Please try again.',
-        code: 'unexpected',
-      );
+
+      try {
+        final identity = await repo.provisionUser();
+        if (!_canContinueProvisioning(
+          expectedAuthUserId: expectedAuthUserId,
+          expectedGeneration: expectedGeneration,
+        )) {
+          return;
+        }
+        state = IdentityState.ready(identity);
+        return;
+      } catch (rawErr) {
+        if (!_canContinueProvisioning(
+          expectedAuthUserId: expectedAuthUserId,
+          expectedGeneration: expectedGeneration,
+        )) {
+          return;
+        }
+
+        final err = _normalizeProvisioningError(rawErr);
+        final shouldRetry =
+            attempt < maxAutomaticAttempts &&
+            _isTransientProvisioningError(err);
+
+        if (shouldRetry) {
+          final errCode = err is AppException
+              ? (err.code ?? 'transient')
+              : 'transient';
+          AppLogger.info(
+            'IdentityNotifier',
+            'Transient provisioning failure ($errCode); retrying once.',
+          );
+          await retryDelay(retryBackoff);
+          if (!_canContinueProvisioning(
+            expectedAuthUserId: expectedAuthUserId,
+            expectedGeneration: expectedGeneration,
+          )) {
+            return;
+          }
+          continue;
+        }
+
+        if (err is AppException) {
+          AppLogger.warning(
+            'IdentityNotifier',
+            'Provisioning failed (${err.code ?? 'error'}).',
+          );
+          state = IdentityState.error(err.message, code: err.code);
+        } else {
+          AppLogger.error(
+            'IdentityNotifier',
+            'Unexpected provisioning error',
+            err,
+          );
+          state = const IdentityState.error(
+            'Could not complete account setup right now. Please try again.',
+            code: 'unexpected',
+          );
+        }
+        return;
+      }
     }
   }
 
@@ -129,7 +227,9 @@ class IdentityNotifier extends Notifier<IdentityState> {
     }
 
     try {
-      final updated = await ref.read(identityRepositoryProvider).provisionUser();
+      final updated = await ref
+          .read(identityRepositoryProvider)
+          .provisionUser();
       if (_disposed || _generation != expectedGen) return false;
       final latestAuth = ref.read(authProvider);
       if (!latestAuth.isAuthenticated ||
@@ -154,7 +254,11 @@ class IdentityNotifier extends Notifier<IdentityState> {
       return false;
     } catch (err) {
       if (_disposed || _generation != expectedGen) return false;
-      AppLogger.error('IdentityNotifier', 'Unexpected profile refresh error', err);
+      AppLogger.error(
+        'IdentityNotifier',
+        'Unexpected profile refresh error',
+        err,
+      );
       if (!silent) {
         state = state.copyWith(
           isRefreshingProfile: false,
