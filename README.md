@@ -200,6 +200,7 @@ flutter run --dart-define-from-file=env.dev.local.json
 
 ## 7. Current Limitations & Next Milestone
 
+ HEAD
 - **Implemented Scope:** Stages 0–4 (Phone OTP, Identity & Profile provisioning, Liquidity Intent lifecycle, Coarse-zone Discovery + Google Maps + foreground-only My Location, Match Requests & Atomic Allocations, and Expiry / Pre-Confirmation Cancellation).
 - **Current Limitations:**
   - Schema tables for Stage 5+ features (`exchange_sessions`, `location_proposals`, `temporary_location_shares`, `conversations`, `messages`, `call_sessions`, `user_blocks`, `user_reports`, `disputes`, `appeals`, `device_tokens`, `notification_events`) do not yet have client RPCs or Flutter UI.
@@ -207,3 +208,9 @@ flutter run --dart-define-from-file=env.dev.local.json
   - `android/app/build.gradle.kts` currently uses `debug` signing config for `release` builds; a production release keystore is required before Play Store distribution.
 - **Git Status:** Initialized in `C:\Projects\LocalExchange` with `origin` pointing to `https://github.com/Syam1305/supa-Local-Exchange.git`.
 - **Next Milestone:** Synchronize latest workspace to GitHub `main`, execute Supabase Cloud staging migration, and proceed to Stage 5 (Meeting Coordination, Chat & Safety).
+
+- **Completed:** Stage 0, Stage 0.1, Stage 1, Stage 2 (Supabase Foundation), **Stage 3 (Phone OTP Authentication)**.
+- **Not Started:** Stage 4 (Profiles & Identity Provisioning `LEX-XXXXXX`) and all later stages.
+- **Git Status:** . Initialized; connected to GitHub
+- **Next Gate:** User review of Stage 3 (and optional local `[auth.sms.test_otp]` / live SMS testing) before approving **Stage 4 — Profiles & Verification**.
+ df42cac (Add new files and update project)
