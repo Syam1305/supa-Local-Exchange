@@ -100,9 +100,7 @@ class MatchAllocationSummary {
     final cashConfirmedAt = _tryParseDateTime(
       json['cash_provider_confirmed_at'],
     );
-    final upiConfirmedAt = _tryParseDateTime(
-      json['upi_provider_confirmed_at'],
-    );
+    final upiConfirmedAt = _tryParseDateTime(json['upi_provider_confirmed_at']);
     final myConfirmedAt =
         _tryParseDateTime(json['my_confirmed_at']) ??
         (viewerIsCash ? cashConfirmedAt : upiConfirmedAt);
@@ -130,9 +128,7 @@ class MatchAllocationSummary {
 
     final rawDispute = json['dispute'];
     final dispute = rawDispute is Map
-        ? ExchangeDisputeSummary.fromJson(
-            Map<String, dynamic>.from(rawDispute),
-          )
+        ? ExchangeDisputeSummary.fromJson(Map<String, dynamic>.from(rawDispute))
         : null;
 
     final rawConversation = json['conversation'];
@@ -162,8 +158,7 @@ class MatchAllocationSummary {
       cashProviderIntentId: json['cash_provider_intent_id'].toString(),
       upiProviderIntentId: json['upi_provider_intent_id'].toString(),
       viewerIsCashProvider: viewerIsCash,
-      reservedAt:
-          _tryParseDateTime(json['reserved_at']) ?? epoch,
+      reservedAt: _tryParseDateTime(json['reserved_at']) ?? epoch,
       reservationExpiresAt:
           _tryParseDateTime(json['reservation_expires_at']) ?? epoch,
       completedAt: _tryParseDateTime(json['completed_at']),
@@ -310,7 +305,8 @@ class MatchAllocationSummary {
   }
 
   bool canConfirmCompletionAt(DateTime nowUtc) {
-    if (isDisputed || exchangeSession?.status == ExchangeSessionStatus.disputed) {
+    if (isDisputed ||
+        exchangeSession?.status == ExchangeSessionStatus.disputed) {
       return false;
     }
     if (status != 'meeting_confirmed' && status != 'in_progress') {

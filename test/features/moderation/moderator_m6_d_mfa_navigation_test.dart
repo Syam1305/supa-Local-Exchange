@@ -100,7 +100,9 @@ ModeratorDisputeDetail _assignedDetail(String disputeId) {
       'allocated_amount_paise': 200000,
       'status': 'disputed',
       'reserved_at': t0.toIso8601String(),
-      'reservation_expires_at': t0.add(const Duration(hours: 2)).toIso8601String(),
+      'reservation_expires_at': t0
+          .add(const Duration(hours: 2))
+          .toIso8601String(),
     },
     'participants': <String, dynamic>{
       'cash_provider': <String, dynamic>{'public_id': 'LEX-CSH111'},
@@ -242,9 +244,24 @@ void main() {
                     'upi_provider_public_id': 'LEX-UPI222',
                     'opened_by_role': 'cash_provider',
                     'is_assigned_to_me': true,
-                    'claimed_at': DateTime.utc(2026, 12, 16, 9).toIso8601String(),
-                    'created_at': DateTime.utc(2026, 12, 16, 8).toIso8601String(),
-                    'updated_at': DateTime.utc(2026, 12, 16, 9).toIso8601String(),
+                    'claimed_at': DateTime.utc(
+                      2026,
+                      12,
+                      16,
+                      9,
+                    ).toIso8601String(),
+                    'created_at': DateTime.utc(
+                      2026,
+                      12,
+                      16,
+                      8,
+                    ).toIso8601String(),
+                    'updated_at': DateTime.utc(
+                      2026,
+                      12,
+                      16,
+                      9,
+                    ).toIso8601String(),
                   }),
                 ],
                 statusFilter: filter,
@@ -270,7 +287,9 @@ void main() {
         final router = container.read(appRouterProvider);
 
         // AAL1 moderator trying to deep-link to dispute detail is blocked onto /moderation MFA gate
-        router.go(RouteNames.moderationDisputeDetailPathFor('disp-m6d-assigned'));
+        router.go(
+          RouteNames.moderationDisputeDetailPathFor('disp-m6d-assigned'),
+        );
         await tester.pumpAndSettle();
         expect(
           router.routeInformationProvider.value.uri.path,
@@ -309,7 +328,9 @@ void main() {
         expect(find.text('Moderator Identity & Status'), findsOneWidget);
 
         // Navigating to assigned dispute detail succeeds and shows permitted payload
-        router.go(RouteNames.moderationDisputeDetailPathFor('disp-m6d-assigned'));
+        router.go(
+          RouteNames.moderationDisputeDetailPathFor('disp-m6d-assigned'),
+        );
         await tester.pumpAndSettle();
         expect(
           router.routeInformationProvider.value.uri.path,

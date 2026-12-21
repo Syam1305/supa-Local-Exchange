@@ -25,62 +25,64 @@ import 'matching_provider_and_flow_test.dart';
 
 void main() {
   group('Stage 4.39 Batch 2 Dispute Model, Validator & Error Mapping', () {
-    test('ExchangeDisputeSummary parses active and resolved disputes safely', () {
-      final open = ExchangeDisputeSummary.fromJson({
-        'id': 'disp-1',
-        'reason_code': 'counterparty_unresponsive_after_confirmation',
-        'description': 'Peer has not confirmed completion.',
-        'status': 'open',
-        'opened_by_me': true,
-        'resolution_summary': null,
-        'resolved_at': null,
-        'created_at': '2026-12-09T10:00:00.000Z',
-        'updated_at': '2026-12-09T10:00:00.000Z',
-      });
+    test(
+      'ExchangeDisputeSummary parses active and resolved disputes safely',
+      () {
+        final open = ExchangeDisputeSummary.fromJson({
+          'id': 'disp-1',
+          'reason_code': 'counterparty_unresponsive_after_confirmation',
+          'description': 'Peer has not confirmed completion.',
+          'status': 'open',
+          'opened_by_me': true,
+          'resolution_summary': null,
+          'resolved_at': null,
+          'created_at': '2026-12-09T10:00:00.000Z',
+          'updated_at': '2026-12-09T10:00:00.000Z',
+        });
 
-      expect(open.id, 'disp-1');
-      expect(
-        open.reasonCode,
-        DisputeReasonCode.counterpartyUnresponsiveAfterConfirmation,
-      );
-      expect(open.status, DisputeStatus.open);
-      expect(open.status.isActive, isTrue);
-      expect(open.openedByMe, isTrue);
+        expect(open.id, 'disp-1');
+        expect(
+          open.reasonCode,
+          DisputeReasonCode.counterpartyUnresponsiveAfterConfirmation,
+        );
+        expect(open.status, DisputeStatus.open);
+        expect(open.status.isActive, isTrue);
+        expect(open.openedByMe, isTrue);
 
-      final resolved = ExchangeDisputeSummary.fromJson({
-        'id': 'disp-2',
-        'reason_code': 'amount_mismatch',
-        'description': 'Difference noted at venue.',
-        'status': 'resolved_cancelled',
-        'opened_by_me': false,
-        'resolution_summary': 'Cancelled cleanly and capacity released.',
-        'resolved_at': '2026-12-09T12:00:00.000Z',
-        'created_at': '2026-12-09T10:00:00.000Z',
-        'updated_at': '2026-12-09T12:00:00.000Z',
-      });
+        final resolved = ExchangeDisputeSummary.fromJson({
+          'id': 'disp-2',
+          'reason_code': 'amount_mismatch',
+          'description': 'Difference noted at venue.',
+          'status': 'resolved_cancelled',
+          'opened_by_me': false,
+          'resolution_summary': 'Cancelled cleanly and capacity released.',
+          'resolved_at': '2026-12-09T12:00:00.000Z',
+          'created_at': '2026-12-09T10:00:00.000Z',
+          'updated_at': '2026-12-09T12:00:00.000Z',
+        });
 
-      expect(resolved.reasonCode, DisputeReasonCode.amountMismatch);
-      expect(resolved.status, DisputeStatus.resolvedCancelled);
-      expect(resolved.status.isResolved, isTrue);
-      expect(resolved.openedByMe, isFalse);
-      expect(resolved.resolutionSummary, contains('released'));
-    });
+        expect(resolved.reasonCode, DisputeReasonCode.amountMismatch);
+        expect(resolved.status, DisputeStatus.resolvedCancelled);
+        expect(resolved.status.isResolved, isTrue);
+        expect(resolved.openedByMe, isFalse);
+        expect(resolved.resolutionSummary, contains('released'));
+      },
+    );
 
-    test('DisputeValidator enforces normalized 10..2000 character descriptions', () {
-      expect(DisputeValidator.validateDescription('  short  '), isNotNull);
-      expect(
-        DisputeValidator.validateDescription('x\n\t' * 3),
-        isNotNull,
-      );
-      expect(
-        DisputeValidator.validateDescription('Valid description >= 10 chars.'),
-        isNull,
-      );
-      expect(
-        DisputeValidator.validateDescription('x' * 2001),
-        isNotNull,
-      );
-    });
+    test(
+      'DisputeValidator enforces normalized 10..2000 character descriptions',
+      () {
+        expect(DisputeValidator.validateDescription('  short  '), isNotNull);
+        expect(DisputeValidator.validateDescription('x\n\t' * 3), isNotNull);
+        expect(
+          DisputeValidator.validateDescription(
+            'Valid description >= 10 chars.',
+          ),
+          isNull,
+        );
+        expect(DisputeValidator.validateDescription('x' * 2001), isNotNull);
+      },
+    );
 
     test('MatchAllocationSummary enforces dispute guards across states', () {
       final now = DateTime.utc(2026, 12, 9, 12, 0);
@@ -153,7 +155,9 @@ void main() {
     test(
       'MatchesNotifier validates locally, blocks double submission, and freezes allocation in disputed state',
       () async {
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -268,7 +272,9 @@ void main() {
       'Detail screen lets participant open dispute on meeting_confirmed, locks completion, and shows read-only chat notice',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -331,17 +337,11 @@ void main() {
         expect(find.text('Open Exchange Dispute'), findsOneWidget);
 
         // Short validation error rejects submission
-        await tester.enterText(
-          find.byType(TextFormField),
-          'Short',
-        );
+        await tester.enterText(find.byType(TextFormField), 'Short');
         await tester.ensureVisible(find.text('Submit Dispute for Review'));
         await tester.tap(find.text('Submit Dispute for Review'));
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('at least 10 characters'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('at least 10 characters'), findsOneWidget);
         expect(matchingRepo.openDisputeCallCount, 0);
 
         // Valid factual description opens dispute cleanly
@@ -395,7 +395,9 @@ void main() {
       'UI-01: dispute error stays scoped inside sheet, clears on dismiss and retry, ignores unrelated provider errors, and preserves duplicate guard',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -584,7 +586,9 @@ void main() {
       'UI-02: resolved_completed shows completed moderator copy with no pending-confirmation text',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -670,7 +674,10 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Not required (resolved by moderator)'), findsOneWidget);
+        expect(
+          find.text('Not required (resolved by moderator)'),
+          findsOneWidget,
+        );
 
         // Must never claim independent dual confirmation or show pending confirmation prompts
         expect(
@@ -689,7 +696,9 @@ void main() {
       'UI-02: normal awaiting_dual_confirmation preserves pending confirmation state',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -748,7 +757,9 @@ void main() {
       'UI-02: resolved_cancelled retains cancelled representation and hides completion card',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,

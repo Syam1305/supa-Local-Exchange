@@ -26,13 +26,15 @@ class FakeMatchingRepository implements MatchingRepository {
 
   final List<MatchRequestRecord> _store;
 
-  List<MatchRequestRecord> get snapshot => List<MatchRequestRecord>.unmodifiable(_store);
+  List<MatchRequestRecord> get snapshot =>
+      List<MatchRequestRecord>.unmodifiable(_store);
 
   void replaceSeed(List<MatchRequestRecord> records) {
     _store
       ..clear()
       ..addAll(records);
   }
+
   bool failFetch = false;
   bool failMutation = false;
   Object? forcedError;
@@ -48,10 +50,9 @@ class FakeMatchingRepository implements MatchingRepository {
       <String, List<String?>>{};
 
   void _recordIdempotencyKey(String operation, String? key) {
-    capturedIdempotencyKeys
-        .putIfAbsent(operation, () => <String?>[])
-        .add(key);
+    capturedIdempotencyKeys.putIfAbsent(operation, () => <String?>[]).add(key);
   }
+
   Map<String, dynamic>? lastRpcArgs;
 
   static MatchRequestRecord createRecord({
@@ -281,7 +282,8 @@ class FakeMatchingRepository implements MatchingRepository {
     final now = DateTime.now().toUtc();
     final proposal = LocationProposal(
       id: 'prop-${currentAlloc.locationProposals.length + 1}',
-      exchangeSessionId: currentAlloc.exchangeSession?.id ?? 'sess-${current.id}',
+      exchangeSessionId:
+          currentAlloc.exchangeSession?.id ?? 'sess-${current.id}',
       proposedByMe: true,
       placeName: placeName,
       placeAddress: placeAddress,
@@ -334,10 +336,7 @@ class FakeMatchingRepository implements MatchingRepository {
     respondProposalCallCount++;
     _recordIdempotencyKey('respond_to_meeting_proposal', idempotencyKey);
     lastRpcName = 'respond_to_meeting_proposal';
-    lastRpcArgs = {
-      'p_proposal_id': proposalId,
-      'p_action': action.dbValue,
-    };
+    lastRpcArgs = {'p_proposal_id': proposalId, 'p_action': action.dbValue};
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
     }
@@ -351,7 +350,9 @@ class FakeMatchingRepository implements MatchingRepository {
       );
     }
     final idx = _store.indexWhere(
-      (r) => r.allocation?.locationProposals.any((p) => p.id == proposalId) ?? false,
+      (r) =>
+          r.allocation?.locationProposals.any((p) => p.id == proposalId) ??
+          false,
     );
     final current = _store[idx];
     final currentAlloc = current.allocation!;
@@ -447,9 +448,7 @@ class FakeMatchingRepository implements MatchingRepository {
     confirmCompletionCallCount++;
     _recordIdempotencyKey('confirm_exchange_completion', idempotencyKey);
     lastRpcName = 'confirm_exchange_completion';
-    lastRpcArgs = {
-      'p_allocation_id': allocationId,
-    };
+    lastRpcArgs = {'p_allocation_id': allocationId};
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
     }
@@ -909,10 +908,7 @@ void main() {
       );
       expect(expiredHold.isExpiredAt(now), isTrue);
       expect(expiredHold.canCancelAt(now), isFalse);
-      expect(
-        expiredHold.statusDisplayLabel(now),
-        'Match expired',
-      );
+      expect(expiredHold.statusDisplayLabel(now), 'Match expired');
 
       final state = MatchesState(
         isLoading: false,

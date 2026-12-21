@@ -111,9 +111,7 @@ class ConversationsScreen extends ConsumerWidget {
           final conv = conversations[index - 1];
           return _ConversationCard(
             conversation: conv,
-            onTap: () => context.push(
-              RouteNames.chatThreadPathFor(conv.id),
-            ),
+            onTap: () => context.push(RouteNames.chatThreadPathFor(conv.id)),
           );
         },
       ),
@@ -200,7 +198,9 @@ class _ConversationCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 '${PaiseFormatter.formatInr(conversation.allocatedAmountPaise)} • ${conversation.swapRoleLabel}',
-                style: textTheme.labelLarge?.copyWith(color: colorScheme.primary),
+                style: textTheme.labelLarge?.copyWith(
+                  color: colorScheme.primary,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(

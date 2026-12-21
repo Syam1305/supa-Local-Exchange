@@ -127,7 +127,8 @@ class ExchangeConversationSummary {
       allocationId: json['allocation_id']?.toString().trim() ?? '',
       matchRequestId: json['match_request_id']?.toString().trim() ?? '',
       status: ConversationStatus.fromString(json['status']?.toString()),
-      allocationStatus: json['allocation_status']?.toString().trim() ?? 'reserved',
+      allocationStatus:
+          json['allocation_status']?.toString().trim() ?? 'reserved',
       allocatedAmountPaise:
           (json['allocated_amount_paise'] as num?)?.toInt() ?? 0,
       viewerIsCashProvider: json['viewer_is_cash_provider'] == true,

@@ -100,9 +100,7 @@ class _ExchangeChatScreenState extends ConsumerState<ExchangeChatScreen> {
           .read(chatThreadProvider.notifier)
           .openByConversationId(existingConvId);
     } else {
-      await ref
-          .read(chatThreadProvider.notifier)
-          .openByAllocationId(alloc.id);
+      await ref.read(chatThreadProvider.notifier).openByAllocationId(alloc.id);
     }
   }
 
@@ -297,7 +295,8 @@ class _ExchangeChatScreenState extends ConsumerState<ExchangeChatScreen> {
                     final msg = state.messages[msgIndex];
                     return _MessageBubble(
                       message: msg,
-                      canDelete: (conv?.isActive ?? false) &&
+                      canDelete:
+                          (conv?.isActive ?? false) &&
                           msg.isMine &&
                           !msg.isDeleted &&
                           !msg.hasFailed,
@@ -525,7 +524,10 @@ class _MessageComposer extends StatelessWidget {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.send_rounded, semanticLabel: 'Send Message'),
+                  : const Icon(
+                      Icons.send_rounded,
+                      semanticLabel: 'Send Message',
+                    ),
             ),
           ),
         ],

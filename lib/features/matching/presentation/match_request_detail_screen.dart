@@ -388,7 +388,8 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                             label: 'Your Role',
                             value: allocation.myRoleLabel,
                           ),
-                          if (allocation.effectiveMeetupExpiryDeadline != null &&
+                          if (allocation.effectiveMeetupExpiryDeadline !=
+                                  null &&
                               !allocation.isTerminal)
                             _InfoRow(
                               label: allocation.isExpiredAt(nowUtc)
@@ -449,7 +450,8 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                           ],
                           const SizedBox(height: AppSpacing.sm),
                           LexSecondaryButton(
-                            label: (allocation.conversation?.unreadCount ?? 0) > 0
+                            label:
+                                (allocation.conversation?.unreadCount ?? 0) > 0
                                 ? 'Open Exchange Chat (${allocation.conversation!.unreadCount} unread)'
                                 : 'Open Exchange Chat',
                             icon: Icons.chat_bubble_outline_rounded,
@@ -484,12 +486,8 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                       allocation: allocation,
                       nowUtc: nowUtc,
                       isSubmitting: state.isSubmitting,
-                      onConfirmCompletion: () => _confirmCompletion(
-                        context,
-                        ref,
-                        record,
-                        allocation,
-                      ),
+                      onConfirmCompletion: () =>
+                          _confirmCompletion(context, ref, record, allocation),
                     ),
                   ],
                   if (allocation.dispute != null ||
@@ -729,11 +727,7 @@ class _ExchangeSessionSection extends StatelessWidget {
     final pendingProposal = allocation.pendingProposal;
     final agreedProposal = allocation.agreedProposal;
     final historicalProposals = allocation.locationProposals
-        .where(
-          (p) =>
-              p.id != pendingProposal?.id &&
-              p.id != agreedProposal?.id,
-        )
+        .where((p) => p.id != pendingProposal?.id && p.id != agreedProposal?.id)
         .toList(growable: false);
 
     return Card(
@@ -1155,9 +1149,7 @@ class _ExchangeDisputeSection extends StatelessWidget {
               _InfoRow(label: 'Reason', value: dispute.reasonCode.label),
               _InfoRow(
                 label: 'Opened By',
-                value: dispute.openedByMe
-                    ? 'You'
-                    : record.counterpartyPublicId,
+                value: dispute.openedByMe ? 'You' : record.counterpartyPublicId,
               ),
               _InfoRow(
                 label: 'Opened At',

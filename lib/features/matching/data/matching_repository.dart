@@ -188,7 +188,8 @@ class SupabaseMatchingRepository implements MatchingRepository {
     return raw
         .whereType<Map>()
         .map(
-          (item) => MatchRequestRecord.fromJson(Map<String, dynamic>.from(item)),
+          (item) =>
+              MatchRequestRecord.fromJson(Map<String, dynamic>.from(item)),
         )
         .toList(growable: false);
   }
@@ -281,7 +282,8 @@ class SupabaseMatchingRepository implements MatchingRepository {
         'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
       },
       rejectedLabel: 'Propose meeting point',
-      timeoutMessage: 'Submitting meeting proposal timed out. Please try again.',
+      timeoutMessage:
+          'Submitting meeting proposal timed out. Please try again.',
       unexpectedLogMessage: 'Unexpected error proposing meeting point',
       unexpectedMessage: 'Could not submit meeting proposal right now.',
       unexpectedCode: 'propose_meeting_unexpected',

@@ -179,25 +179,28 @@ void main() {
       expect(state.authenticatedPhone, '+919876543210');
     });
 
-    test('treats expired initial session as unauthenticated after recovery check', () async {
-      final expired = createTestSession(expiresOffsetSeconds: -60);
-      final repo = FakeAuthRepository(initialSession: expired);
-      final container = ProviderContainer(
-        overrides: [authRepositoryProvider.overrideWithValue(repo)],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await repo.dispose();
-      });
+    test(
+      'treats expired initial session as unauthenticated after recovery check',
+      () async {
+        final expired = createTestSession(expiresOffsetSeconds: -60);
+        final repo = FakeAuthRepository(initialSession: expired);
+        final container = ProviderContainer(
+          overrides: [authRepositoryProvider.overrideWithValue(repo)],
+        );
+        addTearDown(() async {
+          container.dispose();
+          await repo.dispose();
+        });
 
-      // Starts in bounded loading while async session recovery runs (F-04).
-      expect(container.read(authProvider).status, AppAuthStatus.loading);
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
-      final state = container.read(authProvider);
-      expect(state.status, AppAuthStatus.unauthenticated);
-      expect(repo.restoreCallCount, 1);
-    });
+        // Starts in bounded loading while async session recovery runs (F-04).
+        expect(container.read(authProvider).status, AppAuthStatus.loading);
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        final state = container.read(authProvider);
+        expect(state.status, AppAuthStatus.unauthenticated);
+        expect(repo.restoreCallCount, 1);
+      },
+    );
 
     test('handles OTP request failure and invalid OTP safely', () async {
       final repo = FakeAuthRepository()..failRequestOtp = true;

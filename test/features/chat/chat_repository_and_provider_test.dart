@@ -237,7 +237,10 @@ void main() {
       expect(MessageValidator.validateBody('Hi there'), isNull);
       expect(MessageValidator.validateBody('a' * 2000), isNull);
       expect(MessageValidator.validateBody('a' * 2001), isNotNull);
-      expect(MessageValidator.normalizeBody('  Hello\r\nWorld  '), 'Hello\nWorld');
+      expect(
+        MessageValidator.normalizeBody('  Hello\r\nWorld  '),
+        'Hello\nWorld',
+      );
     });
   });
 
@@ -247,229 +250,249 @@ void main() {
       message: 'test override active',
     );
 
-    test('never accepts or sends client sender_user_id and forwards idempotency key', () async {
-      String? capturedRpc;
-      Map<String, dynamic>? capturedParams;
-      final repo = SupabaseChatRepository(
-        bootstrapResult: readyStub,
-        rpcCaller: (rpcName, params) async {
-          capturedRpc = rpcName;
-          capturedParams = params;
-          return <String, dynamic>{
-            'id': 'msg-srv-1',
-            'conversation_id': 'conv-1',
-            'sender_public_id': 'LEX-111AAA',
-            'is_mine': true,
-            'body_text': 'Meet at Metro Gate 2',
-            'client_message_id': 'idem-key-1',
-            'deleted_at': null,
-            'created_at': '2026-12-20T11:00:00Z',
-          };
-        },
-      );
+    test(
+      'never accepts or sends client sender_user_id and forwards idempotency key',
+      () async {
+        String? capturedRpc;
+        Map<String, dynamic>? capturedParams;
+        final repo = SupabaseChatRepository(
+          bootstrapResult: readyStub,
+          rpcCaller: (rpcName, params) async {
+            capturedRpc = rpcName;
+            capturedParams = params;
+            return <String, dynamic>{
+              'id': 'msg-srv-1',
+              'conversation_id': 'conv-1',
+              'sender_public_id': 'LEX-111AAA',
+              'is_mine': true,
+              'body_text': 'Meet at Metro Gate 2',
+              'client_message_id': 'idem-key-1',
+              'deleted_at': null,
+              'created_at': '2026-12-20T11:00:00Z',
+            };
+          },
+        );
 
-      final result = await repo.sendMessage(
-        conversationId: 'conv-1',
-        bodyText: '  Meet at Metro Gate 2  ',
-        clientMessageId: 'idem-key-1',
-      );
+        final result = await repo.sendMessage(
+          conversationId: 'conv-1',
+          bodyText: '  Meet at Metro Gate 2  ',
+          clientMessageId: 'idem-key-1',
+        );
 
-      expect(capturedRpc, 'send_exchange_message');
-      expect(capturedParams, <String, dynamic>{
-        'p_conversation_id': 'conv-1',
-        'p_body_text': 'Meet at Metro Gate 2',
-        'p_client_message_id': 'idem-key-1',
-      });
-      expect(capturedParams!.containsKey('sender_user_id'), isFalse);
-      expect(result.isMine, isTrue);
-      expect(result.bodyText, 'Meet at Metro Gate 2');
-    });
+        expect(capturedRpc, 'send_exchange_message');
+        expect(capturedParams, <String, dynamic>{
+          'p_conversation_id': 'conv-1',
+          'p_body_text': 'Meet at Metro Gate 2',
+          'p_client_message_id': 'idem-key-1',
+        });
+        expect(capturedParams!.containsKey('sender_user_id'), isFalse);
+        expect(result.isMine, isTrue);
+        expect(result.bodyText, 'Meet at Metro Gate 2');
+      },
+    );
 
-    test('maps PGRST301, CONVERSATION_UNAVAILABLE, UNAUTHORIZED, and IDEMPOTENCY_CONFLICT cleanly', () {
-      final repo = SupabaseChatRepository(bootstrapResult: readyStub);
+    test(
+      'maps PGRST301, CONVERSATION_UNAVAILABLE, UNAUTHORIZED, and IDEMPOTENCY_CONFLICT cleanly',
+      () {
+        final repo = SupabaseChatRepository(bootstrapResult: readyStub);
 
-      expect(
-        repo.mapPostgrestError(
-          const PostgrestException(message: 'JWT expired', code: 'PGRST301'),
-        ),
-        isA<AuthFailureException>().having(
-          (e) => e.code,
-          'code',
-          'session_expired',
-        ),
-      );
+        expect(
+          repo.mapPostgrestError(
+            const PostgrestException(message: 'JWT expired', code: 'PGRST301'),
+          ),
+          isA<AuthFailureException>().having(
+            (e) => e.code,
+            'code',
+            'session_expired',
+          ),
+        );
 
-      final unavailable = repo.mapPostgrestError(
-        const PostgrestException(
-          message: 'CONVERSATION_UNAVAILABLE: Messaging is unavailable',
-          code: '42501',
-        ),
-      );
-      expect(unavailable, isA<ValidationException>());
-      expect(unavailable.code, 'conversation_unavailable');
-      expect(unavailable.message, isNot(contains('You were blocked')));
-
-      expect(
-        repo.mapPostgrestError(
+        final unavailable = repo.mapPostgrestError(
           const PostgrestException(
-            message: 'UNAUTHORIZED: You are not a participant',
+            message: 'CONVERSATION_UNAVAILABLE: Messaging is unavailable',
             code: '42501',
           ),
-        ),
-        isA<AuthFailureException>().having(
-          (e) => e.code,
-          'code',
-          'unauthorized',
-        ),
-      );
+        );
+        expect(unavailable, isA<ValidationException>());
+        expect(unavailable.code, 'conversation_unavailable');
+        expect(unavailable.message, isNot(contains('You were blocked')));
 
-      expect(
-        repo.mapPostgrestError(
-          const PostgrestException(
-            message: 'IDEMPOTENCY_CONFLICT: Client message ID reused',
-            code: '23505',
+        expect(
+          repo.mapPostgrestError(
+            const PostgrestException(
+              message: 'UNAUTHORIZED: You are not a participant',
+              code: '42501',
+            ),
           ),
-        ),
-        isA<ValidationException>().having(
-          (e) => e.code,
-          'code',
-          'idempotency_conflict',
-        ),
-      );
-    });
+          isA<AuthFailureException>().having(
+            (e) => e.code,
+            'code',
+            'unauthorized',
+          ),
+        );
+
+        expect(
+          repo.mapPostgrestError(
+            const PostgrestException(
+              message: 'IDEMPOTENCY_CONFLICT: Client message ID reused',
+              code: '23505',
+            ),
+          ),
+          isA<ValidationException>().having(
+            (e) => e.code,
+            'code',
+            'idempotency_conflict',
+          ),
+        );
+      },
+    );
   });
 
   group('ConversationsNotifier & ChatThreadNotifier lifecycle', () {
-    test('loads inbox, opens thread via allocation, reuses idempotency key on retry, receives realtime, and clears on sign-out', () async {
-      final authRepo = FakeAuthRepository(initialSession: createTestSession());
-      final identityRepo = FakeIdentityRepository(
-        initialIdentity: FakeIdentityRepository.createDefaultIdentity(
-          profileCompleted: true,
-        ),
-      );
-      final chatRepo = FakeChatRepository(
-        initialConversations: [
-          FakeChatRepository.sampleConversation(
-            id: 'conv-1',
-            allocationId: 'alloc-1',
-            unreadCount: 1,
+    test(
+      'loads inbox, opens thread via allocation, reuses idempotency key on retry, receives realtime, and clears on sign-out',
+      () async {
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
+        final identityRepo = FakeIdentityRepository(
+          initialIdentity: FakeIdentityRepository.createDefaultIdentity(
+            profileCompleted: true,
           ),
-        ],
-        initialMessages: {
-          'conv-1': [
-            ChatMessage(
-              id: 'msg-0',
-              conversationId: 'conv-1',
-              senderPublicId: 'LEX-888BBB',
-              isMine: false,
-              bodyText: 'On my way to gate 1.',
-              clientMessageId: 'peer-msg-0',
-              createdAt: DateTime.utc(2026, 12, 20, 10, 5),
+        );
+        final chatRepo = FakeChatRepository(
+          initialConversations: [
+            FakeChatRepository.sampleConversation(
+              id: 'conv-1',
+              allocationId: 'alloc-1',
+              unreadCount: 1,
             ),
           ],
-        },
-      );
+          initialMessages: {
+            'conv-1': [
+              ChatMessage(
+                id: 'msg-0',
+                conversationId: 'conv-1',
+                senderPublicId: 'LEX-888BBB',
+                isMine: false,
+                bodyText: 'On my way to gate 1.',
+                clientMessageId: 'peer-msg-0',
+                createdAt: DateTime.utc(2026, 12, 20, 10, 5),
+              ),
+            ],
+          },
+        );
 
-      final container = ProviderContainer(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(authRepo),
-          identityRepositoryProvider.overrideWithValue(identityRepo),
-          chatRepositoryProvider.overrideWithValue(chatRepo),
-        ],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await authRepo.dispose();
-      });
+        final container = ProviderContainer(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepo),
+            identityRepositoryProvider.overrideWithValue(identityRepo),
+            chatRepositoryProvider.overrideWithValue(chatRepo),
+          ],
+        );
+        addTearDown(() async {
+          container.dispose();
+          await authRepo.dispose();
+        });
 
-      final subInbox = container.listen(
-        conversationsProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      final subThread = container.listen(
-        chatThreadProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      addTearDown(() {
-        subInbox.close();
-        subThread.close();
-      });
+        final subInbox = container.listen(
+          conversationsProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        final subThread = container.listen(
+          chatThreadProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        addTearDown(() {
+          subInbox.close();
+          subThread.close();
+        });
 
-      container.read(identityProvider);
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+        container.read(identityProvider);
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
 
-      final inbox = container.read(conversationsProvider);
-      expect(inbox.conversations.length, 1);
-      expect(inbox.totalUnreadCount, 1);
+        final inbox = container.read(conversationsProvider);
+        expect(inbox.conversations.length, 1);
+        expect(inbox.totalUnreadCount, 1);
 
-      final threadNotifier = container.read(chatThreadProvider.notifier);
-      await threadNotifier.openByAllocationId('alloc-1');
-      await Future<void>.delayed(Duration.zero);
+        final threadNotifier = container.read(chatThreadProvider.notifier);
+        await threadNotifier.openByAllocationId('alloc-1');
+        await Future<void>.delayed(Duration.zero);
 
-      expect(chatRepo.ensureCalls, 1);
-      expect(container.read(chatThreadProvider).messages.length, 1);
-      expect(container.read(conversationsProvider).totalUnreadCount, 0);
+        expect(chatRepo.ensureCalls, 1);
+        expect(container.read(chatThreadProvider).messages.length, 1);
+        expect(container.read(conversationsProvider).totalUnreadCount, 0);
 
-      // Transient network error produces retryable failed bubble using same clientMessageId
-      chatRepo.sendError = const NetworkException('Offline', code: 'network_error');
-      final ok1 = await threadNotifier.sendMessage('Here at gate 1');
-      expect(ok1, isFalse);
+        // Transient network error produces retryable failed bubble using same clientMessageId
+        chatRepo.sendError = const NetworkException(
+          'Offline',
+          code: 'network_error',
+        );
+        final ok1 = await threadNotifier.sendMessage('Here at gate 1');
+        expect(ok1, isFalse);
 
-      final failedMsg = container.read(chatThreadProvider).messages.last;
-      expect(failedMsg.hasFailed, isTrue);
+        final failedMsg = container.read(chatThreadProvider).messages.last;
+        expect(failedMsg.hasFailed, isTrue);
 
-      chatRepo.sendError = null;
-      final ok2 = await threadNotifier.sendMessage(
-        failedMsg.bodyText!,
-        retryClientMessageId: failedMsg.clientMessageId,
-      );
-      expect(ok2, isTrue);
-      expect(chatRepo.sentClientMessageIds[0], chatRepo.sentClientMessageIds[1]);
-      expect(container.read(chatThreadProvider).messages.length, 2);
-      expect(container.read(chatThreadProvider).messages.last.hasFailed, isFalse);
+        chatRepo.sendError = null;
+        final ok2 = await threadNotifier.sendMessage(
+          failedMsg.bodyText!,
+          retryClientMessageId: failedMsg.clientMessageId,
+        );
+        expect(ok2, isTrue);
+        expect(
+          chatRepo.sentClientMessageIds[0],
+          chatRepo.sentClientMessageIds[1],
+        );
+        expect(container.read(chatThreadProvider).messages.length, 2);
+        expect(
+          container.read(chatThreadProvider).messages.last.hasFailed,
+          isFalse,
+        );
 
-      // Incoming realtime peer message merges cleanly
-      chatRepo.pushIncomingRealtimeMessage(
-        conversationId: 'conv-1',
-        message: ChatMessage(
-          id: 'msg-3',
+        // Incoming realtime peer message merges cleanly
+        chatRepo.pushIncomingRealtimeMessage(
           conversationId: 'conv-1',
-          senderPublicId: 'LEX-888BBB',
-          isMine: false,
-          bodyText: 'See you inside the atrium.',
-          clientMessageId: 'peer-msg-3',
-          createdAt: DateTime.utc(2026, 12, 20, 10, 10),
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
-      expect(container.read(chatThreadProvider).messages.length, 3);
+          message: ChatMessage(
+            id: 'msg-3',
+            conversationId: 'conv-1',
+            senderPublicId: 'LEX-888BBB',
+            isMine: false,
+            bodyText: 'See you inside the atrium.',
+            clientMessageId: 'peer-msg-3',
+            createdAt: DateTime.utc(2026, 12, 20, 10, 10),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        expect(container.read(chatThreadProvider).messages.length, 3);
 
-      // Soft-delete own message
-      final myMsg = container
-          .read(chatThreadProvider)
-          .messages
-          .firstWhere((m) => m.isMine);
-      expect(await threadNotifier.deleteMessage(myMsg.id), isTrue);
-      expect(
-        container
+        // Soft-delete own message
+        final myMsg = container
             .read(chatThreadProvider)
             .messages
-            .firstWhere((m) => m.id == myMsg.id)
-            .isDeleted,
-        isTrue,
-      );
+            .firstWhere((m) => m.isMine);
+        expect(await threadNotifier.deleteMessage(myMsg.id), isTrue);
+        expect(
+          container
+              .read(chatThreadProvider)
+              .messages
+              .firstWhere((m) => m.id == myMsg.id)
+              .isDeleted,
+          isTrue,
+        );
 
-      // Sign out resets chat state and cleans up Realtime subscription
-      await authRepo.signOut();
-      await Future<void>.delayed(Duration.zero);
-      expect(container.read(conversationsProvider).conversations, isEmpty);
-      expect(container.read(chatThreadProvider).messages, isEmpty);
-      expect(chatRepo.unsubscribeCalls, greaterThanOrEqualTo(1));
-    });
+        // Sign out resets chat state and cleans up Realtime subscription
+        await authRepo.signOut();
+        await Future<void>.delayed(Duration.zero);
+        expect(container.read(conversationsProvider).conversations, isEmpty);
+        expect(container.read(chatThreadProvider).messages, isEmpty);
+        expect(chatRepo.unsubscribeCalls, greaterThanOrEqualTo(1));
+      },
+    );
   });
 }

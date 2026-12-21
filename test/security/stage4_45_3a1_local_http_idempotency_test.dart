@@ -133,9 +133,8 @@ class _SimulatedPostgrestIdempotencyServer {
     };
   }
 
-  List<_CapturedRpcCall> callsFor(String rpcName) => capturedCalls
-      .where((c) => c.rpcName == rpcName)
-      .toList(growable: false);
+  List<_CapturedRpcCall> callsFor(String rpcName) =>
+      capturedCalls.where((c) => c.rpcName == rpcName).toList(growable: false);
 
   static String _canonicalizeMutationParams(
     String rpcName,
@@ -514,175 +513,166 @@ _createRealHttpHarness({String userId = 'auth-user-445-a'}) async {
 
 void main() {
   group('Stage 4.45 Batch 3A.1 — Local HTTP Idempotency Replay Tests', () {
-    test('Test A: Same key + same payload replays stored response without duplicate mutation', () async {
-      await HttpOverrides.runWithHttpOverrides(() async {
-        final (container, server, _, _) = await _createRealHttpHarness();
-        addTearDown(() async {
-          container.dispose();
-          await server.close();
-        });
+    test(
+      'Test A: Same key + same payload replays stored response without duplicate mutation',
+      () async {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final (container, server, _, _) = await _createRealHttpHarness();
+          addTearDown(() async {
+            container.dispose();
+            await server.close();
+          });
 
-        final intentRepo = container.read(intentRepositoryProvider);
-        final matchRepo = container.read(matchingRepositoryProvider);
+          final intentRepo = container.read(intentRepositoryProvider);
+          final matchRepo = container.read(matchingRepositoryProvider);
 
-        const updateKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
-        final firstUpdate = await intentRepo.updateIntent(
-          intentId: '11111111-1111-4111-8111-111111111111',
-          requestedAmountPaise: 650000,
-          notes: 'Same payload replay test',
-          idempotencyKey: updateKey,
-        );
-        final replayedUpdate = await intentRepo.updateIntent(
-          intentId: '11111111-1111-4111-8111-111111111111',
-          requestedAmountPaise: 650000,
-          notes: 'Same payload replay test',
-          idempotencyKey: updateKey,
-        );
+          const updateKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+          final firstUpdate = await intentRepo.updateIntent(
+            intentId: '11111111-1111-4111-8111-111111111111',
+            requestedAmountPaise: 650000,
+            notes: 'Same payload replay test',
+            idempotencyKey: updateKey,
+          );
+          final replayedUpdate = await intentRepo.updateIntent(
+            intentId: '11111111-1111-4111-8111-111111111111',
+            requestedAmountPaise: 650000,
+            notes: 'Same payload replay test',
+            idempotencyKey: updateKey,
+          );
 
-        const matchKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
-        final firstMatch = await matchRepo.createMatchRequest(
-          requesterIntentId: '22222222-2222-4222-8222-222222222222',
-          targetIntentId: '11111111-1111-4111-8111-111111111111',
-          proposedAmountPaise: 200000,
-          idempotencyKey: matchKey,
-        );
-        final replayedMatch = await matchRepo.createMatchRequest(
-          requesterIntentId: '22222222-2222-4222-8222-222222222222',
-          targetIntentId: '11111111-1111-4111-8111-111111111111',
-          proposedAmountPaise: 200000,
-          idempotencyKey: matchKey,
-        );
+          const matchKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
+          final firstMatch = await matchRepo.createMatchRequest(
+            requesterIntentId: '22222222-2222-4222-8222-222222222222',
+            targetIntentId: '11111111-1111-4111-8111-111111111111',
+            proposedAmountPaise: 200000,
+            idempotencyKey: matchKey,
+          );
+          final replayedMatch = await matchRepo.createMatchRequest(
+            requesterIntentId: '22222222-2222-4222-8222-222222222222',
+            targetIntentId: '11111111-1111-4111-8111-111111111111',
+            proposedAmountPaise: 200000,
+            idempotencyKey: matchKey,
+          );
 
-        final updateCalls = server.callsFor('update_my_liquidity_intent');
-        final matchCalls = server.callsFor('create_match_request');
+          final updateCalls = server.callsFor('update_my_liquidity_intent');
+          final matchCalls = server.callsFor('create_match_request');
 
-        expect(updateCalls, hasLength(2));
-        expect(updateCalls[0].idempotencyKey, updateKey);
-        expect(updateCalls[1].idempotencyKey, updateKey);
-        expect(
-          updateCalls[1].canonicalPayload,
-          updateCalls[0].canonicalPayload,
-        );
-        expect(updateCalls[0].wasReplayed, isFalse);
-        expect(updateCalls[1].wasReplayed, isTrue);
+          expect(updateCalls, hasLength(2));
+          expect(updateCalls[0].idempotencyKey, updateKey);
+          expect(updateCalls[1].idempotencyKey, updateKey);
+          expect(
+            updateCalls[1].canonicalPayload,
+            updateCalls[0].canonicalPayload,
+          );
+          expect(updateCalls[0].wasReplayed, isFalse);
+          expect(updateCalls[1].wasReplayed, isTrue);
 
-        expect(matchCalls, hasLength(2));
-        expect(matchCalls[0].idempotencyKey, matchKey);
-        expect(matchCalls[1].idempotencyKey, matchKey);
-        expect(matchCalls[1].canonicalPayload, matchCalls[0].canonicalPayload);
-        expect(matchCalls[1].wasReplayed, isTrue);
+          expect(matchCalls, hasLength(2));
+          expect(matchCalls[0].idempotencyKey, matchKey);
+          expect(matchCalls[1].idempotencyKey, matchKey);
+          expect(
+            matchCalls[1].canonicalPayload,
+            matchCalls[0].canonicalPayload,
+          );
+          expect(matchCalls[1].wasReplayed, isTrue);
 
-        expect(server.logicalMutationCount, 2);
-        expect(server.replayHitCount, 2);
+          expect(server.logicalMutationCount, 2);
+          expect(server.replayHitCount, 2);
 
-        expect(firstUpdate.id, replayedUpdate.id);
-        expect(firstUpdate.version, 2);
-        expect(replayedUpdate.version, 2);
-        expect(replayedUpdate.requestedAmountPaise, 650000);
-        expect(replayedUpdate.updatedAt, firstUpdate.updatedAt);
+          expect(firstUpdate.id, replayedUpdate.id);
+          expect(firstUpdate.version, 2);
+          expect(replayedUpdate.version, 2);
+          expect(replayedUpdate.requestedAmountPaise, 650000);
+          expect(replayedUpdate.updatedAt, firstUpdate.updatedAt);
 
-        expect(firstMatch.id, replayedMatch.id);
-        expect(replayedMatch.proposedAmountPaise, 200000);
-        expect(replayedMatch.createdAt, firstMatch.createdAt);
-      }, _RealHttpOverrides());
-    });
+          expect(firstMatch.id, replayedMatch.id);
+          expect(replayedMatch.proposedAmountPaise, 200000);
+          expect(replayedMatch.createdAt, firstMatch.createdAt);
+        }, _RealHttpOverrides());
+      },
+    );
 
-    test('Test B: Dropped HTTP 200 after server commit retains key and replays on retry', () async {
-      await HttpOverrides.runWithHttpOverrides(() async {
-        final (container, server, _, _) = await _createRealHttpHarness();
-        addTearDown(() async {
-          container.dispose();
-          await server.close();
-        });
+    test(
+      'Test B: Dropped HTTP 200 after server commit retains key and replays on retry',
+      () async {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final (container, server, _, _) = await _createRealHttpHarness();
+          addTearDown(() async {
+            container.dispose();
+            await server.close();
+          });
 
-        // Arm the simulator to process & commit the update mutation, store the
-        // HTTP 200 response in idempotency ledger, then destroy the TCP socket
-        // before headers reach the client.
-        server.dropNextSuccessAfterCommit = true;
+          // Arm the simulator to process & commit the update mutation, store the
+          // HTTP 200 response in idempotency ledger, then destroy the TCP socket
+          // before headers reach the client.
+          server.dropNextSuccessAfterCommit = true;
 
-        final failedResult = await container
-            .read(intentsProvider.notifier)
-            .updateIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              requestedAmountPaise: 725000,
-              notes: 'Meet near Indiranagar Metro',
-            );
+          final failedResult = await container
+              .read(intentsProvider.notifier)
+              .updateIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                requestedAmountPaise: 725000,
+                notes: 'Meet near Indiranagar Metro',
+              );
 
-        expect(failedResult, isNull);
-        expect(server.droppedResponseCount, 1);
-        expect(server.logicalMutationCount, 1);
-        expect(container.read(intentsProvider).isSubmitting, isFalse);
-        expect(container.read(intentsProvider).errorMessage, isNotNull);
+          expect(failedResult, isNull);
+          expect(server.droppedResponseCount, 1);
+          expect(server.logicalMutationCount, 1);
+          expect(container.read(intentsProvider).isSubmitting, isFalse);
+          expect(container.read(intentsProvider).errorMessage, isNotNull);
 
-        // Retry the exact logical operation via IntentsNotifier without passing
-        // an explicit key; IdempotencyKeyManager must supply the same UUIDv4.
-        final retriedResult = await container
-            .read(intentsProvider.notifier)
-            .updateIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              requestedAmountPaise: 725000,
-              notes: 'Meet near Indiranagar Metro',
-            );
+          // Retry the exact logical operation via IntentsNotifier without passing
+          // an explicit key; IdempotencyKeyManager must supply the same UUIDv4.
+          final retriedResult = await container
+              .read(intentsProvider.notifier)
+              .updateIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                requestedAmountPaise: 725000,
+                notes: 'Meet near Indiranagar Metro',
+              );
 
-        expect(retriedResult, isNotNull);
-        expect(retriedResult!.version, 2);
-        expect(retriedResult.requestedAmountPaise, 725000);
-        expect(retriedResult.notes, 'Meet near Indiranagar Metro');
+          expect(retriedResult, isNotNull);
+          expect(retriedResult!.version, 2);
+          expect(retriedResult.requestedAmountPaise, 725000);
+          expect(retriedResult.notes, 'Meet near Indiranagar Metro');
 
-        final updateCalls = server.callsFor('update_my_liquidity_intent');
-        expect(updateCalls, hasLength(2));
-        expect(updateCalls[0].idempotencyKey, matches(_uuidV4Regex));
-        expect(updateCalls[1].idempotencyKey, updateCalls[0].idempotencyKey);
-        expect(
-          updateCalls[1].canonicalPayload,
-          updateCalls[0].canonicalPayload,
-        );
-        expect(updateCalls[0].wasDroppedAfterMutation, isTrue);
-        expect(updateCalls[1].wasReplayed, isTrue);
+          final updateCalls = server.callsFor('update_my_liquidity_intent');
+          expect(updateCalls, hasLength(2));
+          expect(updateCalls[0].idempotencyKey, matches(_uuidV4Regex));
+          expect(updateCalls[1].idempotencyKey, updateCalls[0].idempotencyKey);
+          expect(
+            updateCalls[1].canonicalPayload,
+            updateCalls[0].canonicalPayload,
+          );
+          expect(updateCalls[0].wasDroppedAfterMutation, isTrue);
+          expect(updateCalls[1].wasReplayed, isTrue);
 
-        // Server processed only 1 mutation total and served 1 replay hit.
-        expect(server.logicalMutationCount, 1);
-        expect(server.replayHitCount, 1);
-        expect(
-          container.read(intentsProvider).intents.first.version,
-          2,
-        );
-      }, _RealHttpOverrides());
-    });
+          // Server processed only 1 mutation total and served 1 replay hit.
+          expect(server.logicalMutationCount, 1);
+          expect(server.replayHitCount, 1);
+          expect(container.read(intentsProvider).intents.first.version, 2);
+        }, _RealHttpOverrides());
+      },
+    );
 
-    test('Test C: Same key + different payload rejects with 23505 IDEMPOTENCY_CONFLICT without duplicate mutation', () async {
-      await HttpOverrides.runWithHttpOverrides(() async {
-        final (container, server, _, _) = await _createRealHttpHarness();
-        addTearDown(() async {
-          container.dispose();
-          await server.close();
-        });
+    test(
+      'Test C: Same key + different payload rejects with 23505 IDEMPOTENCY_CONFLICT without duplicate mutation',
+      () async {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final (container, server, _, _) = await _createRealHttpHarness();
+          addTearDown(() async {
+            container.dispose();
+            await server.close();
+          });
 
-        final intentRepo = container.read(intentRepositoryProvider);
-        final matchRepo = container.read(matchingRepositoryProvider);
+          final intentRepo = container.read(intentRepositoryProvider);
+          final matchRepo = container.read(matchingRepositoryProvider);
 
-        const sharedIntentKey = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
-        final created = await intentRepo.createIntent(
-          haveType: LiquidityType.cash,
-          needType: LiquidityType.upi,
-          requestedAmountPaise: 400000,
-          areaLabel: 'Indiranagar, Bengaluru',
-          approxLat: 12.9784,
-          approxLng: 77.6408,
-          discoveryRadiusMeters: 2500,
-          availableUntil: DateTime.utc(2026, 12, 15, 18, 0),
-          notes: 'Original notes',
-          idempotencyKey: sharedIntentKey,
-        );
-        expect(created.requestedAmountPaise, 400000);
-        expect(server.logicalMutationCount, 1);
-
-        // Reuse the same idempotency key with a changed requested amount.
-        await expectLater(
-          () => intentRepo.createIntent(
+          const sharedIntentKey = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
+          final created = await intentRepo.createIntent(
             haveType: LiquidityType.cash,
             needType: LiquidityType.upi,
-            requestedAmountPaise: 850000,
+            requestedAmountPaise: 400000,
             areaLabel: 'Indiranagar, Bengaluru',
             approxLat: 12.9784,
             approxLng: 77.6408,
@@ -690,238 +680,265 @@ void main() {
             availableUntil: DateTime.utc(2026, 12, 15, 18, 0),
             notes: 'Original notes',
             idempotencyKey: sharedIntentKey,
-          ),
-          throwsA(
-            isA<ValidationException>().having(
-              (e) => e.code,
-              'code',
-              'idempotency_conflict',
+          );
+          expect(created.requestedAmountPaise, 400000);
+          expect(server.logicalMutationCount, 1);
+
+          // Reuse the same idempotency key with a changed requested amount.
+          await expectLater(
+            () => intentRepo.createIntent(
+              haveType: LiquidityType.cash,
+              needType: LiquidityType.upi,
+              requestedAmountPaise: 850000,
+              areaLabel: 'Indiranagar, Bengaluru',
+              approxLat: 12.9784,
+              approxLng: 77.6408,
+              discoveryRadiusMeters: 2500,
+              availableUntil: DateTime.utc(2026, 12, 15, 18, 0),
+              notes: 'Original notes',
+              idempotencyKey: sharedIntentKey,
             ),
-          ),
-        );
+            throwsA(
+              isA<ValidationException>().having(
+                (e) => e.code,
+                'code',
+                'idempotency_conflict',
+              ),
+            ),
+          );
 
-        // Cross-check matching repository mapping on 23505 IDEMPOTENCY_CONFLICT.
-        const sharedMatchKey = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2';
-        await matchRepo.createMatchRequest(
-          requesterIntentId: '22222222-2222-4222-8222-222222222222',
-          targetIntentId: '11111111-1111-4111-8111-111111111111',
-          proposedAmountPaise: 150000,
-          idempotencyKey: sharedMatchKey,
-        );
-
-        await expectLater(
-          () => matchRepo.createMatchRequest(
+          // Cross-check matching repository mapping on 23505 IDEMPOTENCY_CONFLICT.
+          const sharedMatchKey = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2';
+          await matchRepo.createMatchRequest(
             requesterIntentId: '22222222-2222-4222-8222-222222222222',
             targetIntentId: '11111111-1111-4111-8111-111111111111',
-            proposedAmountPaise: 250000,
+            proposedAmountPaise: 150000,
             idempotencyKey: sharedMatchKey,
-          ),
-          throwsA(
-            isA<ValidationException>().having(
-              (e) => e.code,
-              'code',
-              'idempotency_conflict',
+          );
+
+          await expectLater(
+            () => matchRepo.createMatchRequest(
+              requesterIntentId: '22222222-2222-4222-8222-222222222222',
+              targetIntentId: '11111111-1111-4111-8111-111111111111',
+              proposedAmountPaise: 250000,
+              idempotencyKey: sharedMatchKey,
             ),
-          ),
-        );
+            throwsA(
+              isA<ValidationException>().having(
+                (e) => e.code,
+                'code',
+                'idempotency_conflict',
+              ),
+            ),
+          );
 
-        expect(server.conflictCount, 2);
-        expect(server.logicalMutationCount, 2);
+          expect(server.conflictCount, 2);
+          expect(server.logicalMutationCount, 2);
 
-        // Original key with original payload still replays the original response.
-        final replayedOriginal = await intentRepo.createIntent(
-          haveType: LiquidityType.cash,
-          needType: LiquidityType.upi,
-          requestedAmountPaise: 400000,
-          areaLabel: 'Indiranagar, Bengaluru',
-          approxLat: 12.9784,
-          approxLng: 77.6408,
-          discoveryRadiusMeters: 2500,
-          availableUntil: DateTime.utc(2026, 12, 15, 18, 0),
-          notes: 'Original notes',
-          idempotencyKey: sharedIntentKey,
-        );
-        expect(replayedOriginal.id, created.id);
-        expect(replayedOriginal.requestedAmountPaise, 400000);
-        expect(server.logicalMutationCount, 2);
-      }, _RealHttpOverrides());
-    });
+          // Original key with original payload still replays the original response.
+          final replayedOriginal = await intentRepo.createIntent(
+            haveType: LiquidityType.cash,
+            needType: LiquidityType.upi,
+            requestedAmountPaise: 400000,
+            areaLabel: 'Indiranagar, Bengaluru',
+            approxLat: 12.9784,
+            approxLng: 77.6408,
+            discoveryRadiusMeters: 2500,
+            availableUntil: DateTime.utc(2026, 12, 15, 18, 0),
+            notes: 'Original notes',
+            idempotencyKey: sharedIntentKey,
+          );
+          expect(replayedOriginal.id, created.id);
+          expect(replayedOriginal.requestedAmountPaise, 400000);
+          expect(server.logicalMutationCount, 2);
+        }, _RealHttpOverrides());
+      },
+    );
 
-    test('Test D: Transient failures preserve retry key without silent auto-retry; validation errors clear key and double-tap is blocked', () async {
-      await HttpOverrides.runWithHttpOverrides(() async {
-        final (container, server, _, _) = await _createRealHttpHarness();
-        addTearDown(() async {
-          container.dispose();
-          await server.close();
-        });
+    test(
+      'Test D: Transient failures preserve retry key without silent auto-retry; validation errors clear key and double-tap is blocked',
+      () async {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final (container, server, _, _) = await _createRealHttpHarness();
+          addTearDown(() async {
+            container.dispose();
+            await server.close();
+          });
 
-        // 1. Definitive validation error does NOT silently retry in background,
-        // clears the rejected key via handleFailure, and a subsequent attempt
-        // receives a fresh key.
-        server.forceValidationFailures(1);
-        final firstValidationFail = await container
-            .read(intentsProvider.notifier)
-            .togglePause(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              pause: true,
-            );
-        expect(firstValidationFail, isFalse);
-        expect(server.validationErrorCount, 1);
+          // 1. Definitive validation error does NOT silently retry in background,
+          // clears the rejected key via handleFailure, and a subsequent attempt
+          // receives a fresh key.
+          server.forceValidationFailures(1);
+          final firstValidationFail = await container
+              .read(intentsProvider.notifier)
+              .togglePause(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                pause: true,
+              );
+          expect(firstValidationFail, isFalse);
+          expect(server.validationErrorCount, 1);
 
-        final retryAfterValidation = await container
-            .read(intentsProvider.notifier)
-            .togglePause(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              pause: true,
-            );
-        expect(retryAfterValidation, isTrue);
+          final retryAfterValidation = await container
+              .read(intentsProvider.notifier)
+              .togglePause(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                pause: true,
+              );
+          expect(retryAfterValidation, isTrue);
 
-        final pauseCallsAfterValidation = server.callsFor(
-          'pause_my_liquidity_intent',
-        );
-        expect(pauseCallsAfterValidation, hasLength(2));
-        expect(
-          pauseCallsAfterValidation[1].idempotencyKey,
-          isNot(pauseCallsAfterValidation[0].idempotencyKey),
-        );
+          final pauseCallsAfterValidation = server.callsFor(
+            'pause_my_liquidity_intent',
+          );
+          expect(pauseCallsAfterValidation, hasLength(2));
+          expect(
+            pauseCallsAfterValidation[1].idempotencyKey,
+            isNot(pauseCallsAfterValidation[0].idempotencyKey),
+          );
 
-        // 2. Concurrent double-submission while isSubmitting == true sends only 1
-        // HTTP request; no duplicate execution occurs.
-        final firstFuture = container
-            .read(intentsProvider.notifier)
-            .togglePause(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              pause: false,
-            );
-        final duplicateTapFuture = container
-            .read(intentsProvider.notifier)
-            .togglePause(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              pause: false,
-            );
+          // 2. Concurrent double-submission while isSubmitting == true sends only 1
+          // HTTP request; no duplicate execution occurs.
+          final firstFuture = container
+              .read(intentsProvider.notifier)
+              .togglePause(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                pause: false,
+              );
+          final duplicateTapFuture = container
+              .read(intentsProvider.notifier)
+              .togglePause(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                pause: false,
+              );
 
-        expect(await firstFuture, isTrue);
-        expect(await duplicateTapFuture, isFalse);
-        expect(server.callsFor('pause_my_liquidity_intent'), hasLength(3));
+          expect(await firstFuture, isTrue);
+          expect(await duplicateTapFuture, isFalse);
+          expect(server.callsFor('pause_my_liquidity_intent'), hasLength(3));
 
-        // 3. Single dropped response only hits server once (no hidden automatic
-        // client retry loop masking caller control).
-        server.dropNextSuccessAfterCommit = true;
-        final droppedCancel = await container
-            .read(intentsProvider.notifier)
-            .cancelIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              reason: 'No longer needed',
-            );
-        expect(droppedCancel, isFalse);
-        expect(server.callsFor('cancel_my_liquidity_intent'), hasLength(1));
+          // 3. Single dropped response only hits server once (no hidden automatic
+          // client retry loop masking caller control).
+          server.dropNextSuccessAfterCommit = true;
+          final droppedCancel = await container
+              .read(intentsProvider.notifier)
+              .cancelIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                reason: 'No longer needed',
+              );
+          expect(droppedCancel, isFalse);
+          expect(server.callsFor('cancel_my_liquidity_intent'), hasLength(1));
 
-        // Explicit retry completes cleanly using the preserved key.
-        final retriedCancel = await container
-            .read(intentsProvider.notifier)
-            .cancelIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              reason: 'No longer needed',
-            );
-        expect(retriedCancel, isTrue);
-        final cancelCalls = server.callsFor('cancel_my_liquidity_intent');
-        expect(cancelCalls, hasLength(2));
-        expect(cancelCalls[1].idempotencyKey, cancelCalls[0].idempotencyKey);
-        expect(cancelCalls[1].wasReplayed, isTrue);
-      }, _RealHttpOverrides());
-    });
+          // Explicit retry completes cleanly using the preserved key.
+          final retriedCancel = await container
+              .read(intentsProvider.notifier)
+              .cancelIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                reason: 'No longer needed',
+              );
+          expect(retriedCancel, isTrue);
+          final cancelCalls = server.callsFor('cancel_my_liquidity_intent');
+          expect(cancelCalls, hasLength(2));
+          expect(cancelCalls[1].idempotencyKey, cancelCalls[0].idempotencyKey);
+          expect(cancelCalls[1].wasReplayed, isTrue);
+        }, _RealHttpOverrides());
+      },
+    );
 
-    test('Test E: Distinct logical operations get fresh keys, changed params rotate keys, and 23h client TTL < 24h server window holds', () async {
-      await HttpOverrides.runWithHttpOverrides(() async {
-        final (container, server, _, _) = await _createRealHttpHarness();
-        addTearDown(() async {
-          container.dispose();
-          await server.close();
-        });
+    test(
+      'Test E: Distinct logical operations get fresh keys, changed params rotate keys, and 23h client TTL < 24h server window holds',
+      () async {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final (container, server, _, _) = await _createRealHttpHarness();
+          addTearDown(() async {
+            container.dispose();
+            await server.close();
+          });
 
-        // 1. Two sequential logical updates generate distinct UUIDv4 keys.
-        final update1 = await container
-            .read(intentsProvider.notifier)
-            .updateIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              requestedAmountPaise: 520000,
-            );
-        expect(update1, isNotNull);
+          // 1. Two sequential logical updates generate distinct UUIDv4 keys.
+          final update1 = await container
+              .read(intentsProvider.notifier)
+              .updateIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                requestedAmountPaise: 520000,
+              );
+          expect(update1, isNotNull);
 
-        final update2 = await container
-            .read(intentsProvider.notifier)
-            .updateIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              requestedAmountPaise: 540000,
-            );
-        expect(update2, isNotNull);
+          final update2 = await container
+              .read(intentsProvider.notifier)
+              .updateIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                requestedAmountPaise: 540000,
+              );
+          expect(update2, isNotNull);
 
-        // 2. Dropped request followed by *modified* parameters generates a new
-        // UUIDv4 key so the client does not collide with the earlier payload.
-        server.dropNextSuccessAfterCommit = true;
-        final failedOriginalParams = await container
-            .read(intentsProvider.notifier)
-            .updateIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              requestedAmountPaise: 560000,
-              notes: 'First note',
-            );
-        expect(failedOriginalParams, isNull);
+          // 2. Dropped request followed by *modified* parameters generates a new
+          // UUIDv4 key so the client does not collide with the earlier payload.
+          server.dropNextSuccessAfterCommit = true;
+          final failedOriginalParams = await container
+              .read(intentsProvider.notifier)
+              .updateIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                requestedAmountPaise: 560000,
+                notes: 'First note',
+              );
+          expect(failedOriginalParams, isNull);
 
-        final editedParamsResult = await container
-            .read(intentsProvider.notifier)
-            .updateIntent(
-              intentId: '11111111-1111-4111-8111-111111111111',
-              requestedAmountPaise: 580000,
-              notes: 'Edited note',
-            );
-        expect(editedParamsResult, isNotNull);
-        expect(editedParamsResult!.requestedAmountPaise, 580000);
+          final editedParamsResult = await container
+              .read(intentsProvider.notifier)
+              .updateIntent(
+                intentId: '11111111-1111-4111-8111-111111111111',
+                requestedAmountPaise: 580000,
+                notes: 'Edited note',
+              );
+          expect(editedParamsResult, isNotNull);
+          expect(editedParamsResult!.requestedAmountPaise, 580000);
 
-        final updateCalls = server.callsFor('update_my_liquidity_intent');
-        expect(updateCalls, hasLength(4));
-        final keys = updateCalls.map((c) => c.idempotencyKey).toList();
-        expect(keys.every((k) => k != null && _uuidV4Regex.hasMatch(k)), isTrue);
-        expect(keys.toSet(), hasLength(4));
-        expect(server.conflictCount, 0);
+          final updateCalls = server.callsFor('update_my_liquidity_intent');
+          expect(updateCalls, hasLength(4));
+          final keys = updateCalls.map((c) => c.idempotencyKey).toList();
+          expect(
+            keys.every((k) => k != null && _uuidV4Regex.hasMatch(k)),
+            isTrue,
+          );
+          expect(keys.toSet(), hasLength(4));
+          expect(server.conflictCount, 0);
 
-        // 3. Key retention window contract: 23h client TTL < 24h server window,
-        // rotating cleanly past 23h and preserving prior to 23h without
-        // modifying IdempotencyKeyManager production implementation.
-        expect(
-          IdempotencyKeyManager.defaultKeyTtl,
-          const Duration(hours: 23),
-        );
-        expect(
-          IdempotencyKeyManager.defaultKeyTtl < const Duration(hours: 24),
-          isTrue,
-        );
+          // 3. Key retention window contract: 23h client TTL < 24h server window,
+          // rotating cleanly past 23h and preserving prior to 23h without
+          // modifying IdempotencyKeyManager production implementation.
+          expect(
+            IdempotencyKeyManager.defaultKeyTtl,
+            const Duration(hours: 23),
+          );
+          expect(
+            IdempotencyKeyManager.defaultKeyTtl < const Duration(hours: 24),
+            isTrue,
+          );
 
-        var nowUtc = DateTime.utc(2026, 12, 11, 10, 0);
-        final keyManager = IdempotencyKeyManager(clock: () => nowUtc);
-        final kStart = keyManager.resolveKey(
-          scope: 'update_intent:1',
-          signature: 'sig-1',
-        );
-        keyManager.handleFailure(
-          'update_intent:1',
-          const NetworkException('Dropped response', code: 'network_error'),
-        );
+          var nowUtc = DateTime.utc(2026, 12, 11, 10, 0);
+          final keyManager = IdempotencyKeyManager(clock: () => nowUtc);
+          final kStart = keyManager.resolveKey(
+            scope: 'update_intent:1',
+            signature: 'sig-1',
+          );
+          keyManager.handleFailure(
+            'update_intent:1',
+            const NetworkException('Dropped response', code: 'network_error'),
+          );
 
-        nowUtc = nowUtc.add(const Duration(hours: 22, minutes: 59));
-        expect(
-          keyManager.resolveKey(scope: 'update_intent:1', signature: 'sig-1'),
-          kStart,
-        );
+          nowUtc = nowUtc.add(const Duration(hours: 22, minutes: 59));
+          expect(
+            keyManager.resolveKey(scope: 'update_intent:1', signature: 'sig-1'),
+            kStart,
+          );
 
-        nowUtc = nowUtc.add(const Duration(minutes: 2)); // 23h01m elapsed
-        final kExpired = keyManager.resolveKey(
-          scope: 'update_intent:1',
-          signature: 'sig-1',
-        );
-        expect(kExpired, isNot(kStart));
-        expect(kExpired, matches(_uuidV4Regex));
-      }, _RealHttpOverrides());
-    });
+          nowUtc = nowUtc.add(const Duration(minutes: 2)); // 23h01m elapsed
+          final kExpired = keyManager.resolveKey(
+            scope: 'update_intent:1',
+            signature: 'sig-1',
+          );
+          expect(kExpired, isNot(kStart));
+          expect(kExpired, matches(_uuidV4Regex));
+        }, _RealHttpOverrides());
+      },
+    );
   });
 }

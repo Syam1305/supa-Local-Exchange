@@ -147,9 +147,7 @@ class _OpenDisputeSheetState extends ConsumerState<OpenDisputeSheet> {
               DropdownButtonFormField<DisputeReasonCode>(
                 initialValue: _selectedReason,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Dispute Reason',
-                ),
+                decoration: const InputDecoration(labelText: 'Dispute Reason'),
                 items: [
                   for (final reason in DisputeReasonCode.values)
                     DropdownMenuItem<DisputeReasonCode>(

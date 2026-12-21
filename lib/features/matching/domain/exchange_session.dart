@@ -111,12 +111,10 @@ class ExchangeSession {
 
     return ExchangeSession(
       id: json['id']?.toString() ?? '',
-      allocationId:
-          json['allocation_id']?.toString() ?? fallbackAllocationId,
+      allocationId: json['allocation_id']?.toString() ?? fallbackAllocationId,
       status: ExchangeSessionStatus.fromString(rawStatus),
       rawStatus: rawStatus,
-      agreedLocationProposalId:
-          json['agreed_location_proposal_id']?.toString(),
+      agreedLocationProposalId: json['agreed_location_proposal_id']?.toString(),
       scheduledMeetAt: json['scheduled_meet_at'] == null
           ? null
           : DateTime.tryParse(json['scheduled_meet_at'].toString()),

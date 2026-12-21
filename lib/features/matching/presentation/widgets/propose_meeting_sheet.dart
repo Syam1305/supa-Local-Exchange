@@ -247,10 +247,7 @@ class _ProposeMeetingSheetState extends ConsumerState<ProposeMeetingSheet> {
                       },
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Meeting Date & Time',
-                      style: textTheme.labelLarge,
-                    ),
+                    Text('Meeting Date & Time', style: textTheme.labelLarge),
                     const SizedBox(height: AppSpacing.xs),
                     Wrap(
                       spacing: AppSpacing.xs,

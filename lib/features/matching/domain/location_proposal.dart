@@ -145,5 +145,6 @@ class LocationProposal {
 
   bool get canWithdrawAsProposer => isPending && proposedByMe;
 
-  String get proposerLabel => proposedByMe ? 'Proposed by You' : 'Proposed by Peer';
+  String get proposerLabel =>
+      proposedByMe ? 'Proposed by You' : 'Proposed by Peer';
 }

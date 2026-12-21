@@ -125,17 +125,18 @@ void main() {
 
       // Simulate backend-completed exchanges and tap manual Refresh Profile button
       final prev = identityRepo.storedIdentity!;
-      identityRepo.storedIdentity = FakeIdentityRepository.createDefaultIdentity(
-        platformUserId: prev.platformUserId,
-        publicId: prev.publicId,
-        profileCompleted: prev.profileCompleted,
-        displayName: prev.displayName,
-        preferredCity: prev.preferredCity,
-        preferredLanguage: prev.preferredLanguage,
-        bio: prev.bio,
-        completedExchangesCount: 3,
-        reliabilityTier: ReliabilityTier.established,
-      );
+      identityRepo.storedIdentity =
+          FakeIdentityRepository.createDefaultIdentity(
+            platformUserId: prev.platformUserId,
+            publicId: prev.publicId,
+            profileCompleted: prev.profileCompleted,
+            displayName: prev.displayName,
+            preferredCity: prev.preferredCity,
+            preferredLanguage: prev.preferredLanguage,
+            bio: prev.bio,
+            completedExchangesCount: 3,
+            reliabilityTier: ReliabilityTier.established,
+          );
       await tester.tap(find.byTooltip('Refresh Profile'));
       await tester.pumpAndSettle();
 

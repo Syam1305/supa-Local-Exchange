@@ -58,7 +58,10 @@ class ConversationsNotifier extends Notifier<ConversationsListState> {
     return const ConversationsListState(isLoading: true);
   }
 
-  Future<void> _load({required int expectedGen, required bool isRefresh}) async {
+  Future<void> _load({
+    required int expectedGen,
+    required bool isRefresh,
+  }) async {
     if (_disposed || _generation != expectedGen) return;
     final repo = ref.read(chatRepositoryProvider);
     try {
@@ -231,10 +234,7 @@ class ChatThreadNotifier extends Notifier<ChatThreadState> {
     try {
       final conv = await repo.ensureExchangeConversation(allocationId: trimmed);
       if (_disposed || _generation != gen) return;
-      state = state.copyWith(
-        activeConversationId: conv.id,
-        conversation: conv,
-      );
+      state = state.copyWith(activeConversationId: conv.id, conversation: conv);
       ref.read(conversationsProvider.notifier).upsertSummary(conv);
       await _fetchPage1(conversationId: conv.id, expectedGen: gen);
     } on AppException catch (err) {
@@ -246,7 +246,11 @@ class ChatThreadNotifier extends Notifier<ChatThreadState> {
       );
     } catch (err) {
       if (_disposed || _generation != gen) return;
-      AppLogger.error('ChatThreadNotifier', 'Open chat by allocation error', err);
+      AppLogger.error(
+        'ChatThreadNotifier',
+        'Open chat by allocation error',
+        err,
+      );
       state = state.copyWith(
         isLoading: false,
         hasLoaded: true,
@@ -363,10 +367,7 @@ class ChatThreadNotifier extends Notifier<ChatThreadState> {
     }
   }
 
-  Future<void> _markReadSilently(
-    String conversationId,
-    int expectedGen,
-  ) async {
+  Future<void> _markReadSilently(String conversationId, int expectedGen) async {
     try {
       await ref
           .read(chatRepositoryProvider)
@@ -525,7 +526,11 @@ class ChatThreadNotifier extends Notifier<ChatThreadState> {
       return false;
     } catch (err) {
       if (_disposed || _generation != gen) return false;
-      AppLogger.error('ChatThreadNotifier', 'Unexpected send message error', err);
+      AppLogger.error(
+        'ChatThreadNotifier',
+        'Unexpected send message error',
+        err,
+      );
       state = state.copyWith(
         isSending: false,
         composerErrorMessage: 'Could not send message right now.',
@@ -585,7 +590,9 @@ class ChatThreadNotifier extends Notifier<ChatThreadState> {
     for (final m in second) {
       final key = m.clientMessageId.isNotEmpty ? m.clientMessageId : m.id;
       final existing = byClientOrId[key];
-      if (existing == null || (!m.hasFailed && existing.hasFailed) || !m.isPendingLocal) {
+      if (existing == null ||
+          (!m.hasFailed && existing.hasFailed) ||
+          !m.isPendingLocal) {
         byClientOrId[key] = m;
       }
     }

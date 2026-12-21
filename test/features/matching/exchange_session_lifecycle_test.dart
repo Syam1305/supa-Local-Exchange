@@ -27,254 +27,270 @@ import 'matching_provider_and_flow_test.dart';
 
 void main() {
   group('Stage 4.8 Model Parsing & Redaction Tests', () {
-    test('ExchangeSession parses complete, nullable, and unknown statuses safely', () {
-      final full = ExchangeSession.fromJson({
-        'id': 'sess-1',
-        'status': 'awaiting_dual_confirmation',
-        'agreed_location_proposal_id': 'prop-1',
-        'scheduled_meet_at': '2026-12-06T12:00:00.000Z',
-        'created_at': '2026-12-06T10:00:00.000Z',
-        'updated_at': '2026-12-06T11:00:00.000Z',
-      }, fallbackAllocationId: 'alloc-1');
+    test(
+      'ExchangeSession parses complete, nullable, and unknown statuses safely',
+      () {
+        final full = ExchangeSession.fromJson({
+          'id': 'sess-1',
+          'status': 'awaiting_dual_confirmation',
+          'agreed_location_proposal_id': 'prop-1',
+          'scheduled_meet_at': '2026-12-06T12:00:00.000Z',
+          'created_at': '2026-12-06T10:00:00.000Z',
+          'updated_at': '2026-12-06T11:00:00.000Z',
+        }, fallbackAllocationId: 'alloc-1');
 
-      expect(full.id, 'sess-1');
-      expect(full.allocationId, 'alloc-1');
-      expect(full.status, ExchangeSessionStatus.awaitingDualConfirmation);
-      expect(full.agreedLocationProposalId, 'prop-1');
-      expect(full.scheduledMeetAt, isNotNull);
+        expect(full.id, 'sess-1');
+        expect(full.allocationId, 'alloc-1');
+        expect(full.status, ExchangeSessionStatus.awaitingDualConfirmation);
+        expect(full.agreedLocationProposalId, 'prop-1');
+        expect(full.scheduledMeetAt, isNotNull);
 
-      final unexpected = ExchangeSession.fromJson({
-        'id': 'sess-legacy',
-        'status': 'future_experimental_state',
-        'agreed_location_proposal_id': null,
-        'scheduled_meet_at': null,
-        'created_at': 'not-a-date',
-        'updated_at': null,
-      });
+        final unexpected = ExchangeSession.fromJson({
+          'id': 'sess-legacy',
+          'status': 'future_experimental_state',
+          'agreed_location_proposal_id': null,
+          'scheduled_meet_at': null,
+          'created_at': 'not-a-date',
+          'updated_at': null,
+        });
 
-      expect(unexpected.id, 'sess-legacy');
-      expect(unexpected.allocationId, isNull);
-      expect(unexpected.status, ExchangeSessionStatus.unknown);
-      expect(unexpected.rawStatus, 'future_experimental_state');
-      expect(unexpected.scheduledMeetAt, isNull);
-    });
+        expect(unexpected.id, 'sess-legacy');
+        expect(unexpected.allocationId, isNull);
+        expect(unexpected.status, ExchangeSessionStatus.unknown);
+        expect(unexpected.rawStatus, 'future_experimental_state');
+        expect(unexpected.scheduledMeetAt, isNull);
+      },
+    );
 
-    test('LocationProposal preserves redacted payloads and unknown statuses', () {
-      final redacted = LocationProposal.fromJson({
-        'id': 'prop-redacted',
-        'proposed_by_me': true,
-        'place_name': 'Indiranagar Metro Gate',
-        'place_address': null,
-        'google_place_id': null,
-        'exact_lat': null,
-        'exact_lng': null,
-        'proposed_meet_at': '2026-12-06T13:00:00.000Z',
-        'is_public_place_attested': true,
-        'status': 'rejected',
-        'responded_by_me': false,
-        'responded_at': '2026-12-06T10:30:00.000Z',
-        'created_at': '2026-12-06T10:15:00.000Z',
-      }, fallbackSessionId: 'sess-1');
+    test(
+      'LocationProposal preserves redacted payloads and unknown statuses',
+      () {
+        final redacted = LocationProposal.fromJson({
+          'id': 'prop-redacted',
+          'proposed_by_me': true,
+          'place_name': 'Indiranagar Metro Gate',
+          'place_address': null,
+          'google_place_id': null,
+          'exact_lat': null,
+          'exact_lng': null,
+          'proposed_meet_at': '2026-12-06T13:00:00.000Z',
+          'is_public_place_attested': true,
+          'status': 'rejected',
+          'responded_by_me': false,
+          'responded_at': '2026-12-06T10:30:00.000Z',
+          'created_at': '2026-12-06T10:15:00.000Z',
+        }, fallbackSessionId: 'sess-1');
 
-      expect(redacted.exchangeSessionId, 'sess-1');
-      expect(redacted.status, LocationProposalStatus.rejected);
-      expect(redacted.isRedacted, isTrue);
-      expect(redacted.hasLocationDetails, isFalse);
-      expect(redacted.exactLat, isNull);
-      expect(redacted.exactLng, isNull);
-      expect(redacted.placeAddress, isNull);
-      expect(redacted.canWithdrawAsProposer, isFalse);
-      expect(redacted.canRespondAsReceiver, isFalse);
+        expect(redacted.exchangeSessionId, 'sess-1');
+        expect(redacted.status, LocationProposalStatus.rejected);
+        expect(redacted.isRedacted, isTrue);
+        expect(redacted.hasLocationDetails, isFalse);
+        expect(redacted.exactLat, isNull);
+        expect(redacted.exactLng, isNull);
+        expect(redacted.placeAddress, isNull);
+        expect(redacted.canWithdrawAsProposer, isFalse);
+        expect(redacted.canRespondAsReceiver, isFalse);
 
-      final openIncoming = LocationProposal.fromJson({
-        'id': 'prop-open',
-        'proposed_by_me': false,
-        'place_name': 'Indiranagar BDA Complex',
-        'place_address': '12th Main, Indiranagar, Bengaluru',
-        'google_place_id': 'ChIJ123',
-        'exact_lat': 12.9756,
-        'exact_lng': 77.6395,
-        'proposed_meet_at': '2026-12-06T13:00:00.000Z',
-        'is_public_place_attested': true,
-        'status': 'proposed',
-        'created_at': '2026-12-06T10:20:00.000Z',
-      });
-      expect(openIncoming.isRedacted, isFalse);
-      expect(openIncoming.canRespondAsReceiver, isTrue);
-      expect(openIncoming.canWithdrawAsProposer, isFalse);
+        final openIncoming = LocationProposal.fromJson({
+          'id': 'prop-open',
+          'proposed_by_me': false,
+          'place_name': 'Indiranagar BDA Complex',
+          'place_address': '12th Main, Indiranagar, Bengaluru',
+          'google_place_id': 'ChIJ123',
+          'exact_lat': 12.9756,
+          'exact_lng': 77.6395,
+          'proposed_meet_at': '2026-12-06T13:00:00.000Z',
+          'is_public_place_attested': true,
+          'status': 'proposed',
+          'created_at': '2026-12-06T10:20:00.000Z',
+        });
+        expect(openIncoming.isRedacted, isFalse);
+        expect(openIncoming.canRespondAsReceiver, isTrue);
+        expect(openIncoming.canWithdrawAsProposer, isFalse);
 
-      final unknown = LocationProposal.fromJson({
-        'id': 'prop-unknown',
-        'place_name': 'Landmark',
-        'status': 'unrecognized_value',
-        'proposed_meet_at': '2026-12-06T13:00:00.000Z',
-        'created_at': '2026-12-06T10:20:00.000Z',
-      });
-      expect(unknown.status, LocationProposalStatus.unknown);
-      expect(unknown.rawStatus, 'unrecognized_value');
-    });
+        final unknown = LocationProposal.fromJson({
+          'id': 'prop-unknown',
+          'place_name': 'Landmark',
+          'status': 'unrecognized_value',
+          'proposed_meet_at': '2026-12-06T13:00:00.000Z',
+          'created_at': '2026-12-06T10:20:00.000Z',
+        });
+        expect(unknown.status, LocationProposalStatus.unknown);
+        expect(unknown.rawStatus, 'unrecognized_value');
+      },
+    );
 
-    test('MatchAllocationSummary handles legacy records without session and all lifecycle states', () {
-      final now = DateTime.utc(2026, 12, 6, 10, 0);
-      final legacyAlloc = MatchAllocationSummary.fromJson({
-        'id': 'alloc-legacy',
-        'allocated_amount_paise': 200000,
-        'status': 'reserved',
-        'cash_provider_intent_id': 'i-cash',
-        'upi_provider_intent_id': 'i-upi',
-        'viewer_is_cash_provider': true,
-        'reserved_at': '2026-12-06T09:30:00.000Z',
-        'reservation_expires_at': '2026-12-06T11:30:00.000Z',
-      });
-      expect(legacyAlloc.exchangeSession, isNull);
-      expect(legacyAlloc.locationProposals, isEmpty);
-      expect(legacyAlloc.statusDisplayLabel(now), 'Match reserved');
-      expect(legacyAlloc.canProposeMeetingAt(now), isTrue);
+    test(
+      'MatchAllocationSummary handles legacy records without session and all lifecycle states',
+      () {
+        final now = DateTime.utc(2026, 12, 6, 10, 0);
+        final legacyAlloc = MatchAllocationSummary.fromJson({
+          'id': 'alloc-legacy',
+          'allocated_amount_paise': 200000,
+          'status': 'reserved',
+          'cash_provider_intent_id': 'i-cash',
+          'upi_provider_intent_id': 'i-upi',
+          'viewer_is_cash_provider': true,
+          'reserved_at': '2026-12-06T09:30:00.000Z',
+          'reservation_expires_at': '2026-12-06T11:30:00.000Z',
+        });
+        expect(legacyAlloc.exchangeSession, isNull);
+        expect(legacyAlloc.locationProposals, isEmpty);
+        expect(legacyAlloc.statusDisplayLabel(now), 'Match reserved');
+        expect(legacyAlloc.canProposeMeetingAt(now), isTrue);
 
-      final confirmedGraceEnd = MatchAllocationSummary(
-        id: 'alloc-conf',
-        allocatedAmountPaise: 200000,
-        status: 'meeting_confirmed',
-        cashProviderIntentId: 'i-cash',
-        upiProviderIntentId: 'i-upi',
-        viewerIsCashProvider: true,
-        reservedAt: now.subtract(const Duration(hours: 6)),
-        reservationExpiresAt: now.subtract(const Duration(hours: 4)),
-        exchangeSession: ExchangeSession(
-          id: 'sess-conf',
-          allocationId: 'alloc-conf',
-          status: ExchangeSessionStatus.meetingAgreed,
-          rawStatus: 'meeting_agreed',
-          scheduledMeetAt: now.subtract(const Duration(hours: 3, minutes: 59)),
-          createdAt: now.subtract(const Duration(hours: 6)),
-          updatedAt: now.subtract(const Duration(hours: 5)),
-        ),
-      );
-      expect(confirmedGraceEnd.isExpiredAt(now), isFalse);
-      expect(confirmedGraceEnd.canConfirmCompletionAt(now), isTrue);
-      expect(confirmedGraceEnd.statusDisplayLabel(now), 'Meeting confirmed');
+        final confirmedGraceEnd = MatchAllocationSummary(
+          id: 'alloc-conf',
+          allocatedAmountPaise: 200000,
+          status: 'meeting_confirmed',
+          cashProviderIntentId: 'i-cash',
+          upiProviderIntentId: 'i-upi',
+          viewerIsCashProvider: true,
+          reservedAt: now.subtract(const Duration(hours: 6)),
+          reservationExpiresAt: now.subtract(const Duration(hours: 4)),
+          exchangeSession: ExchangeSession(
+            id: 'sess-conf',
+            allocationId: 'alloc-conf',
+            status: ExchangeSessionStatus.meetingAgreed,
+            rawStatus: 'meeting_agreed',
+            scheduledMeetAt: now.subtract(
+              const Duration(hours: 3, minutes: 59),
+            ),
+            createdAt: now.subtract(const Duration(hours: 6)),
+            updatedAt: now.subtract(const Duration(hours: 5)),
+          ),
+        );
+        expect(confirmedGraceEnd.isExpiredAt(now), isFalse);
+        expect(confirmedGraceEnd.canConfirmCompletionAt(now), isTrue);
+        expect(confirmedGraceEnd.statusDisplayLabel(now), 'Meeting confirmed');
 
-      final confirmedPast4h = MatchAllocationSummary(
-        id: 'alloc-conf-exp',
-        allocatedAmountPaise: 200000,
-        status: 'meeting_confirmed',
-        cashProviderIntentId: 'i-cash',
-        upiProviderIntentId: 'i-upi',
-        viewerIsCashProvider: true,
-        reservedAt: now.subtract(const Duration(hours: 7)),
-        reservationExpiresAt: now.subtract(const Duration(hours: 5)),
-        exchangeSession: ExchangeSession(
-          id: 'sess-conf-exp',
-          allocationId: 'alloc-conf-exp',
-          status: ExchangeSessionStatus.meetingAgreed,
-          rawStatus: 'meeting_agreed',
-          scheduledMeetAt: now.subtract(const Duration(hours: 4, minutes: 1)),
-          createdAt: now.subtract(const Duration(hours: 7)),
-          updatedAt: now.subtract(const Duration(hours: 6)),
-        ),
-      );
-      expect(confirmedPast4h.isExpiredAt(now), isTrue);
-      expect(confirmedPast4h.canConfirmCompletionAt(now), isFalse);
-      expect(confirmedPast4h.statusDisplayLabel(now), 'Match expired');
+        final confirmedPast4h = MatchAllocationSummary(
+          id: 'alloc-conf-exp',
+          allocatedAmountPaise: 200000,
+          status: 'meeting_confirmed',
+          cashProviderIntentId: 'i-cash',
+          upiProviderIntentId: 'i-upi',
+          viewerIsCashProvider: true,
+          reservedAt: now.subtract(const Duration(hours: 7)),
+          reservationExpiresAt: now.subtract(const Duration(hours: 5)),
+          exchangeSession: ExchangeSession(
+            id: 'sess-conf-exp',
+            allocationId: 'alloc-conf-exp',
+            status: ExchangeSessionStatus.meetingAgreed,
+            rawStatus: 'meeting_agreed',
+            scheduledMeetAt: now.subtract(const Duration(hours: 4, minutes: 1)),
+            createdAt: now.subtract(const Duration(hours: 7)),
+            updatedAt: now.subtract(const Duration(hours: 6)),
+          ),
+        );
+        expect(confirmedPast4h.isExpiredAt(now), isTrue);
+        expect(confirmedPast4h.canConfirmCompletionAt(now), isFalse);
+        expect(confirmedPast4h.statusDisplayLabel(now), 'Match expired');
 
-      final inProgress = MatchAllocationSummary(
-        id: 'alloc-inprog',
-        allocatedAmountPaise: 200000,
-        status: 'in_progress',
-        cashProviderIntentId: 'i-cash',
-        upiProviderIntentId: 'i-upi',
-        viewerIsCashProvider: true,
-        reservedAt: now.subtract(const Duration(hours: 8)),
-        reservationExpiresAt: now.subtract(const Duration(hours: 6)),
-        cashProviderConfirmedAt: now.subtract(const Duration(minutes: 10)),
-        viewerHasConfirmed: true,
-        peerHasConfirmed: false,
-      );
-      expect(inProgress.isExpiredAt(now), isFalse);
-      expect(inProgress.statusDisplayLabel(now), 'Exchange in progress');
-      expect(inProgress.canConfirmCompletionAt(now), isFalse);
-    });
+        final inProgress = MatchAllocationSummary(
+          id: 'alloc-inprog',
+          allocatedAmountPaise: 200000,
+          status: 'in_progress',
+          cashProviderIntentId: 'i-cash',
+          upiProviderIntentId: 'i-upi',
+          viewerIsCashProvider: true,
+          reservedAt: now.subtract(const Duration(hours: 8)),
+          reservationExpiresAt: now.subtract(const Duration(hours: 6)),
+          cashProviderConfirmedAt: now.subtract(const Duration(minutes: 10)),
+          viewerHasConfirmed: true,
+          peerHasConfirmed: false,
+        );
+        expect(inProgress.isExpiredAt(now), isFalse);
+        expect(inProgress.statusDisplayLabel(now), 'Exchange in progress');
+        expect(inProgress.canConfirmCompletionAt(now), isFalse);
+      },
+    );
   });
 
   group('Stage 4.8 Repository Error Mapping Tests', () {
-    test('maps every Stage 4.7 RPC error to user-friendly AppException without leaking internals', () {
-      final repo = _TestableMatchingRepository();
+    test(
+      'maps every Stage 4.7 RPC error to user-friendly AppException without leaking internals',
+      () {
+        final repo = _TestableMatchingRepository();
 
-      final cases = <String, (Type, String)>{
-        'CANNOT_APPROVE_OWN_PROPOSAL: Only peer': (
-          ValidationException,
-          'cannot_approve_own_proposal',
-        ),
-        'UNAUTHORIZED_ACTION: Forbidden': (
-          AuthFailureException,
-          'unauthorized_action',
-        ),
-        'UNAUTHORIZED: Missing JWT': (AuthFailureException, 'unauthorized'),
-        'PUBLIC_PLACE_ATTESTATION_REQUIRED: False': (
-          ValidationException,
-          'public_place_attestation_required',
-        ),
-        'INVALID_MEETING_LOCATION: Phone number': (
-          ValidationException,
-          'invalid_meeting_location',
-        ),
-        'INVALID_MEETING_TIME: Past timestamp': (
-          ValidationException,
-          'invalid_meeting_time',
-        ),
-        'PROPOSAL_ALREADY_PENDING: Pending': (
-          ValidationException,
-          'proposal_already_pending',
-        ),
-        'PROPOSAL_NOT_PENDING: Already handled': (
-          ValidationException,
-          'proposal_not_pending',
-        ),
-        'MEETING_ALREADY_CONFIRMED: Already set': (
-          ValidationException,
-          'meeting_already_confirmed',
-        ),
-        'MEETING_NOT_CONFIRMED: Agree first': (
-          ValidationException,
-          'meeting_not_confirmed',
-        ),
-        'ALREADY_CONFIRMED: Duplicate confirm': (
-          ValidationException,
-          'already_confirmed',
-        ),
-        'ALLOCATION_NOT_COMPLETABLE: Terminal': (
-          ValidationException,
-          'allocation_not_completable',
-        ),
-        'INVALID_SESSION_STATUS: Cancelled': (
-          ValidationException,
-          'invalid_session_status',
-        ),
-        'ALLOCATION_EXPIRED: Window passed': (
-          ValidationException,
-          'allocation_expired',
-        ),
-        'IDEMPOTENCY_CONFLICT: Hash mismatch': (
-          ValidationException,
-          'idempotency_conflict',
-        ),
-      };
+        final cases = <String, (Type, String)>{
+          'CANNOT_APPROVE_OWN_PROPOSAL: Only peer': (
+            ValidationException,
+            'cannot_approve_own_proposal',
+          ),
+          'UNAUTHORIZED_ACTION: Forbidden': (
+            AuthFailureException,
+            'unauthorized_action',
+          ),
+          'UNAUTHORIZED: Missing JWT': (AuthFailureException, 'unauthorized'),
+          'PUBLIC_PLACE_ATTESTATION_REQUIRED: False': (
+            ValidationException,
+            'public_place_attestation_required',
+          ),
+          'INVALID_MEETING_LOCATION: Phone number': (
+            ValidationException,
+            'invalid_meeting_location',
+          ),
+          'INVALID_MEETING_TIME: Past timestamp': (
+            ValidationException,
+            'invalid_meeting_time',
+          ),
+          'PROPOSAL_ALREADY_PENDING: Pending': (
+            ValidationException,
+            'proposal_already_pending',
+          ),
+          'PROPOSAL_NOT_PENDING: Already handled': (
+            ValidationException,
+            'proposal_not_pending',
+          ),
+          'MEETING_ALREADY_CONFIRMED: Already set': (
+            ValidationException,
+            'meeting_already_confirmed',
+          ),
+          'MEETING_NOT_CONFIRMED: Agree first': (
+            ValidationException,
+            'meeting_not_confirmed',
+          ),
+          'ALREADY_CONFIRMED: Duplicate confirm': (
+            ValidationException,
+            'already_confirmed',
+          ),
+          'ALLOCATION_NOT_COMPLETABLE: Terminal': (
+            ValidationException,
+            'allocation_not_completable',
+          ),
+          'INVALID_SESSION_STATUS: Cancelled': (
+            ValidationException,
+            'invalid_session_status',
+          ),
+          'ALLOCATION_EXPIRED: Window passed': (
+            ValidationException,
+            'allocation_expired',
+          ),
+          'IDEMPOTENCY_CONFLICT: Hash mismatch': (
+            ValidationException,
+            'idempotency_conflict',
+          ),
+        };
 
-      for (final entry in cases.entries) {
-        final mapped = repo.mapPostgrestError(
-          PostgrestException(message: entry.key, code: 'P0001'),
-        );
-        expect(mapped.runtimeType, entry.value.$1);
-        expect(mapped.code, entry.value.$2);
-      }
-    });
+        for (final entry in cases.entries) {
+          final mapped = repo.mapPostgrestError(
+            PostgrestException(message: entry.key, code: 'P0001'),
+          );
+          expect(mapped.runtimeType, entry.value.$1);
+          expect(mapped.code, entry.value.$2);
+        }
+      },
+    );
   });
 
   group('Stage 4.8 State Management Lifecycle Tests', () {
     test(
       'propose -> reject/withdraw -> approve -> dual confirmation refreshes intents only on final completion',
       () async {
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -365,7 +381,10 @@ void main() {
         expect(matchingRepo.proposeMeetingCallCount, 1);
         expect(matchingRepo.lastRpcName, 'propose_meeting_point');
         expect(matchingRepo.lastRpcArgs?['p_is_public_place_attested'], isTrue);
-        expect(matchingRepo.lastRpcArgs?['p_place_name'], 'Indiranagar Metro Gate');
+        expect(
+          matchingRepo.lastRpcArgs?['p_place_name'],
+          'Indiranagar Metro Gate',
+        );
 
         // 3. Proposer cannot approve own proposal (blocked client-side before repo)
         final propId = proposed!.allocation!.pendingProposal!.id;
@@ -479,16 +498,17 @@ void main() {
 
         // 7. Second confirmation when peer already confirmed -> completed & refreshes identity
         final prevIdentity = identityRepo.storedIdentity!;
-        identityRepo.storedIdentity = FakeIdentityRepository.createDefaultIdentity(
-          platformUserId: prevIdentity.platformUserId,
-          publicId: prevIdentity.publicId,
-          profileCompleted: prevIdentity.profileCompleted,
-          displayName: prevIdentity.displayName,
-          preferredCity: prevIdentity.preferredCity,
-          preferredLanguage: prevIdentity.preferredLanguage,
-          bio: prevIdentity.bio,
-          completedExchangesCount: 1,
-        );
+        identityRepo.storedIdentity =
+            FakeIdentityRepository.createDefaultIdentity(
+              platformUserId: prevIdentity.platformUserId,
+              publicId: prevIdentity.publicId,
+              profileCompleted: prevIdentity.profileCompleted,
+              displayName: prevIdentity.displayName,
+              preferredCity: prevIdentity.preferredCity,
+              preferredLanguage: prevIdentity.preferredLanguage,
+              bio: prevIdentity.bio,
+              completedExchangesCount: 1,
+            );
         matchingRepo.replaceSeed([
           MatchRequestRecord(
             id: firstConf!.id,
@@ -553,7 +573,9 @@ void main() {
     test(
       'cancelAllocation refreshes identityProvider so late cancellation standing updates immediately',
       () async {
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -620,65 +642,68 @@ void main() {
   });
 
   group('Stage 4.8 Status Badge & Detail UI Tests', () {
-    testWidgets('MatchStatusBadge distinguishes all Stage 4.8 lifecycle states', (
-      tester,
-    ) async {
-      final now = DateTime.now().toUtc();
-      final statuses = <(String, String)>[
-        ('reserved', 'Match reserved'),
-        ('meeting_proposed', 'Meeting proposal pending'),
-        ('meeting_confirmed', 'Meeting confirmed'),
-        ('in_progress', 'Exchange in progress'),
-        ('completed', 'Exchange completed'),
-        ('cancelled_by_cash_provider', 'Cancelled by cash provider'),
-        ('cancelled_by_upi_provider', 'Cancelled by UPI provider'),
-        ('expired', 'Match expired'),
-      ];
+    testWidgets(
+      'MatchStatusBadge distinguishes all Stage 4.8 lifecycle states',
+      (tester) async {
+        final now = DateTime.now().toUtc();
+        final statuses = <(String, String)>[
+          ('reserved', 'Match reserved'),
+          ('meeting_proposed', 'Meeting proposal pending'),
+          ('meeting_confirmed', 'Meeting confirmed'),
+          ('in_progress', 'Exchange in progress'),
+          ('completed', 'Exchange completed'),
+          ('cancelled_by_cash_provider', 'Cancelled by cash provider'),
+          ('cancelled_by_upi_provider', 'Cancelled by UPI provider'),
+          ('expired', 'Match expired'),
+        ];
 
-      for (final pair in statuses) {
-        final alloc = MatchAllocationSummary(
-          id: 'alloc-${pair.$1}',
-          allocatedAmountPaise: 200000,
-          status: pair.$1,
-          cashProviderIntentId: 'c1',
-          upiProviderIntentId: 'u1',
-          viewerIsCashProvider: true,
-          reservedAt: now.subtract(const Duration(minutes: 10)),
-          reservationExpiresAt: now.add(const Duration(hours: 1)),
-          exchangeSession: ExchangeSession(
-            id: 'sess-${pair.$1}',
-            allocationId: 'alloc-${pair.$1}',
-            status: ExchangeSessionStatus.coordinating,
-            rawStatus: 'coordinating',
-            scheduledMeetAt: now.add(const Duration(hours: 1)),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(
-              body: MatchStatusBadge(
-                status: MatchRequestStatus.convertedToAllocation,
-                allocation: alloc,
+        for (final pair in statuses) {
+          final alloc = MatchAllocationSummary(
+            id: 'alloc-${pair.$1}',
+            allocatedAmountPaise: 200000,
+            status: pair.$1,
+            cashProviderIntentId: 'c1',
+            upiProviderIntentId: 'u1',
+            viewerIsCashProvider: true,
+            reservedAt: now.subtract(const Duration(minutes: 10)),
+            reservationExpiresAt: now.add(const Duration(hours: 1)),
+            exchangeSession: ExchangeSession(
+              id: 'sess-${pair.$1}',
+              allocationId: 'alloc-${pair.$1}',
+              status: ExchangeSessionStatus.coordinating,
+              rawStatus: 'coordinating',
+              scheduledMeetAt: now.add(const Duration(hours: 1)),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(
+                body: MatchStatusBadge(
+                  status: MatchRequestStatus.convertedToAllocation,
+                  allocation: alloc,
+                ),
               ),
             ),
-          ),
-        );
-        expect(
-          find.text(pair.$2),
-          findsOneWidget,
-          reason: 'Expected badge "${pair.$2}" for status ${pair.$1}',
-        );
-      }
-    });
+          );
+          expect(
+            find.text(pair.$2),
+            findsOneWidget,
+            reason: 'Expected badge "${pair.$2}" for status ${pair.$1}',
+          );
+        }
+      },
+    );
 
     testWidgets(
       'Detail screen supports proposing venue with review step, withdrawing, receiving approval, and dual confirmation UI',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
@@ -867,7 +892,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Exchange in progress'), findsWidgets);
-        expect(find.textContaining('Your confirmation is recorded'), findsOneWidget);
+        expect(
+          find.textContaining('Your confirmation is recorded'),
+          findsOneWidget,
+        );
         expect(find.text('Confirm Exchange Completed'), findsNothing);
 
         // Second confirmation when peer confirmed -> completed UI shown
@@ -926,7 +954,9 @@ void main() {
 
         expect(find.text('Exchange completed'), findsWidgets);
         expect(
-          find.textContaining('Exchange Completed — Reserved capacity finalized'),
+          find.textContaining(
+            'Exchange Completed — Reserved capacity finalized',
+          ),
           findsOneWidget,
         );
       },
@@ -936,7 +966,9 @@ void main() {
       'Detail screen hides actions on expired meeting_confirmed and renders legacy records without session safely',
       (tester) async {
         final now = DateTime.now().toUtc();
-        final authRepo = FakeAuthRepository(initialSession: createTestSession());
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
         final identityRepo = FakeIdentityRepository(
           initialIdentity: FakeIdentityRepository.createDefaultIdentity(
             profileCompleted: true,
