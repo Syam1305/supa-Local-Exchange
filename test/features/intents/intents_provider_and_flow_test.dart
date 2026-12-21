@@ -18,8 +18,13 @@ class FakeIntentRepository implements IntentRepository {
   final List<LiquidityIntent> _store;
   bool failFetch = false;
   bool failMutation = false;
+  Object? forcedError;
   Duration artificialDelay = Duration.zero;
   int createCallCount = 0;
+  final List<String?> capturedCreateIdempotencyKeys = <String?>[];
+  final List<String?> capturedUpdateIdempotencyKeys = <String?>[];
+  final List<String?> capturedPauseIdempotencyKeys = <String?>[];
+  final List<String?> capturedCancelIdempotencyKeys = <String?>[];
 
   @override
   Future<List<LiquidityIntent>> fetchMyIntents({
@@ -48,8 +53,12 @@ class FakeIntentRepository implements IntentRepository {
     String? idempotencyKey,
   }) async {
     createCallCount++;
+    capturedCreateIdempotencyKeys.add(idempotencyKey);
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
+    }
+    if (forcedError != null) {
+      throw forcedError!;
     }
     if (failMutation) {
       throw const ValidationException(
@@ -109,7 +118,12 @@ class FakeIntentRepository implements IntentRepository {
     DateTime? availableUntil,
     String? notes,
     bool clearNotes = false,
+    String? idempotencyKey,
   }) async {
+    capturedUpdateIdempotencyKeys.add(idempotencyKey);
+    if (forcedError != null) {
+      throw forcedError!;
+    }
     if (failMutation) {
       throw const ValidationException(
         'Update rejected.',
@@ -176,7 +190,12 @@ class FakeIntentRepository implements IntentRepository {
   Future<LiquidityIntent> setIntentPaused({
     required String intentId,
     required bool pause,
+    String? idempotencyKey,
   }) async {
+    capturedPauseIdempotencyKeys.add(idempotencyKey);
+    if (forcedError != null) {
+      throw forcedError!;
+    }
     final idx = _store.indexWhere((i) => i.id == intentId);
     final current = _store[idx];
     final nextStatus = pause ? IntentStatus.paused : IntentStatus.active;
@@ -221,7 +240,12 @@ class FakeIntentRepository implements IntentRepository {
   Future<LiquidityIntent> cancelIntent({
     required String intentId,
     String? reason,
+    String? idempotencyKey,
   }) async {
+    capturedCancelIdempotencyKeys.add(idempotencyKey);
+    if (forcedError != null) {
+      throw forcedError!;
+    }
     final idx = _store.indexWhere((i) => i.id == intentId);
     final current = _store[idx];
     if (current.reservedAmountPaise > 0) {

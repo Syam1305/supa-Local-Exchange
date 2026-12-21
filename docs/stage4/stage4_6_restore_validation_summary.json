@@ -1,0 +1,98 @@
+{
+  "stage": "4.6",
+  "title": "PostgreSQL 17 Full Backup Restore & Recovery Validation",
+  "date_utc": "2026-12-18",
+  "verdict": "PASS WITH CONDITIONS",
+  "cloud_project_ref": "odfnltinkpjwsafvjbon",
+  "cloud_modified": false,
+  "pending_cloud_migrations_count": 6,
+  "backup": {
+    "filename": "localexchange_cloud_pre_stage4_5_20261218_160752.dump",
+    "size_bytes": 1406567,
+    "sha256": "3CB1D19C343887A2EB2BC893E08B3A42DC2D7AF19479DFF679E4E9AC9EA2CF57",
+    "pg_restore_list_exit": 0,
+    "toc_entries": 1714,
+    "preserved_untouched_post_test": true
+  },
+  "isolated_restore_environment": {
+    "image": "public.ecr.aws/supabase/postgres:17.12.0.002",
+    "postgresql_version": "17.12",
+    "server_version_num": 170012,
+    "container_name": "stage46_pg17_restore",
+    "volume_name": "stage46_pg17_data",
+    "network_name": "stage46_net",
+    "database_name": "stage46_restore_db",
+    "ports_exposed": false,
+    "cleaned_up": true
+  },
+  "pg_restore_execution": {
+    "no_owner_flag": false,
+    "no_acl_flag": false,
+    "start_utc": "2026-12-18T16:16:30Z",
+    "end_utc": "2026-12-18T16:16:37Z",
+    "exit_code": 1,
+    "ignored_errors_count": 27,
+    "ignored_error_cause": "role \"supabase_realtime_admin\" does not exist on realtime.* objects only; zero errors in public/auth/storage/cron/extensions/vault/supabase_migrations"
+  },
+  "restored_object_inventory": {
+    "public_tables": 25,
+    "public_rls_enabled": 25,
+    "public_views": 0,
+    "public_materialized_views": 0,
+    "public_sequences": 0,
+    "public_indexes": 70,
+    "public_non_internal_triggers": 13,
+    "public_functions": 39,
+    "public_security_definer_functions": 37,
+    "public_unsafe_search_path_functions": 0,
+    "public_rls_policies": 33,
+    "public_primary_keys": 25,
+    "public_foreign_keys": 55,
+    "public_unique_constraints": 13,
+    "public_check_constraints": 55,
+    "client_maintain_privileges": 0,
+    "anon_or_public_table_grants": 0,
+    "postgis_version": "3.3.7",
+    "srid_4326_geography_columns": 3,
+    "spatial_gist_indexes": 1,
+    "bigint_paise_columns": 9,
+    "cron_jobs": 2,
+    "restored_migrations_count": 24,
+    "latest_restored_migration": "20261210160000"
+  },
+  "anonymized_row_counts": {
+    "platform_users": 4,
+    "moderators_and_admins": 0,
+    "user_profiles": 4,
+    "liquidity_intents": 2,
+    "match_requests": 1,
+    "match_allocations": 1,
+    "exchange_sessions": 1,
+    "disputes": 0,
+    "user_reports": 0,
+    "audit_logs": 21,
+    "reputation_events": 2,
+    "auth_users": 6,
+    "auth_identities": 6,
+    "auth_mfa_factors": 0,
+    "storage_buckets": 0,
+    "storage_objects": 0
+  },
+  "regression_tests_on_restored_snapshot": {
+    "baseline_suites_executed": 15,
+    "passed": 13,
+    "failed": 2,
+    "expected_snapshot_failures": [
+      "verify_stage4_39_batch2_disputes.sql (pre-M1 is_moderator_or_admin does not enforce aal2 yet)",
+      "verify_stage4_42_idempotency_retention.sql (pending M1 claim_exchange_dispute does not exist yet)"
+    ],
+    "pending_migration_suites_not_run_on_24_mig_snapshot": 6
+  },
+  "platform_recovery_limitations": {
+    "database_schema_and_data_restored": true,
+    "realtime_admin_role_warnings": true,
+    "excludes_storage_binaries": true,
+    "excludes_edge_functions_and_secrets": true,
+    "excludes_gotrue_sms_oauth_dashboard_config": true
+  }
+}

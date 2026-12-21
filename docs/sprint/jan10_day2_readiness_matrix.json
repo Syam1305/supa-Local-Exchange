@@ -1,0 +1,264 @@
+{
+  "date_utc": "2026-12-20",
+  "target_deadline": "2027-01-10",
+  "remaining_days": 21,
+  "daily_hours": "5-6",
+  "estimated_mvp_required_hours": "62-72",
+  "estimated_optional_fcm_hours": "8-10",
+  "feasibility_verdict": "FEASIBLE WITH HIGH CONFIDENCE (WITH V1.1 DEFERRALS)",
+  "scope_classification": {
+    "MVP_REQUIRED": [
+      "Authentication & Phone OTP",
+      "Profile & LEX-XXXXXX Identity",
+      "Liquidity Intent Management",
+      "Discovery & Coarse Zone Map",
+      "Match Requests, Allocations & Exchange Sessions",
+      "Interactive Meeting-Point Selection (GAP-05)",
+      "Conversations & Text Chat (GAP-01)",
+      "User Blocking & Reporting (GAP-03, GAP-04)",
+      "Essential Privacy & Security (F-CLD-03, RLS, AAL2, Gate 2)",
+      "Working Signed Android Release Build & Production Cutover (GAP-06, GAP-07)"
+    ],
+    "MVP_OPTIONAL": [
+      "Basic FCM Push Notifications (device_tokens + notification_events dispatcher) — gated on core MVP stability"
+    ],
+    "DEFER_TO_V1_1": [
+      "LiveKit Voice Calling (call_sessions, call_participants)",
+      "Advanced Appeals Interface (appeals)",
+      "Advanced Reputation Analytics (reputation_events timeline UI)",
+      "Temporary Live Location Sharing beyond meeting-point workflow (temporary_location_shares, GAP-02)"
+    ],
+    "BLOCKED": [
+      "Live Cloud Moderator AAL2 & Dispute Runtime Acceptance (MOD-AAL-LIVE-01, RLS-06) — waiting on mods=0 / disputes=0 Cloud owner authorization"
+    ]
+  },
+  "task_b_dependency_analysis": [
+    {
+      "feature": "1. Conversation creation and participant management",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "conversations",
+        "conversation_participants",
+        "is_conversation_participant",
+        "is_conversation_pair_unblocked"
+      ],
+      "existing_flutter": [
+        "ModeratorConversationSummary (moderation only)"
+      ],
+      "missing_backend": [
+        "respond_to_match_request('accept') conv auto-create",
+        "ensure_exchange_conversation / mark_conversation_read RPCs",
+        "_build_my_match_request_payload conversation field"
+      ],
+      "required_ui_and_nav": [
+        "Conversation summary on MatchAllocationSummary",
+        "Open Exchange Chat CTA on MatchRequestDetailScreen"
+      ],
+      "existing_tests": [
+        "verify_stage4_13_a_fixtures.sql",
+        "verify_stage4_45_m1.sql"
+      ],
+      "new_tests_required": [
+        "SQL auto-create/idempotency/denial tests",
+        "Provider/widget tests"
+      ],
+      "dependencies": [
+        "Match allocations lifecycle"
+      ],
+      "estimated_hours": 6
+    },
+    {
+      "feature": "2. Text messaging",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "messages table (1..2000 chars, uq_messages_idempotent, deleted_at)",
+        "GRANT SELECT, INSERT, UPDATE(deleted_at) TO authenticated"
+      ],
+      "existing_flutter": [
+        "ModeratorChatMessage (moderation only)",
+        "IdempotencyKeyManager"
+      ],
+      "missing_backend": [
+        "Optional mark_conversation_read RPC"
+      ],
+      "required_ui_and_nav": [
+        "ChatRepository + ChatProvider + Realtime",
+        "ExchangeChatScreen at /matches/:requestId/chat"
+      ],
+      "existing_tests": [
+        "verify_stage4_13_a_fixtures.sql",
+        "verify_stage4_13_a_http_and_aal2.ps1"
+      ],
+      "new_tests_required": [
+        "ChatRepository unit tests",
+        "ExchangeChatScreen widget tests"
+      ],
+      "dependencies": [
+        "1. Conversation creation",
+        "4. User blocking"
+      ],
+      "estimated_hours": 11
+    },
+    {
+      "feature": "3. Message authorization and RLS",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "20261218000000 private.is_blocked_pair",
+        "is_conversation_pair_unblocked",
+        "messages_insert_active_non_blocked",
+        "open_exchange_dispute read_only lock"
+      ],
+      "existing_flutter": [
+        "PGRST301 AuthFailureException pattern"
+      ],
+      "missing_backend": [
+        "None"
+      ],
+      "required_ui_and_nav": [
+        "Neutral frozen/blocked banner in ExchangeChatScreen"
+      ],
+      "existing_tests": [
+        "verify_stage4_3_f_cld_03_blocked_pair.sql",
+        "matching_repository_auth_error_test.dart"
+      ],
+      "new_tests_required": [
+        "Neutral 42501 error-mapping widget tests",
+        "Re-run F-CLD-03 SQL suite"
+      ],
+      "dependencies": [
+        "2. Text messaging"
+      ],
+      "estimated_hours": 2
+    },
+    {
+      "feature": "4. User blocking and unblocking",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "user_blocks table + blocker-only RLS",
+        "block checks in discovery, match_request, chat"
+      ],
+      "existing_flutter": [
+        "None"
+      ],
+      "missing_backend": [
+        "Peer UUID omitted from match payload; add server-scoped block_counterparty_from_match, get_my_blocked_users, unblock_user RPCs"
+      ],
+      "required_ui_and_nav": [
+        "TrustRepository",
+        "Block dialog on MatchRequestDetailScreen/ExchangeChatScreen",
+        "BlockedUsersScreen at /settings/blocked-users"
+      ],
+      "existing_tests": [
+        "verify_stage4_13_a_fixtures.sql SCN-C"
+      ],
+      "new_tests_required": [
+        "Block RPC SQL tests",
+        "TrustRepository + BlockedUsersScreen widget tests"
+      ],
+      "dependencies": [
+        "Match allocations",
+        "Settings shell"
+      ],
+      "estimated_hours": 8
+    },
+    {
+      "feature": "5. User reporting",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "user_reports table + reporter/mod RLS",
+        "submit_user_report RPC (rate-limited)"
+      ],
+      "existing_flutter": [
+        "None"
+      ],
+      "missing_backend": [
+        "Thin counterparty-derived submit_match_counterparty_report wrapper RPC"
+      ],
+      "required_ui_and_nav": [
+        "TrustRepository.submitReport",
+        "ReportUserSheet modal from MatchRequestDetailScreen/ExchangeChatScreen"
+      ],
+      "existing_tests": [
+        "verify_stage4_35_hardening.sql",
+        "verify_stage4_39_batch1.sql"
+      ],
+      "new_tests_required": [
+        "TrustRepository report error/rate-limit tests",
+        "ReportUserSheet widget tests"
+      ],
+      "dependencies": [
+        "Match allocations / conversations context"
+      ],
+      "estimated_hours": 5
+    },
+    {
+      "feature": "6. Interactive meeting-point selection",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "propose_meeting_point RPC (accepts arbitrary exactLat/exactLng)",
+        "respond_to_meeting_proposal",
+        "location_proposals"
+      ],
+      "existing_flutter": [
+        "ProposeMeetingSheet (5 static presets)",
+        "PublicVenuePresets",
+        "google_maps_flutter 2.18.1",
+        "LocationProposal model"
+      ],
+      "missing_backend": [
+        "None"
+      ],
+      "required_ui_and_nav": [
+        "GoogleMap center-pin picker inside ProposeMeetingSheet",
+        "Proposal map preview on MatchRequestDetailScreen"
+      ],
+      "existing_tests": [
+        "matching_ui_and_routing_test.dart",
+        "discovery_ui_and_routing_test.dart"
+      ],
+      "new_tests_required": [
+        "Widget tests verifying custom coordinates reach proposeMeetingPoint without auto GPS"
+      ],
+      "dependencies": [
+        "Google Maps SDK & MAPS_API_KEY"
+      ],
+      "estimated_hours": 5.5
+    },
+    {
+      "feature": "7. Android release build configuration",
+      "scope": "MVP_REQUIRED",
+      "existing_backend": [
+        "30 staging migrations",
+        "expire-stale-allocations Edge Function"
+      ],
+      "existing_flutter": [
+        "build.gradle.kts R8 + fail-closed signing guard",
+        "proguard-rules.pro",
+        "localexchange-upload.jks",
+        "key.properties",
+        "EnvConfig release guards"
+      ],
+      "missing_backend": [
+        "Dedicated Production Supabase + Twilio OTP + env.prod.local.json + ALLOWED_SUPABASE_HOSTS"
+      ],
+      "required_ui_and_nav": [
+        "Placeholder renames + legal links (GAP-07)",
+        "Split MAPS_API_KEY_RELEASE with upload + Play SHA-1",
+        "Signed .aab & universal .apk verification"
+      ],
+      "existing_tests": [
+        "stage4_39_batch4_config_test.dart",
+        "app_logger_and_env_test.dart"
+      ],
+      "new_tests_required": [
+        "apksigner/jarsigner verification",
+        "Two-device physical release E2E QA"
+      ],
+      "dependencies": [
+        "Completion of MVP features 1-6",
+        "Production Supabase & Play Console"
+      ],
+      "estimated_hours": 16
+    }
+  ]
+}

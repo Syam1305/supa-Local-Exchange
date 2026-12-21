@@ -51,6 +51,11 @@ key.properties
 android/key.properties
 *.jks
 *.keystore
+*.p12
+*.pk8
+*.pem
+*.apk
+*.aab
 **/google-services.json
 **/GoogleService-Info.plist
 

@@ -1,0 +1,107 @@
+{
+  "sprint_day": "Day 3",
+  "feature": "GAP-01 Conversations & Text Chat",
+  "date_utc": "2026-12-20",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "cloud_writes_performed": false,
+  "migrations_deployed_to_cloud": false,
+  "execution_environment_note": "Files written and inspected directly; automated CLI test/analyzer runs could not execute from sandboxed run_command (Access is denied on C:\\Projects\\LocalExchange) and are marked NOT_RUN_SANDBOX_BLOCKED.",
+  "artifacts_created_or_updated": {
+    "migrations": [
+      "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql"
+    ],
+    "sql_tests": [
+      "supabase/tests/verify_day3_conversations_and_chat.sql"
+    ],
+    "flutter_lib": [
+      "lib/features/chat/domain/exchange_conversation.dart",
+      "lib/features/chat/domain/chat_message.dart",
+      "lib/features/chat/domain/chat_state.dart",
+      "lib/features/chat/data/chat_repository.dart",
+      "lib/features/chat/presentation/chat_provider.dart",
+      "lib/features/chat/presentation/conversations_screen.dart",
+      "lib/features/chat/presentation/exchange_chat_screen.dart",
+      "lib/features/matching/domain/match_request.dart",
+      "lib/features/matching/presentation/match_request_detail_screen.dart",
+      "lib/features/home/presentation/home_placeholder_screen.dart",
+      "lib/app/router/route_names.dart",
+      "lib/app/router/app_router.dart"
+    ],
+    "flutter_tests": [
+      "test/features/chat/chat_repository_and_provider_test.dart",
+      "test/features/chat/chat_ui_and_routing_test.dart"
+    ]
+  },
+  "checks": [
+    {
+      "id": "SQL-DAY3-01",
+      "area": "Conversation auto-creation & idempotency",
+      "layer": "PostgreSQL / verify_day3_conversations_and_chat.sql",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "SQL-DAY3-02",
+      "area": "Client arbitrary conversation/participant insert denial",
+      "layer": "PostgreSQL / RLS + verify_day3_conversations_and_chat.sql",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "SQL-DAY3-03",
+      "area": "Participant isolation & outsider read/send denial",
+      "layer": "PostgreSQL / verify_day3_conversations_and_chat.sql",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "SQL-DAY3-04",
+      "area": "Sender spoofing denial & server-derived sender_user_id",
+      "layer": "PostgreSQL / F-CLD-03 + send_exchange_message",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "SQL-DAY3-05",
+      "area": "Message validation (1..2000), idempotency & conflict detection",
+      "layer": "PostgreSQL / send_exchange_message",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "SQL-DAY3-06",
+      "area": "User-block rejection & dispute read_only lock preservation",
+      "layer": "PostgreSQL / verify_day3_conversations_and_chat.sql",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "FLUTTER-DAY3-01",
+      "area": "ChatRepository RPC payloads & error mapping (PGRST301 / 42501 / 23505)",
+      "layer": "Flutter unit / chat_repository_and_provider_test.dart",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "FLUTTER-DAY3-02",
+      "area": "ConversationsNotifier & ChatThreadNotifier retry idempotency, realtime & sign-out reset",
+      "layer": "Flutter unit / chat_repository_and_provider_test.dart",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "FLUTTER-DAY3-03",
+      "area": "Inbox, MatchDetail -> Chat navigation, retry CTA & dispute read_only composer lock",
+      "layer": "Flutter widget / chat_ui_and_routing_test.dart",
+      "implementation_status": "IMPLEMENTED",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    },
+    {
+      "id": "CLI-ANALYZE-TEST-GIT",
+      "area": "flutter analyze, flutter test (full suite), git diff --check",
+      "layer": "Workspace toolchain",
+      "implementation_status": "READY_TO_RUN",
+      "verification_status": "NOT_RUN_SANDBOX_BLOCKED"
+    }
+  ]
+}

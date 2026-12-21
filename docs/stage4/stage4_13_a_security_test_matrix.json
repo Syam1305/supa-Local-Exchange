@@ -1,0 +1,176 @@
+{
+  "stage": "4.13A",
+  "title": "Isolated Local Security Fixture Execution Matrix (PG 17.12)",
+  "date_utc": "2026-12-20",
+  "test_run_id": "stage413a_20261220_065243_c0c5d8",
+  "start_utc": "2026-12-20T06:52:43Z",
+  "overall_verdict": "PASS",
+  "environment": {
+    "workspace": "C:\\Projects\\LocalExchange",
+    "postgresql_version": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "server_version_num": 170012,
+    "isolated_docker_network": "stage413a_net",
+    "host_ports_exposed": 0,
+    "migrations_applied": 30,
+    "cloud_project_untouched": "odfnltinkpjwsafvjbon",
+    "cloud_writes_performed": 0
+  },
+  "baseline_and_cleanup": {
+    "initial_baseline_counts": "0|0|0|0|0|0|0",
+    "category_a_post_rollback_counts": "0|0|0|0|0|0|0|0|0|0|0",
+    "category_b_reversible_cleanup_counts": "0|0|0",
+    "recreated_clean_baseline_counts": "0|0|0|0|0|0|0",
+    "post_regression_suite_counts": "0|0|0|0|0|0|0",
+    "leftover_stage413a_containers": "NONE"
+  },
+  "summary_counts": {
+    "category_a_checkpoints_passed": 24,
+    "category_a_checkpoints_failed": 0,
+    "category_b_checkpoints_passed": 13,
+    "category_b_checkpoints_failed": 0,
+    "sql_regression_suites_passed": 13,
+    "sql_regression_suites_failed": 0,
+    "flutter_analyze_issues": 0,
+    "flutter_tests_passed": 170,
+    "flutter_tests_failed": 0,
+    "flutter_tests_skipped": 0,
+    "defects_found": 0
+  },
+  "tests": [
+    {
+      "test_id": "CAT-A-ID-SETUP",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Test Identity Design",
+      "expected": "6 synthetic [STG-FIX] identities provisioned; A/B/C remain active role='user'.",
+      "observed": "STAGE413A_PASS|ID-SETUP|OK|6 synthetic identities provisioned cleanly",
+      "sqlstate_or_http": "OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-SCN-A",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Scenario A — Dispute Isolation",
+      "expected": "Intents -> match -> approved proposal -> open_exchange_dispute; opener A & peer B access dispute; outsider C sees 0; conv becomes read_only; active share revoked.",
+      "observed": "STAGE413A_PASS|SCN-A-PARTICIPANT|OK|Opener A & peer B access dispute; C count=0; conv read_only; active share revoked",
+      "sqlstate_or_http": "OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-SCN-B",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Scenario B — Conversation & Message Isolation",
+      "expected": "Seeded conv2 + participants; A sends ping; B reads 1; C reads 0; unassigned MOD-2 reads 0; read_only blocks insert (42501); DELETE conv2 cascades cleanly.",
+      "observed": "SCN-B-E-READONLY (42501) + SCN-B-CASCADE (0 leftover messages)",
+      "sqlstate_or_http": "42501 / OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-SCN-C",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Scenario C — User Blocking & Unblocking",
+      "expected": "A blocks B; A sees 1 row, B & C see 0; is_conversation_pair_unblocked=false; blocked insert denied (42501); discovery excludes peer; create_match_request denied (42501); public.is_blocked_pair & private schema denied (42501); client DELETE unblocks cleanly.",
+      "observed": "SCN-C-E-BLOCKED-MSG (42501), SCN-C-HELPERS (42501), SCN-C-MATCH-DISC (42501), SCN-C-UNBLOCK (OK)",
+      "sqlstate_or_http": "42501 / OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-SCN-D",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Scenario D — Temporary Exact-Location Privacy",
+      "expected": "Pre-match discovery snaps [SYNTHETIC_COORD] to geohash cell; user_profiles exposes 0 coord cols; C sees 0 proposals; B sees only 1 active of 3 shares (active/expired/revoked); 61m TTL fails (23514); dispute revokes active share.",
+      "observed": "SCN-D-DISCOVERY, SCN-D-PROPOSAL, SCN-D-TTL-CHECK (23514), SCN-D-SHARES",
+      "sqlstate_or_http": "23514 / OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-SCN-E",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Scenario E — Message Insertion Authorization",
+      "expected": "All 6 negative checks reject with 0 leaked rows (outsider C 42501, spoof 42501, blocked 42501, read_only 42501, empty 23514, >2000 chars 23514); positive insert, duplicate client_message_id (23505), and soft delete succeed.",
+      "observed": "SCN-E-NEG-OUTSIDER (42501), SCN-E-NEG-SPOOF (42501), SCN-E-NEG-EMPTY (23514), SCN-E-NEG-2001 (23514), SCN-C-E-BLOCKED-MSG (42501), SCN-B-E-READONLY (42501), SCN-E-IDEMPOTENT (23505)",
+      "sqlstate_or_http": "42501 / 23514 / 23505",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-SCN-F",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Scenario F — Moderator AAL2, Self-Guard, Reassignment & Immutability",
+      "expected": "AAL1 claim/queue rejected (42501); AAL2 MOD-1 claim idempotent & assignment-scoped; unassigned AAL2 MOD-2 denied (42501); self-moderation denied (42501); admin reassignment writes immutable history; audit_logs & dispute_assignment_history reject UPDATE/DELETE/TRUNCATE (42501).",
+      "observed": "SCN-F-AAL1-CLAIM (42501), SCN-F-UNASSIGNED (42501), SCN-F-SELF-GUARD (42501), SCN-F-AAL2-FLOW (OK), SCN-F-IMMUT-AUDIT (42501), SCN-F-IMMUT-HIST (42501)",
+      "sqlstate_or_http": "42501 / OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-A-ROLLBACK",
+      "category": "Category A (Transactional PG 17.12 SQL)",
+      "scenario": "Transaction Rollback & Baseline Verification",
+      "expected": "ROLLBACK leaves 0 rows across all 11 tested tables.",
+      "observed": "STAGE413A_PASS|ROLLBACK-VERIFY|OK|All 11 tables returned strictly to 0|0|0|0|0|0|0|0|0|0|0",
+      "sqlstate_or_http": "OK",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-B-AUTH-TOTP",
+      "category": "Category B (GoTrue HTTP + PostgREST on PG 17.12)",
+      "scenario": "Unauthenticated Anon Denial & Synthetic GoTrue TOTP Enrollment",
+      "expected": "Anon GET /platform_users & POST /rpc/is_blocked_pair return 401; 5 synthetic users sign up, provision LEX-* IDs, and MOD-1/MOD-2 verify real TOTP aal2 factors.",
+      "observed": "ANON-DENY (401/401) + GOTRUE-TOTP (aal1+aal2 verified for LEX-3VZL8S, LEX-VZVRHR, LEX-W5DS9S, LEX-NQJ72K, LEX-NJFFDB)",
+      "sqlstate_or_http": "HTTP 401 / 200",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-B-HTTP-DISC-SHARE",
+      "category": "Category B (GoTrue HTTP + PostgREST on PG 17.12)",
+      "scenario": "HTTP Pre-Match Discovery & Temporary Location Share Isolation",
+      "expected": "HTTP discovery returns snapped coarse zone; GET temporary_location_shares returns 1 active to recipient B, 3 to sharer A, 0 to outsider C.",
+      "observed": "HTTP-DISCOVERY (200) + HTTP-SCN-D-SHARES (200: B=1, A=3, C=0)",
+      "sqlstate_or_http": "HTTP 200",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-B-HTTP-MSG-NEG-POS",
+      "category": "Category B (GoTrue HTTP + PostgREST on PG 17.12)",
+      "scenario": "HTTP Message Insert Authorization (Negatives + Positives + Soft-Delete)",
+      "expected": "Outsider C (403/42501), spoofed sender (403/42501), empty (400/23514), >2000 chars (400/23514) rejected; valid insert (201), duplicate (409/23505), PATCH deleted_at (204), and C/MOD-2 0-row isolation.",
+      "observed": "HTTP-SCN-E-NEG (403/403/400/400) + HTTP-SCN-B-E-POS (201/409/204)",
+      "sqlstate_or_http": "HTTP 403 / 400 / 201 / 409 / 204",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-B-HTTP-BLOCK-FCLD03",
+      "category": "Category B (GoTrue HTTP + PostgREST on PG 17.12)",
+      "scenario": "HTTP User Blocking, F-CLD-03 & Reversible Unblocking",
+      "expected": "POST user_blocks (201), B/C see 0, POST /rpc/is_blocked_pair -> 403/42501, private profile -> 406/PGRST106, is_conversation_pair_unblocked -> false, blocked msg -> 403/42501; DELETE user_blocks (204) restores true.",
+      "observed": "HTTP-SCN-C-FCLD03 (403/406/false/403) + HTTP-SCN-C-UNBLOCK (204)",
+      "sqlstate_or_http": "HTTP 201 / 403 / 406 / 204",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CAT-B-HTTP-DISPUTE-AAL2",
+      "category": "Category B (GoTrue HTTP + PostgREST on PG 17.12)",
+      "scenario": "HTTP Dispute Open + GoTrue AAL1 vs AAL2 Moderation & Cleanup",
+      "expected": "open_exchange_dispute -> 200, C sees 0, active share revoked (B=0), conv1 rejects msg (403); MOD-1 aal1 claim -> 403/42501; MOD-1 aal2 claim/detail -> 200; MOD-2 aal2 detail/resolve -> 403; MOD-1 aal2 resolve -> 200; reversible cleanup -> 0|0|0; DB discarded & recreated -> 0|0|0|0|0|0|0.",
+      "observed": "HTTP-SCN-A-DISPUTE (200/403), HTTP-SCN-F-AAL2 (403->200), CATB_CLEANUP_REVERSIBLE=0|0|0, RECREATED_CLEAN_BASELINE=0|0|0|0|0|0|0",
+      "sqlstate_or_http": "HTTP 200 / 403",
+      "result": "PASS"
+    },
+    {
+      "test_id": "REG-PG17-SQL",
+      "category": "Regression Suites (Clean Recreated PG 17.12)",
+      "scenario": "13 SQL Verification Suites (Stage 2, 4.3, 4.35, 4.39, 4.40, 4.42, 4.45 M1–M6C, 4.13A)",
+      "expected": "All 13 suites exit 0 and return post-suite baseline to 0|0|0|0|0|0|0; container teardown leaves 0 containers.",
+      "observed": "SQL_SUMMARY|passed=13|failed=0; POST_SUITE_BASELINE=0|0|0|0|0|0|0; LEFTOVER_STAGE413A_CONTAINERS=NONE",
+      "sqlstate_or_http": "exit 0 (13/13)",
+      "result": "PASS"
+    },
+    {
+      "test_id": "REG-FLUTTER-GIT",
+      "category": "Flutter & Workspace Integrity",
+      "scenario": "flutter analyze, flutter test (170 tests), git diff --check & config.toml SHA-256",
+      "expected": "0 analyzer issues, 170/170 tests pass, diff check exit 0, config.toml unchanged.",
+      "observed": "No issues found! (208.1s, exit 0); 170/170 passed (01:47, exit 0); DIFF_CHECK_EXIT=0; CONFIG_TOML_SHA256 unchanged",
+      "sqlstate_or_http": "exit 0",
+      "result": "PASS"
+    }
+  ]
+}

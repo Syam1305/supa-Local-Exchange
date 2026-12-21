@@ -38,16 +38,19 @@ abstract class IntentRepository {
     DateTime? availableUntil,
     String? notes,
     bool clearNotes = false,
+    String? idempotencyKey,
   });
 
   Future<LiquidityIntent> setIntentPaused({
     required String intentId,
     required bool pause,
+    String? idempotencyKey,
   });
 
   Future<LiquidityIntent> cancelIntent({
     required String intentId,
     String? reason,
+    String? idempotencyKey,
   });
 }
 
@@ -227,6 +230,7 @@ class SupabaseIntentRepository implements IntentRepository {
     DateTime? availableUntil,
     String? notes,
     bool clearNotes = false,
+    String? idempotencyKey,
   }) async {
     final client = _requireClient();
     try {
@@ -243,6 +247,7 @@ class SupabaseIntentRepository implements IntentRepository {
               'p_available_until': availableUntil?.toUtc().toIso8601String(),
               'p_notes': notes,
               'p_clear_notes': clearNotes,
+              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
             },
           )
           .timeout(timeout);
@@ -287,6 +292,7 @@ class SupabaseIntentRepository implements IntentRepository {
   Future<LiquidityIntent> setIntentPaused({
     required String intentId,
     required bool pause,
+    String? idempotencyKey,
   }) async {
     final client = _requireClient();
     try {
@@ -296,6 +302,7 @@ class SupabaseIntentRepository implements IntentRepository {
             params: <String, dynamic>{
               'p_intent_id': intentId,
               'p_pause': pause,
+              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
             },
           )
           .timeout(timeout);
@@ -340,6 +347,7 @@ class SupabaseIntentRepository implements IntentRepository {
   Future<LiquidityIntent> cancelIntent({
     required String intentId,
     String? reason,
+    String? idempotencyKey,
   }) async {
     final client = _requireClient();
     try {
@@ -349,6 +357,7 @@ class SupabaseIntentRepository implements IntentRepository {
             params: <String, dynamic>{
               'p_intent_id': intentId,
               'p_reason': reason,
+              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
             },
           )
           .timeout(timeout);
@@ -499,6 +508,12 @@ class SupabaseIntentRepository implements IntentRepository {
       return const ValidationException(
         'The requested liquidity intent could not be found.',
         code: 'intent_not_found',
+      );
+    }
+    if (msg.contains('IDEMPOTENCY_CONFLICT')) {
+      return const ValidationException(
+        'This request key was already used with different details. Please try again.',
+        code: 'idempotency_conflict',
       );
     }
     return UnexpectedAppException(

@@ -10,6 +10,7 @@ class AppAuthState {
     this.session,
     this.isBusy = false,
     this.errorMessage,
+    this.statusNotice,
   });
 
   const AppAuthState.loading() : this(status: AppAuthStatus.loading);
@@ -17,27 +18,32 @@ class AppAuthState {
   const AppAuthState.unauthenticated({
     bool isBusy = false,
     String? errorMessage,
+    String? statusNotice,
   }) : this(
          status: AppAuthStatus.unauthenticated,
          isBusy: isBusy,
          errorMessage: errorMessage,
+         statusNotice: statusNotice,
        );
 
   const AppAuthState.authenticated({
     required Session session,
     bool isBusy = false,
     String? errorMessage,
+    String? statusNotice,
   }) : this(
          status: AppAuthStatus.authenticated,
          session: session,
          isBusy: isBusy,
          errorMessage: errorMessage,
+         statusNotice: statusNotice,
        );
 
   final AppAuthStatus status;
   final Session? session;
   final bool isBusy;
   final String? errorMessage;
+  final String? statusNotice;
 
   User? get user => session?.user;
 
@@ -55,12 +61,15 @@ class AppAuthState {
     bool? isBusy,
     String? errorMessage,
     bool clearError = false,
+    String? statusNotice,
+    bool clearNotice = false,
   }) {
     return AppAuthState(
       status: status ?? this.status,
       session: clearSession ? null : (session ?? this.session),
       isBusy: isBusy ?? this.isBusy,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      statusNotice: clearNotice ? null : (statusNotice ?? this.statusNotice),
     );
   }
 }

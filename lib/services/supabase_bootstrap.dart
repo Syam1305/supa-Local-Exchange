@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -47,12 +48,22 @@ class SupabaseBootstrap {
       case SupabaseConfigStatus.invalidUrl:
         AppLogger.warning(
           'SupabaseBootstrap',
-          'Supabase configuration rejected: invalid SUPABASE_URL scheme or host.',
+          'Supabase configuration rejected: invalid or non-HTTPS SUPABASE_URL for ${config.environment.label}.',
         );
         return const SupabaseBootstrapResult(
           status: SupabaseBootstrapStatus.configurationError,
           message:
-              'Invalid SUPABASE_URL configuration. Expected an http(s) project URL.',
+              'Invalid SUPABASE_URL configuration. Production and release builds require HTTPS.',
+        );
+      case SupabaseConfigStatus.invalidEnvironment:
+        AppLogger.warning(
+          'SupabaseBootstrap',
+          'Supabase configuration rejected: release build requires explicit staging or production environment.',
+        );
+        return const SupabaseBootstrapResult(
+          status: SupabaseBootstrapStatus.configurationError,
+          message:
+              'Release builds require explicit staging or production configuration and cannot fall back to development.',
         );
       case SupabaseConfigStatus.forbiddenSecretKey:
         AppLogger.error(
@@ -81,6 +92,7 @@ class SupabaseBootstrap {
       final instance = await Supabase.initialize(
         url: config.supabaseUrl,
         publishableKey: config.supabaseAnonKey,
+        debug: config.isDiagnosticsEnabled && kDebugMode,
       );
       AppLogger.info(
         'SupabaseBootstrap',

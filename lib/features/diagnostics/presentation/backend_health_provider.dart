@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/config/env_config.dart';
 import '../../../services/supabase_bootstrap.dart';
 import '../data/supabase_health_repository.dart';
 import '../domain/backend_health_state.dart';
@@ -8,6 +9,12 @@ import '../domain/backend_health_state.dart';
 class BackendHealthNotifier extends Notifier<BackendHealthState> {
   @override
   BackendHealthState build() {
+    final envConfig = ref.watch(envConfigProvider);
+    if (!envConfig.isDiagnosticsEnabled) {
+      return const BackendHealthState.unavailable(
+        'Diagnostics are disabled in production builds.',
+      );
+    }
     final bootstrap = ref.watch(supabaseBootstrapProvider);
     if (bootstrap.status == SupabaseBootstrapStatus.unconfigured) {
       return BackendHealthState.unconfigured(bootstrap.message);
@@ -21,6 +28,12 @@ class BackendHealthNotifier extends Notifier<BackendHealthState> {
   }
 
   Future<void> checkConnectivity() async {
+    if (!ref.read(envConfigProvider).isDiagnosticsEnabled) {
+      state = const BackendHealthState.unavailable(
+        'Diagnostics are disabled in production builds.',
+      );
+      return;
+    }
     state = const BackendHealthState.checking();
     final repo = ref.read(backendHealthRepositoryProvider);
     state = await repo.checkHealth();

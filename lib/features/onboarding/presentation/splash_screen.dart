@@ -24,6 +24,8 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
   Timer? _navigationTimer;
+  bool _delayElapsed = false;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -36,13 +38,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     );
     _navigationTimer = Timer(delay, () {
       if (!mounted) return;
-      final authStatus = ref.read(authProvider).status;
-      if (authStatus == AppAuthStatus.authenticated) {
-        context.go(RouteNames.homePath);
-      } else {
-        context.go(RouteNames.welcomePath);
-      }
+      _delayElapsed = true;
+      _tryNavigateWhenAuthReady(ref.read(authProvider).status);
     });
+  }
+
+  void _tryNavigateWhenAuthReady(AppAuthStatus authStatus) {
+    if (!mounted || !_delayElapsed || _hasNavigated) return;
+    if (authStatus == AppAuthStatus.loading) return;
+    _hasNavigated = true;
+    if (authStatus == AppAuthStatus.authenticated) {
+      context.go(RouteNames.homePath);
+    } else {
+      context.go(RouteNames.welcomePath);
+    }
   }
 
   @override
@@ -53,6 +62,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AppAuthStatus>(authProvider.select((s) => s.status), (_, next) {
+      _tryNavigateWhenAuthReady(next);
+    });
+
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 

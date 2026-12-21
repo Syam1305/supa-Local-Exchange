@@ -25,6 +25,14 @@ enabled = true
 site_url = "http://127.0.0.1:3000"
 enable_signup = true
 
+# Local TOTP MFA enabled for Stage 4.45 M6-D local verification & development.
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 # Phone OTP authentication enabled for local development (Stage 3).
 # Production Indian SMS delivery requires TRAI DLT registration + Send SMS Hook.
 [auth.sms]
@@ -33,6 +41,8 @@ enable_confirmations = true
 max_frequency = "5s"
 
 [auth.sms.test_otp]
+919999999997 = "123456"
+919999999998 = "123456"
 919999999999 = "123456"
 
 [auth.sms.twilio]

@@ -17,6 +17,17 @@ class BackendDiagnosticsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final envConfig = ref.watch(envConfigProvider);
+    if (!envConfig.isDiagnosticsEnabled) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Unavailable')),
+        body: const LexEmptyState(
+          icon: Icons.lock_outline_rounded,
+          title: 'Diagnostics Disabled',
+          description:
+              'Internal backend diagnostics are unavailable in production builds.',
+        ),
+      );
+    }
     final bootstrap = ref.watch(supabaseBootstrapProvider);
     final health = ref.watch(backendHealthProvider);
     final textTheme = Theme.of(context).textTheme;

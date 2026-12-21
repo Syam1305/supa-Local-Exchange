@@ -1,0 +1,109 @@
+{
+  "inspection_date": "2026-12-20",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "mode": "READ_ONLY_INSPECTION",
+  "final_verdict": "READY FOR OWNER APPROVAL — ISOLATED INTEGRATION PLAN",
+  "available_cached_images": {
+    "postgres_17_12": "public.ecr.aws/supabase/postgres:17.12.0.002",
+    "gotrue": "public.ecr.aws/supabase/gotrue:v2.199.0",
+    "postgrest": "public.ecr.aws/supabase/postgrest:v16.6",
+    "kong": "public.ecr.aws/supabase/kong:2.8.1",
+    "node_runtime": "public.ecr.aws/supabase/postgres-meta:v1.1.0"
+  },
+  "suites": [
+    {
+      "script": "supabase/tests/verify_stage4_45_m6_b_concurrency.ps1",
+      "lines": 372,
+      "can_run_on_pg17_12": true,
+      "requires_gotrue_runtime": false,
+      "requires_postgrest": false,
+      "requires_kong": false,
+      "requires_node_runtime": false,
+      "hardcoded_target": "supabase_db_local_exchange",
+      "targets_protected_dev_db": true,
+      "synthetic_identities_required": {
+        "ordinary_users": 4,
+        "moderators": 4,
+        "admins": 2
+      },
+      "totp_aal2_required": false,
+      "day3_migration_compatible": true,
+      "destructive_to_host": false,
+      "leaves_tombstones_if_non_disposable": false,
+      "requires_modification_before_safe_run": true,
+      "modification_reason": "Parameterize or target disposable PG 17.12 container instead of hardcoded supabase_db_local_exchange.",
+      "execution_order": 1
+    },
+    {
+      "script": "supabase/tests/verify_stage4_13_a_http_and_aal2.ps1",
+      "lines": 363,
+      "can_run_on_pg17_12": true,
+      "requires_gotrue_runtime": true,
+      "requires_postgrest": true,
+      "requires_kong": false,
+      "requires_node_runtime": true,
+      "hardcoded_target": "stage413a_pg17_db, stage413a_node, stage413a_gotrue, stage413a_postgrest",
+      "targets_protected_dev_db": false,
+      "synthetic_identities_required": {
+        "ordinary_users": 3,
+        "moderators_with_totp": 2,
+        "admins": 0
+      },
+      "totp_aal2_required": true,
+      "day3_migration_compatible": false,
+      "day3_conflict_details": "Lines 215-221 manually INSERT INTO public.conversations & conversation_participants after respond_to_match_request('accept'), causing SQLSTATE 23505 on conversations_allocation_id_key against 31-migration schema.",
+      "destructive_to_host": false,
+      "leaves_tombstones_if_non_disposable": true,
+      "requires_modification_before_safe_run": true,
+      "modification_reason": "Update lines 215-221 to select auto-created conversations c1/c2 by allocation_id and verify auto-created participants; provision isolated 4-container stack with matching DNS aliases.",
+      "execution_order": 2
+    },
+    {
+      "script": "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+      "lines": 210,
+      "can_run_on_pg17_12": true,
+      "requires_gotrue_runtime": true,
+      "requires_postgrest": true,
+      "requires_kong": true,
+      "requires_node_runtime": true,
+      "hardcoded_target": "supabase_db_local_exchange, supabase_pg_meta_local_exchange, supabase_studio_local_exchange, http://kong:8000",
+      "targets_protected_dev_db": true,
+      "synthetic_identities_required": {
+        "ordinary_users": 0,
+        "moderators": 1,
+        "admins": 0
+      },
+      "totp_aal2_required": false,
+      "day3_migration_compatible": true,
+      "destructive_to_host": false,
+      "leaves_tombstones_if_non_disposable": true,
+      "requires_modification_before_safe_run": true,
+      "modification_reason": "Parameterize DB/Node/Studio container lookups (or read ephemeral anon key) to target isolated PG 17.12 + Kong + GoTrue + PostgREST stack instead of local dev containers.",
+      "execution_order": 3
+    },
+    {
+      "script": "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1",
+      "lines": 930,
+      "can_run_on_pg17_12": true,
+      "requires_gotrue_runtime": true,
+      "requires_postgrest": true,
+      "requires_kong": true,
+      "requires_node_runtime": true,
+      "hardcoded_target": "supabase_db_local_exchange, supabase_pg_meta_local_exchange, supabase_studio_local_exchange, http://kong:8000",
+      "targets_protected_dev_db": true,
+      "synthetic_identities_required": {
+        "ordinary_users": 2,
+        "moderators": 2,
+        "moderators_with_totp": 1,
+        "admins": 0
+      },
+      "totp_aal2_required": true,
+      "day3_migration_compatible": true,
+      "destructive_to_host": false,
+      "leaves_tombstones_if_non_disposable": true,
+      "requires_modification_before_safe_run": true,
+      "modification_reason": "Parameterize DB/Node/Studio container lookups to target isolated PG 17.12 + Kong + GoTrue + PostgREST stack; avoids soft-deleted tombstones on local dev DB.",
+      "execution_order": 4
+    }
+  ]
+}

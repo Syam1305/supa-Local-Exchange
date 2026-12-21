@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../identity/domain/platform_identity.dart';
 import '../../intents/domain/liquidity_intent.dart';
+import '../../chat/domain/exchange_conversation.dart';
+import 'exchange_dispute.dart';
 import 'exchange_session.dart';
 import 'location_proposal.dart';
 
@@ -85,6 +87,8 @@ class MatchAllocationSummary {
     bool? viewerHasConfirmed,
     bool? peerHasConfirmed,
     this.exchangeSession,
+    this.dispute,
+    this.conversation,
     this.locationProposals = const <LocationProposal>[],
   }) : _viewerHasConfirmedOverride = viewerHasConfirmed,
        _peerHasConfirmedOverride = peerHasConfirmed;
@@ -124,6 +128,20 @@ class MatchAllocationSummary {
           )
         : null;
 
+    final rawDispute = json['dispute'];
+    final dispute = rawDispute is Map
+        ? ExchangeDisputeSummary.fromJson(
+            Map<String, dynamic>.from(rawDispute),
+          )
+        : null;
+
+    final rawConversation = json['conversation'];
+    final conversation = rawConversation is Map
+        ? AllocationConversationSummary.fromJson(
+            Map<String, dynamic>.from(rawConversation),
+          )
+        : null;
+
     final rawProposals = json['location_proposals'];
     final proposals = rawProposals is List
         ? rawProposals
@@ -158,6 +176,8 @@ class MatchAllocationSummary {
       viewerHasConfirmed: viewerHasConfirmed,
       peerHasConfirmed: peerHasConfirmed,
       exchangeSession: session,
+      dispute: dispute,
+      conversation: conversation,
       locationProposals: proposals,
     );
   }
@@ -185,6 +205,8 @@ class MatchAllocationSummary {
   final bool? _viewerHasConfirmedOverride;
   final bool? _peerHasConfirmedOverride;
   final ExchangeSession? exchangeSession;
+  final ExchangeDisputeSummary? dispute;
+  final AllocationConversationSummary? conversation;
   final List<LocationProposal> locationProposals;
 
   bool get viewerHasConfirmed =>
@@ -231,7 +253,15 @@ class MatchAllocationSummary {
   bool get isCompleted =>
       status == 'completed' || status == 'resolved_completed';
 
+  bool get isResolvedCompleted => status == 'resolved_completed';
+
   bool get isDisputed => status == 'disputed';
+
+  bool get isResolved =>
+      status == 'resolved_completed' || status == 'resolved_cancelled';
+
+  bool get isConversationReadOnly =>
+      isCompleted || isCancelled || isDisputed || status == 'expired';
 
   bool get isTerminal => isCompleted || isCancelled || status == 'expired';
 
@@ -280,6 +310,9 @@ class MatchAllocationSummary {
   }
 
   bool canConfirmCompletionAt(DateTime nowUtc) {
+    if (isDisputed || exchangeSession?.status == ExchangeSessionStatus.disputed) {
+      return false;
+    }
     if (status != 'meeting_confirmed' && status != 'in_progress') {
       return false;
     }
@@ -287,6 +320,19 @@ class MatchAllocationSummary {
       return false;
     }
     return !viewerHasConfirmed;
+  }
+
+  bool canOpenDisputeAt(DateTime nowUtc) {
+    if (dispute != null ||
+        isDisputed ||
+        isTerminal ||
+        exchangeSession?.status == ExchangeSessionStatus.disputed) {
+      return false;
+    }
+    if (status == 'in_progress') {
+      return true;
+    }
+    return status == 'meeting_confirmed' && !isExpiredAt(nowUtc);
   }
 
   String statusDisplayLabel(DateTime nowUtc) {

@@ -9,6 +9,7 @@ import 'package:local_exchange/features/intents/data/intent_repository.dart';
 import 'package:local_exchange/features/intents/domain/liquidity_intent.dart';
 import 'package:local_exchange/features/intents/presentation/intents_provider.dart';
 import 'package:local_exchange/features/matching/data/matching_repository.dart';
+import 'package:local_exchange/features/matching/domain/exchange_dispute.dart';
 import 'package:local_exchange/features/matching/domain/exchange_session.dart';
 import 'package:local_exchange/features/matching/domain/location_proposal.dart';
 import 'package:local_exchange/features/matching/domain/match_request.dart';
@@ -34,13 +35,23 @@ class FakeMatchingRepository implements MatchingRepository {
   }
   bool failFetch = false;
   bool failMutation = false;
+  Object? forcedError;
   String? forcedMutationErrorCode;
   Duration artificialDelay = Duration.zero;
   int createCallCount = 0;
   int proposeMeetingCallCount = 0;
   int respondProposalCallCount = 0;
   int confirmCompletionCallCount = 0;
+  int openDisputeCallCount = 0;
   String? lastRpcName;
+  final Map<String, List<String?>> capturedIdempotencyKeys =
+      <String, List<String?>>{};
+
+  void _recordIdempotencyKey(String operation, String? key) {
+    capturedIdempotencyKeys
+        .putIfAbsent(operation, () => <String?>[])
+        .add(key);
+  }
   Map<String, dynamic>? lastRpcArgs;
 
   static MatchRequestRecord createRecord({
@@ -110,8 +121,12 @@ class FakeMatchingRepository implements MatchingRepository {
     String? idempotencyKey,
   }) async {
     createCallCount++;
+    _recordIdempotencyKey('create_match_request', idempotencyKey);
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
+    }
+    if (forcedError != null) {
+      throw forcedError!;
     }
     if (failMutation) {
       throw const ValidationException(
@@ -136,6 +151,10 @@ class FakeMatchingRepository implements MatchingRepository {
     required MatchAction action,
     String? idempotencyKey,
   }) async {
+    _recordIdempotencyKey('respond_to_match_request', idempotencyKey);
+    if (forcedError != null) {
+      throw forcedError!;
+    }
     if (failMutation) {
       throw const ValidationException(
         'Remaining capacity on one or both intents is too low.',
@@ -232,6 +251,7 @@ class FakeMatchingRepository implements MatchingRepository {
     String? idempotencyKey,
   }) async {
     proposeMeetingCallCount++;
+    _recordIdempotencyKey('propose_meeting_point', idempotencyKey);
     lastRpcName = 'propose_meeting_point';
     lastRpcArgs = {
       'p_allocation_id': allocationId,
@@ -245,6 +265,9 @@ class FakeMatchingRepository implements MatchingRepository {
     };
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
+    }
+    if (forcedError != null) {
+      throw forcedError!;
     }
     if (failMutation) {
       throw ValidationException(
@@ -309,6 +332,7 @@ class FakeMatchingRepository implements MatchingRepository {
     String? idempotencyKey,
   }) async {
     respondProposalCallCount++;
+    _recordIdempotencyKey('respond_to_meeting_proposal', idempotencyKey);
     lastRpcName = 'respond_to_meeting_proposal';
     lastRpcArgs = {
       'p_proposal_id': proposalId,
@@ -316,6 +340,9 @@ class FakeMatchingRepository implements MatchingRepository {
     };
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
+    }
+    if (forcedError != null) {
+      throw forcedError!;
     }
     if (failMutation) {
       throw ValidationException(
@@ -418,12 +445,16 @@ class FakeMatchingRepository implements MatchingRepository {
     String? idempotencyKey,
   }) async {
     confirmCompletionCallCount++;
+    _recordIdempotencyKey('confirm_exchange_completion', idempotencyKey);
     lastRpcName = 'confirm_exchange_completion';
     lastRpcArgs = {
       'p_allocation_id': allocationId,
     };
     if (artificialDelay > Duration.zero) {
       await Future<void>.delayed(artificialDelay);
+    }
+    if (forcedError != null) {
+      throw forcedError!;
     }
     if (failMutation) {
       throw ValidationException(
@@ -553,6 +584,10 @@ class FakeMatchingRepository implements MatchingRepository {
     String? reason,
     String? idempotencyKey,
   }) async {
+    _recordIdempotencyKey('cancel_match_allocation', idempotencyKey);
+    if (forcedError != null) {
+      throw forcedError!;
+    }
     if (failMutation) {
       throw const ValidationException(
         'This reservation has already expired and its liquidity was released.',
@@ -613,6 +648,108 @@ class FakeMatchingRepository implements MatchingRepository {
         ),
         ...current.events,
       ],
+    );
+    _store[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<MatchRequestRecord> openExchangeDispute({
+    required String allocationId,
+    required DisputeReasonCode reasonCode,
+    required String description,
+    String? idempotencyKey,
+  }) async {
+    openDisputeCallCount++;
+    _recordIdempotencyKey('open_exchange_dispute', idempotencyKey);
+    lastRpcName = 'open_exchange_dispute';
+    lastRpcArgs = {
+      'p_allocation_id': allocationId,
+      'p_reason_code': reasonCode.dbValue,
+      'p_description': DisputeValidator.normalizeDescription(description),
+      'p_idempotency_key': idempotencyKey,
+    };
+    if (artificialDelay > Duration.zero) {
+      await Future<void>.delayed(artificialDelay);
+    }
+    if (forcedError != null) {
+      throw forcedError!;
+    }
+    if (failMutation) {
+      throw ValidationException(
+        'Dispute submission failed.',
+        code: forcedMutationErrorCode ?? 'dispute_already_exists',
+      );
+    }
+    final idx = _store.indexWhere((r) => r.allocation?.id == allocationId);
+    final current = _store[idx];
+    final currentAlloc = current.allocation!;
+    final now = DateTime.now().toUtc();
+    if (currentAlloc.isDisputed || currentAlloc.dispute != null) {
+      throw const ValidationException(
+        'A dispute is already open for this exchange. Refresh to view its status.',
+        code: 'dispute_already_exists',
+      );
+    }
+    if (currentAlloc.status != 'meeting_confirmed' &&
+        currentAlloc.status != 'in_progress') {
+      throw const ValidationException(
+        'Disputes can only be opened after a meeting point is confirmed or during dual confirmation.',
+        code: 'dispute_not_allowed',
+      );
+    }
+    final dispute = ExchangeDisputeSummary(
+      id: 'disp-${currentAlloc.id}',
+      reasonCode: reasonCode,
+      rawReasonCode: reasonCode.dbValue,
+      description: DisputeValidator.normalizeDescription(description),
+      status: DisputeStatus.open,
+      rawStatus: 'open',
+      openedByMe: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final updatedSession = currentAlloc.exchangeSession == null
+        ? null
+        : ExchangeSession(
+            id: currentAlloc.exchangeSession!.id,
+            allocationId: currentAlloc.id,
+            status: ExchangeSessionStatus.disputed,
+            rawStatus: 'disputed',
+            agreedLocationProposalId:
+                currentAlloc.exchangeSession!.agreedLocationProposalId,
+            scheduledMeetAt: currentAlloc.exchangeSession!.scheduledMeetAt,
+            cashProviderConfirmedAt: currentAlloc.cashProviderConfirmedAt,
+            upiProviderConfirmedAt: currentAlloc.upiProviderConfirmedAt,
+            viewerHasConfirmed: currentAlloc.viewerHasConfirmed,
+            peerHasConfirmed: currentAlloc.peerHasConfirmed,
+            createdAt: currentAlloc.exchangeSession!.createdAt,
+            updatedAt: now,
+          );
+    final disputedAlloc = MatchAllocationSummary(
+      id: currentAlloc.id,
+      allocatedAmountPaise: currentAlloc.allocatedAmountPaise,
+      status: 'disputed',
+      cashProviderIntentId: currentAlloc.cashProviderIntentId,
+      upiProviderIntentId: currentAlloc.upiProviderIntentId,
+      viewerIsCashProvider: currentAlloc.viewerIsCashProvider,
+      reservedAt: currentAlloc.reservedAt,
+      reservationExpiresAt: currentAlloc.reservationExpiresAt,
+      cashProviderConfirmedAt: currentAlloc.cashProviderConfirmedAt,
+      upiProviderConfirmedAt: currentAlloc.upiProviderConfirmedAt,
+      myConfirmedAt: currentAlloc.myConfirmedAt,
+      peerConfirmedAt: currentAlloc.peerConfirmedAt,
+      viewerHasConfirmed: currentAlloc.viewerHasConfirmed,
+      peerHasConfirmed: currentAlloc.peerHasConfirmed,
+      exchangeSession: updatedSession,
+      dispute: dispute,
+      locationProposals: currentAlloc.locationProposals,
+    );
+    final updated = _copyWithAllocation(
+      current,
+      disputedAlloc,
+      eventType: 'exchange.disputed',
+      now: now,
     );
     _store[idx] = updated;
     return updated;

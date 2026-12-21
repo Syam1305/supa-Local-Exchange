@@ -1,0 +1,401 @@
+{
+  "stage": "4.11",
+  "title": "Two-User Authenticated Cloud RLS Acceptance Matrix",
+  "date_utc": "2026-12-20",
+  "overall_verdict": "PASS WITH CONDITIONS",
+  "verdict_rationale": "Both independent staging Phone OTP sessions (LEX-MFD6BB on emulator-5554 and LEX-MEFAUF on emulator-5556), all RLS/helper tests backed by existing Cloud data (RLS-01..RLS-05, RLS-06 audit_logs, RLS-08 location_proposals, FCLD03-AUTH-01..03), cold-start restoration, bidirectional logout isolation, read-only moderator catalog checks (mods=0), and Flutter checks (0 issues, 170/170 tests) PASSED. Six runtime checks remain cleanly BLOCKED under read-only/zero-moderator rules because disputes=0, dispute_assignment_history=0, conversations=0, messages=0, temporary_location_shares=0, user_blocks=0, and mods=0 on staging Cloud.",
+  "project_context": {
+    "project_ref": "odfnltinkpjwsafvjbon",
+    "supabase_url": "https://odfnltinkpjwsafvjbon.supabase.co",
+    "environment": "staging",
+    "postgresql_version": "17.12",
+    "applied_migrations": 30,
+    "pending_migrations": 0,
+    "public_tables": 26,
+    "rls_enabled_tables": 26,
+    "cloud_moderator_admin_accounts": 0,
+    "cloud_row_counts_readonly": {
+      "disputes": 0,
+      "dispute_assignment_history": 0,
+      "conversations": 0,
+      "messages": 0,
+      "temporary_location_shares": 0,
+      "user_blocks": 0,
+      "audit_logs": 21
+    }
+  },
+  "authenticated_devices": {
+    "device_1": {
+      "device_id": "emulator-5554",
+      "assigned_identity": "User A",
+      "public_id": "LEX-MFD6BB",
+      "display_name": "UserA",
+      "preferred_city": "Mumbai",
+      "role": "user",
+      "jwt_aal": "aal1",
+      "staging_issuer_verified": true,
+      "logcat_secret_leaks": false
+    },
+    "device_2": {
+      "device_id": "emulator-5556",
+      "assigned_identity": "User B",
+      "public_id": "LEX-MEFAUF",
+      "display_name": "SwapTester",
+      "preferred_city": "Pune",
+      "role": "user",
+      "jwt_aal": "aal1",
+      "staging_issuer_verified": true,
+      "logcat_secret_leaks": false
+    },
+    "distinct_auth_subs_confirmed": true,
+    "zero_cloud_mutations_confirmed": true
+  },
+  "test_group_summary": {
+    "live_cloud_authenticated_and_isolation": {
+      "passed": 13,
+      "failed": 0,
+      "blocked": 6,
+      "not_applicable": 0
+    },
+    "live_cloud_readonly_catalog_and_prior_anon_probes": {
+      "passed": 4,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0
+    },
+    "local_postgresql_15_prior_stage4_10": {
+      "passed": 5,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0
+    },
+    "isolated_postgresql_17_prior_stage4_10": {
+      "passed": 9,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0
+    },
+    "flutter_unit_widget_regression_stage4_11b": {
+      "flutter_analyze_issues": 0,
+      "flutter_analyze_seconds": 117.8,
+      "tests_passed": 170,
+      "tests_failed": 0,
+      "tests_skipped": 0
+    }
+  },
+  "confirmed_defects": [],
+  "tests": [
+    {
+      "test_id": "RLS-01",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A (LEX-MFD6BB) & User B (LEX-MEFAUF)",
+      "target_resource_category": "Own identity & profile (platform_users, user_profiles)",
+      "policy_and_visibility_model": "platform_users_select_own (auth_user_id = auth.uid()); user_profiles_select_own_or_assigned_mod.",
+      "expected_behavior": "User A reads only User A rows; User B reads only User B rows (HTTP 200 with 1 row each).",
+      "actual_behavior": "User A: GET platform_users 200/cnt=1 (LEX-MFD6BB, role=user), user_profiles 200/cnt=1 (Mumbai, profile_completed=true). User B: GET platform_users 200/cnt=1 (LEX-MEFAUF, role=user), user_profiles 200/cnt=1 (Pune, profile_completed=true).",
+      "http_status": "200",
+      "data_exposure_assessment": "Each session reads strictly its own identity and completed profile.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-02",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A <-> User B cross-account PostgREST GET",
+      "target_resource_category": "Cross-account profile isolation (platform_users, user_profiles)",
+      "policy_and_visibility_model": "Owner-only direct SELECT for unrelated peers; zero blanket moderator bypass.",
+      "expected_behavior": "Direct cross-account GETs return HTTP 200 with [] (0 rows) in both directions.",
+      "actual_behavior": "User A querying User B platform_users/user_profiles -> 200/0 rows each; User B querying User A platform_users/user_profiles -> 200/0 rows each.",
+      "http_status": "200",
+      "data_exposure_assessment": "Zero peer identity or profile rows leaked across accounts.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-03",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A (LEX-MFD6BB) & User B (LEX-MEFAUF)",
+      "target_resource_category": "Liquidity intents & status history (liquidity_intents, intent_status_history)",
+      "policy_and_visibility_model": "Owner-only direct SELECT (liquidity_intents_select_owner, intent_status_history_select_owner).",
+      "expected_behavior": "Caller reads only own intents/history; cross-owner queries return [] (0 rows).",
+      "actual_behavior": "User A owns 1 intent & 5 intent_status_history rows (own 200/1 & 200/5; neq own 200/0). User B receives 200/0 on own & neq own queries (Cloud has 2 intents total, none leaked to User B).",
+      "http_status": "200",
+      "data_exposure_assessment": "Zero cross-owner intent or status-history leakage.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-04",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A (participant LEX-MFD6BB) & User B (non-participant LEX-MEFAUF)",
+      "target_resource_category": "Match requests, allocations & events (match_requests, match_allocations, match_events)",
+      "policy_and_visibility_model": "Participant-only for ordinary users (requester/target or cash/upi providers).",
+      "expected_behavior": "Participant reads shared match records; unrelated third party receives [] (0 rows).",
+      "actual_behavior": "User A (historical participant): mr=200/1, ma=200/1, me=200/6. User B (non-participant): mr=200/0, ma=200/0, me=200/0.",
+      "http_status": "200",
+      "data_exposure_assessment": "Positive participant visibility and negative non-participant isolation both verified on live Cloud data.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-05",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A (participant LEX-MFD6BB) & User B (non-participant LEX-MEFAUF)",
+      "target_resource_category": "Exchange sessions (exchange_sessions)",
+      "policy_and_visibility_model": "Participant-only via is_allocation_participant(allocation_id), plus assigned active dispute moderator.",
+      "expected_behavior": "Participant sees own exchange session; unrelated user receives [] (0 rows).",
+      "actual_behavior": "User A: es=200/1; User B: es=200/0.",
+      "http_status": "200",
+      "data_exposure_assessment": "Unrelated user completely isolated from existing Cloud exchange_session.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-06-AUDIT",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Audit logs isolation (audit_logs)",
+      "policy_and_visibility_model": "audit_logs_select_mod_or_admin excludes ordinary users.",
+      "expected_behavior": "Ordinary users receive [] (0 rows) despite 21 existing Cloud audit_logs rows.",
+      "actual_behavior": "User A: al=200/0; User B: al=200/0.",
+      "http_status": "200",
+      "data_exposure_assessment": "All 21 Cloud audit_logs rows remain hidden from ordinary authenticated users.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-06",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Disputes & assignment history (disputes, dispute_assignment_history)",
+      "policy_and_visibility_model": "disputes_select_participants_or_mod; dispute_assignment_history_select_admin (al_auth_write=false, dah_auth_write=false).",
+      "expected_behavior": "Positive participant/non-participant dispute isolation requires existing Cloud dispute rows.",
+      "actual_behavior": "Read-only queries returned 200/0 cleanly for both users (disputes=0, dispute_assignment_history=0 on Cloud; positive/negative row test blocked without writes).",
+      "http_status": "200 (0 Cloud rows)",
+      "data_exposure_assessment": "Clean empty queries verified; positive dispute fixture absent under read-only rules.",
+      "result": "BLOCKED — NO EXISTING FIXTURE"
+    },
+    {
+      "test_id": "RLS-07",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Conversations & messages (conversations, conversation_participants, messages)",
+      "policy_and_visibility_model": "Participant-only for ordinary users (is_conversation_participant).",
+      "expected_behavior": "Non-participants read [] (0 rows) across existing conversations/messages.",
+      "actual_behavior": "Read-only queries returned 200/0 cleanly across all 3 tables for both users, but Cloud conversations=0 and messages=0.",
+      "http_status": "200 (0 Cloud rows)",
+      "data_exposure_assessment": "No existing Cloud chat rows exist under read-only constraints.",
+      "result": "BLOCKED — NO EXISTING FIXTURE"
+    },
+    {
+      "test_id": "RLS-08",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A (participant LEX-MFD6BB) & User B (non-participant LEX-MEFAUF)",
+      "target_resource_category": "Location proposals exact location privacy (location_proposals)",
+      "policy_and_visibility_model": "location_proposals_select_participants_or_mod restricts ordinary users to session participants.",
+      "expected_behavior": "Participant views own proposal; non-participant receives [] (0 rows).",
+      "actual_behavior": "User A: lp=200/1; User B: lp=200/0.",
+      "http_status": "200",
+      "data_exposure_assessment": "Exact meeting proposal details hidden from unrelated Cloud user.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "RLS-08-TLS",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Temporary live location shares (temporary_location_shares)",
+      "policy_and_visibility_model": "temp_location_shares_select_scoped restricts to sharer or active non-expired/non-revoked recipient.",
+      "expected_behavior": "Active/revoked share scoping verified against live Cloud shares.",
+      "actual_behavior": "Read-only GET returned 200/0 cleanly for both users, but Cloud temporary_location_shares=0.",
+      "http_status": "200 (0 Cloud rows)",
+      "data_exposure_assessment": "No existing live share rows exist on Cloud under read-only constraints.",
+      "result": "BLOCKED — NO EXISTING FIXTURE"
+    },
+    {
+      "test_id": "RLS-09",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Blocked-user authorization (user_blocks)",
+      "policy_and_visibility_model": "user_blocks_select_blocker restricts visibility to blocker_user_id only.",
+      "expected_behavior": "Blocked party reads 0 rows where they are blocked_user_id.",
+      "actual_behavior": "Read-only GET returned 200/0 cleanly for both users, but Cloud user_blocks=0.",
+      "http_status": "200 (0 Cloud rows)",
+      "data_exposure_assessment": "No existing user_blocks fixture exists under read-only constraints.",
+      "result": "BLOCKED — NO EXISTING FIXTURE"
+    },
+    {
+      "test_id": "FCLD03-AUTH-01",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Direct POST /rest/v1/rpc/is_blocked_pair",
+      "policy_and_visibility_model": "EXECUTE revoked from PUBLIC, anon, authenticated (ibp_auth_exec=false).",
+      "expected_behavior": "Authenticated PostgREST RPC call denied with HTTP 403 / 42501.",
+      "actual_behavior": "User A -> HTTP 403 (code 42501); User B -> HTTP 403 (code 42501).",
+      "http_status": "403",
+      "data_exposure_assessment": "Authenticated users cannot probe arbitrary block pairs via public.is_blocked_pair.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "FCLD03-AUTH-02",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "Private schema & private.is_blocked_pair via PostgREST profile header",
+      "policy_and_visibility_model": "USAGE on schema private revoked from authenticated (priv_auth_usage=false) and unexposed in PostgREST.",
+      "expected_behavior": "Denied cleanly without schema leakage.",
+      "actual_behavior": "User A -> HTTP 406 (code PGRST106); User B -> HTTP 406 (code PGRST106).",
+      "http_status": "406",
+      "data_exposure_assessment": "Private schema completely unreachable over authenticated PostgREST.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "FCLD03-AUTH-03",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "POST /rest/v1/rpc/is_conversation_pair_unblocked",
+      "policy_and_visibility_model": "Fail-closed boolean helper returning false for unknown or non-participant conversations.",
+      "expected_behavior": "Returns HTTP 200 false without revealing UUID or block existence.",
+      "actual_behavior": "Non-existent UUID probe returned HTTP 200 false for both User A and User B.",
+      "http_status": "200",
+      "data_exposure_assessment": "Fail-closed false confirmed cleanly.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "FCLD03-AUTH-04",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "User A & User B",
+      "target_resource_category": "messages_insert_active_non_blocked RLS enforcement",
+      "policy_and_visibility_model": "WITH CHECK invokes public.is_conversation_pair_unblocked(conversation_id).",
+      "expected_behavior": "Blocked/non-participant INSERT denied; active unblocked participant INSERT allowed.",
+      "actual_behavior": "Not executed on Cloud because Cloud writes and test fixture creation are forbidden and conversations=0, user_blocks=0 (verified in isolated PG 17).",
+      "http_status": "N/A (read-only rule)",
+      "data_exposure_assessment": "Protected in catalog & isolated PG 17; live Cloud write probe intentionally withheld.",
+      "result": "BLOCKED — NO EXISTING FIXTURE"
+    },
+    {
+      "test_id": "MOD-AAL-LIVE-01",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "Moderator / Admin AAL1 & AAL2",
+      "target_resource_category": "Live Cloud moderator AAL1/AAL2 runtime",
+      "policy_and_visibility_model": "Ordinary users fail closed (get_my_moderation_capabilities -> reason=not_moderator); mods=0 on Cloud.",
+      "expected_behavior": "AAL1 rejected and AAL2 non-self moderation tested with real moderator account.",
+      "actual_behavior": "Cloud mods=0 preserved; ordinary User A & User B both received reason=not_moderator.",
+      "http_status": "200 (ordinary denial) / N/A (mod runtime)",
+      "data_exposure_assessment": "Zero unauthorized moderator accounts exist on Cloud.",
+      "result": "BLOCKED — NO AUTHORIZED MODERATOR TEST ACCOUNT"
+    },
+    {
+      "test_id": "UI-ISO-01",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "emulator-5554 (User A) & emulator-5556 (User B)",
+      "target_resource_category": "Simultaneous dual-device identity & log redaction",
+      "policy_and_visibility_model": "Each device displays only its own profile/public ID and logs zero raw credentials.",
+      "expected_behavior": "Distinct Home identities and zero raw JWT/key/refresh_token in logcat.",
+      "actual_behavior": "emulator-5554: UserA (LEX-MFD6BB) Mumbai; emulator-5556: SwapTester (LEX-MEFAUF) Pune. logcat leak checks: JWT=False, SB_KEY=False, RT=False on both devices.",
+      "http_status": "N/A (Android UI & logcat)",
+      "data_exposure_assessment": "Zero cross-account UI leakage and zero credential logging.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "UI-ISO-02",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "emulator-5554 & emulator-5556 cold restart",
+      "target_resource_category": "Cold-start session restoration isolation",
+      "policy_and_visibility_model": "Force-stopping and relaunching restores only that device's own session.",
+      "expected_behavior": "emulator-5554 restores LEX-MFD6BB; emulator-5556 restores LEX-MEFAUF.",
+      "actual_behavior": "Post-restart UI and logcat confirmed emulator-5554 restored LEX-MFD6BB (Mumbai) and emulator-5556 restored LEX-MEFAUF (Pune).",
+      "http_status": "N/A (Android lifecycle)",
+      "data_exposure_assessment": "Zero cross-device session reuse after cold restart.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "UI-ISO-03",
+      "layer": "Live Cloud Authenticated & Isolation",
+      "user_session": "Bidirectional logout isolation (User A -> User B, then User B -> User A)",
+      "target_resource_category": "Independent logout & Cloud session survival",
+      "policy_and_visibility_model": "Signing out Device X clears Device X prefs/route without revoking Device Y's session.",
+      "expected_behavior": "Each direction leaves the peer's UI & Cloud session active (HTTP 200).",
+      "actual_behavior": "1) User A sign out -> USER_A_PREFS_HAS_JWT=False & Welcome UI, while User B stayed on Home & Cloud GET returned 200/cnt=1 (LEX-MEFAUF). 2) User A re-logged in; User B sign out -> USER_B_PREFS_HAS_JWT=False & Welcome UI, while User A stayed on Home & Cloud GET returned 200/cnt=1 (LEX-MFD6BB Mumbai done=True).",
+      "http_status": "200 (surviving peer)",
+      "data_exposure_assessment": "Complete bidirectional logout isolation confirmed.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CLD-MOD-CAT-01",
+      "layer": "Live Cloud Read-Only Catalog & Prior Anon Probes",
+      "user_session": "Read-only CLI (supabase db query --remote --read-only)",
+      "target_resource_category": "Moderator/admin function definitions, search_path, prosecdef & grants",
+      "policy_and_visibility_model": "mods=0; _current_jwt_aal auth_exec=false; all 10 moderator/admin RPCs/predicates prosecdef=true, search_path=pg_catalog, public, extensions, anon_exec=false, references_aal2=true.",
+      "expected_behavior": "All 11 moderator/admin functions match hardened catalog security.",
+      "actual_behavior": "Verified all 11 functions via live pg_proc inspection (mods=0).",
+      "http_status": "N/A (SQL read-only)",
+      "data_exposure_assessment": "Zero AAL2 or search_path regression in Cloud catalog.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CLD-SECDEF-CAT-01",
+      "layer": "Live Cloud Read-Only Catalog & Prior Anon Probes",
+      "user_session": "Read-only CLI (supabase db query --remote --read-only)",
+      "target_resource_category": "SECURITY DEFINER exposure, pinned search_path & F-CLD-03 catalog grants",
+      "policy_and_visibility_model": "anon_secdef_cnt=0, unsafe_searchpath_cnt=0, ibp_auth_exec=false, priv_auth_usage=false.",
+      "expected_behavior": "Zero anon SECURITY DEFINER exposure and zero unsafe search_path.",
+      "actual_behavior": "Verified exact match: applied_migs=30, pub_tables=26, rls_tables=26, mods=0, anon_secdef_cnt=0, unsafe_searchpath_cnt=0, ibp_auth_exec=false, priv_auth_usage=false.",
+      "http_status": "N/A (SQL read-only)",
+      "data_exposure_assessment": "Zero SECURITY DEFINER privilege escalation defects.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CLD-RO-POL-01",
+      "layer": "Live Cloud Read-Only Catalog & Prior Anon Probes",
+      "user_session": "Read-only CLI",
+      "target_resource_category": "Staging migration sync & RLS enablement",
+      "policy_and_visibility_model": "30 applied migrations, 0 pending, 26/26 public tables RLS-enabled.",
+      "expected_behavior": "Schema baseline intact with zero pending migrations.",
+      "actual_behavior": "Verified 30 applied, 26/26 RLS enabled, mods=0.",
+      "http_status": "N/A (SQL read-only)",
+      "data_exposure_assessment": "Cloud staging baseline confirmed intact.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "CLD-PRIOR-ANON-01",
+      "layer": "Live Cloud Read-Only Catalog & Prior Anon Probes",
+      "user_session": "anon (Stage 4.10)",
+      "target_resource_category": "9 public tables + 10 restricted RPCs via PostgREST",
+      "policy_and_visibility_model": "No anon/PUBLIC grants on domain tables or restricted RPCs.",
+      "expected_behavior": "HTTP 401/404 across all 19 probes.",
+      "actual_behavior": "9/9 table GET probes returned 401; 10/10 RPC POST probes returned 401/404.",
+      "http_status": "401 / 404",
+      "data_exposure_assessment": "Zero unauthenticated data or RPC exposure.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "LOC-PG15-01",
+      "layer": "Local PostgreSQL Tests (Stage 4.10 Evidence)",
+      "user_session": "Synthetic rolled-back psql transactions (PG 15.20)",
+      "target_resource_category": "verify_stage4_45_m1..m6_c (5 suites)",
+      "policy_and_visibility_model": "M1–M6-C moderator/participant RLS, AAL2, immutability, truncation metadata.",
+      "expected_behavior": "All 5 suites exit 0.",
+      "actual_behavior": "5/5 exited 0 in Stage 4.10 against supabase_db_local_exchange.",
+      "http_status": "N/A (psql local)",
+      "data_exposure_assessment": "Local simulated RLS & isolation passed cleanly.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "ISO-PG17-01",
+      "layer": "Isolated PostgreSQL 17 Tests (Stage 4.10 Evidence)",
+      "user_session": "Synthetic rolled-back psql transactions on restored Cloud PG 17.12 dump",
+      "target_resource_category": "9 suites including verify_stage2_schema, batch2_disputes, idempotency_retention, m1..m6_c, verify_stage4_3_f_cld_03_blocked_pair",
+      "policy_and_visibility_model": "Full 30-migration PG 17.12 schema, F-CLD-03, REVOKE MAINTAIN, AAL2, and RLS invariants.",
+      "expected_behavior": "All 9 suites exit 0.",
+      "actual_behavior": "9/9 exited 0 in Stage 4.10 isolated PG 17.12 container.",
+      "http_status": "N/A (psql PG 17.12)",
+      "data_exposure_assessment": "Full PG 17.12 SQL RLS & F-CLD-03 runtime assertions passed in simulation.",
+      "result": "PASS"
+    },
+    {
+      "test_id": "FLT-REG-01",
+      "layer": "Flutter Unit & Widget Regression (Stage 4.11B)",
+      "user_session": "N/A (Flutter test runner, NO_PROXY=127.0.0.1,localhost)",
+      "target_resource_category": "flutter analyze + full 170-test suite + git diff --check",
+      "policy_and_visibility_model": "Static safety, error mapping, auth recovery, idempotency replay, moderation UX & routing.",
+      "expected_behavior": "0 analyzer issues, 170/170 tests pass, git diff --check exits 0.",
+      "actual_behavior": "flutter analyze: No issues found! (117.8s, ANALYZE_EXIT=0); flutter test: 170/170 All tests passed! (FLUTTER_TEST_EXIT=0); DIFF_CHECK_EXIT=0.",
+      "http_status": "N/A (local Dart/Flutter mocks)",
+      "data_exposure_assessment": "Client security, redaction, and capability cache invalidation verified locally.",
+      "result": "PASS"
+    }
+  ]
+}

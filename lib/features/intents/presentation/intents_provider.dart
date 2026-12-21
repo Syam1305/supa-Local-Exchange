@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/network/idempotency_key_manager.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../../identity/domain/identity_state.dart';
@@ -18,14 +19,17 @@ import '../domain/liquidity_intent.dart';
 /// Clears all user-specific state immediately upon sign-out or unprovisioned
 /// identity, and guards against duplicate submissions.
 class IntentsNotifier extends Notifier<IntentsState> {
+  final IdempotencyKeyManager _idempotency = IdempotencyKeyManager();
   int _generation = 0;
   bool _disposed = false;
 
   @override
   IntentsState build() {
     _disposed = false;
+    _idempotency.reset();
     ref.onDispose(() {
       _disposed = true;
+      _idempotency.reset();
     });
 
     final authSnapshot = ref.watch(
@@ -120,25 +124,45 @@ class IntentsNotifier extends Notifier<IntentsState> {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final normalizedArea = IntentValidator.normalizeSingleLine(areaLabel);
+    final normalizedNotes = IntentValidator.normalizeSingleLine(notes ?? '');
+    final scope = 'create_intent:${haveType.dbValue}:${needType.dbValue}';
+    final signature =
+        '$authUserId|${haveType.dbValue}|${needType.dbValue}|'
+        '$requestedAmountPaise|$normalizedArea|$approxLat|$approxLng|'
+        '$discoveryRadiusMeters|${availableUntil.toUtc().toIso8601String()}|'
+        '$normalizedNotes';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: signature,
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(intentRepositoryProvider);
-      final normalizedNotes = IntentValidator.normalizeSingleLine(notes ?? '');
       final created = await repo.createIntent(
         haveType: haveType,
         needType: needType,
         requestedAmountPaise: requestedAmountPaise,
-        areaLabel: IntentValidator.normalizeSingleLine(areaLabel),
+        areaLabel: normalizedArea,
         approxLat: approxLat,
         approxLng: approxLng,
         discoveryRadiusMeters: discoveryRadiusMeters,
         availableUntil: availableUntil,
         notes: normalizedNotes.isEmpty ? null : normalizedNotes,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _refreshAfterMutation(fallbackItem: created);
       return created;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       state = state.copyWith(isSubmitting: false, errorMessage: err.message);
       return null;
@@ -163,19 +187,39 @@ class IntentsNotifier extends Notifier<IntentsState> {
     DateTime? availableUntil,
     String? notes,
     bool clearNotes = false,
+    String? idempotencyKey,
   }) async {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final normalizedArea = areaLabel == null
+        ? null
+        : IntentValidator.normalizeSingleLine(areaLabel);
+    final normalizedNotes = notes == null
+        ? null
+        : IntentValidator.normalizeSingleLine(notes);
+    final effectiveClearNotes =
+        clearNotes || (normalizedNotes != null && normalizedNotes.isEmpty);
+    final effectiveNotes =
+        (normalizedNotes != null && normalizedNotes.isNotEmpty)
+        ? normalizedNotes
+        : null;
+    final scope = 'update_intent:$intentId';
+    final signature =
+        '$authUserId|$intentId|${requestedAmountPaise ?? '<NULL>'}|'
+        '${normalizedArea ?? '<NULL>'}|${approxLat ?? '<NULL>'}|'
+        '${approxLng ?? '<NULL>'}|${discoveryRadiusMeters ?? '<NULL>'}|'
+        '${availableUntil?.toUtc().toIso8601String() ?? '<NULL>'}|'
+        '${effectiveNotes ?? '<NULL>'}|$effectiveClearNotes';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: signature,
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(intentRepositoryProvider);
-      final normalizedArea = areaLabel == null
-          ? null
-          : IntentValidator.normalizeSingleLine(areaLabel);
-      final normalizedNotes = notes == null
-          ? null
-          : IntentValidator.normalizeSingleLine(notes);
-
       final updated = await repo.updateIntent(
         intentId: intentId,
         requestedAmountPaise: requestedAmountPaise,
@@ -184,16 +228,20 @@ class IntentsNotifier extends Notifier<IntentsState> {
         approxLng: approxLng,
         discoveryRadiusMeters: discoveryRadiusMeters,
         availableUntil: availableUntil,
-        notes: (normalizedNotes != null && normalizedNotes.isNotEmpty)
-            ? normalizedNotes
-            : null,
-        clearNotes:
-            clearNotes || (normalizedNotes != null && normalizedNotes.isEmpty),
+        notes: effectiveNotes,
+        clearNotes: effectiveClearNotes,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _refreshAfterMutation(fallbackItem: updated);
       return updated;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       state = state.copyWith(isSubmitting: false, errorMessage: err.message);
       return null;
@@ -211,20 +259,36 @@ class IntentsNotifier extends Notifier<IntentsState> {
   Future<bool> togglePause({
     required String intentId,
     required bool pause,
+    String? idempotencyKey,
   }) async {
     if (state.isSubmitting) return false;
     state = state.copyWith(isSubmitting: true, clearError: true);
+
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'pause_intent:$intentId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: '$authUserId|$intentId|$pause',
+      explicitKey: idempotencyKey,
+    );
 
     try {
       final repo = ref.read(intentRepositoryProvider);
       final updated = await repo.setIntentPaused(
         intentId: intentId,
         pause: pause,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return false;
       await _refreshAfterMutation(fallbackItem: updated);
       return true;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return false;
       state = state.copyWith(isSubmitting: false, errorMessage: err.message);
       return false;
@@ -243,23 +307,41 @@ class IntentsNotifier extends Notifier<IntentsState> {
     }
   }
 
-  Future<bool> cancelIntent({required String intentId, String? reason}) async {
+  Future<bool> cancelIntent({
+    required String intentId,
+    String? reason,
+    String? idempotencyKey,
+  }) async {
     if (state.isSubmitting) return false;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final normalizedReason = IntentValidator.normalizeSingleLine(reason ?? '');
+    final effectiveReason = normalizedReason.isEmpty ? null : normalizedReason;
+    final scope = 'cancel_intent:$intentId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: '$authUserId|$intentId|${effectiveReason ?? '<NULL>'}',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(intentRepositoryProvider);
-      final normalizedReason = IntentValidator.normalizeSingleLine(
-        reason ?? '',
-      );
       final updated = await repo.cancelIntent(
         intentId: intentId,
-        reason: normalizedReason.isEmpty ? null : normalizedReason,
+        reason: effectiveReason,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return false;
       await _refreshAfterMutation(fallbackItem: updated);
       return true;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return false;
       state = state.copyWith(isSubmitting: false, errorMessage: err.message);
       return false;

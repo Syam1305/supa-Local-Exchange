@@ -1,0 +1,17 @@
+# LocalExchange Android Signing & Maps Configuration Template
+# Copy to gitignored `android/key.properties` (never commit real passwords,
+# keystore paths with credentials, or production API keys).
+#
+# Recommended keystore creation outside the repository (e.g. C:\LocalExchangeSigning\):
+#   keytool -genkeypair -v -keystore C:\LocalExchangeSigning\localexchange-upload.jks ^
+#     -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias localexchange_upload
+
+storeFile=C:\\LocalExchangeSigning\\localexchange-upload.jks
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyAlias=localexchange_upload
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+
+# Separate debug vs release Google Maps Android API keys (fallback to MAPS_API_KEY if unset)
+MAPS_API_KEY_DEBUG=REPLACE_WITH_DEBUG_RESTRICTED_MAPS_API_KEY
+MAPS_API_KEY_RELEASE=REPLACE_WITH_RELEASE_RESTRICTED_MAPS_API_KEY
+MAPS_API_KEY=REPLACE_WITH_MAPS_API_KEY

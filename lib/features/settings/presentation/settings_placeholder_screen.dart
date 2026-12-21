@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +10,7 @@ import '../../../core/widgets/lex_button.dart';
 import '../../../core/widgets/non_custodial_banner.dart';
 import '../../../services/supabase_bootstrap.dart';
 import '../../auth/presentation/auth_provider.dart';
+import '../../moderation/presentation/moderation_provider.dart';
 
 /// Stage 1 & 2 Settings placeholder screen with live ThemeMode switching and
 /// non-secret environment & Supabase foundation status.
@@ -23,9 +23,9 @@ class SettingsPlaceholderScreen extends ConsumerWidget {
     final envConfig = ref.watch(envConfigProvider);
     final bootstrap = ref.watch(supabaseBootstrapProvider);
     final authState = ref.watch(authProvider);
+    final modCapState = ref.watch(moderationCapabilityProvider);
     final textTheme = Theme.of(context).textTheme;
-    final showDevDiagnostics =
-        kDebugMode || envConfig.environment != AppEnvironment.production;
+    final showDevDiagnostics = envConfig.isDiagnosticsEnabled;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -100,6 +100,16 @@ class SettingsPlaceholderScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (modCapState.shouldExposeEntryPoint) ...[
+              const SizedBox(height: AppSpacing.md),
+              LexSecondaryButton(
+                label: modCapState.requiresMfaStepUp
+                    ? 'Moderator Workspace (MFA Required)'
+                    : 'Moderator Workspace',
+                icon: Icons.admin_panel_settings_outlined,
+                onPressed: () => context.push(RouteNames.moderationPath),
+              ),
+            ],
             if (showDevDiagnostics) ...[
               const SizedBox(height: AppSpacing.md),
               LexSecondaryButton(

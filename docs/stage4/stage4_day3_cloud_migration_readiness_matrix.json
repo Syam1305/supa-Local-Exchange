@@ -1,0 +1,100 @@
+{
+  "audit_date": "2026-12-21",
+  "audit_mode": "READ_ONLY",
+  "migration_file": "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql",
+  "migration_version": "20261220150000",
+  "cloud_project_ref": "odfnltinkpjwsafvjbon",
+  "cloud_cli_environment_label": "production",
+  "cloud_app_env_label": "staging",
+  "cloud_postgresql_version": "17.12",
+  "cloud_server_version_num": 170012,
+  "cloud_migrations_applied": 30,
+  "local_migrations_present": 31,
+  "pending_migrations": [
+    "20261220150000_day3_conversations_and_chat_rpcs.sql"
+  ],
+  "cloud_writes_performed": false,
+  "migration_deployed": false,
+  "overall_verdict": "READY WITH CONDITIONS",
+  "deployment_authorized": false,
+  "cloud_snapshot_summary": {
+    "target_tables_present": 14,
+    "target_tables_rls_enabled": 14,
+    "existing_day3_functions_on_cloud": 0,
+    "new_day3_functions_count": 8,
+    "replaced_functions_count": 2,
+    "supabase_realtime_tables_before": [],
+    "supabase_realtime_tables_after_migration": [
+      "public.conversations",
+      "public.messages"
+    ],
+    "match_requests_total": 1,
+    "match_requests_pending": 0,
+    "match_allocations_total": 1,
+    "match_allocations_without_conversation": 1,
+    "backfill_expected_active": 0,
+    "backfill_expected_read_only": 1,
+    "backfill_missing_platform_users_or_profiles": 0,
+    "conversations_total": 0,
+    "messages_total": 0,
+    "user_blocks_total": 0,
+    "disputes_total": 0,
+    "mods_or_admins_count": 0,
+    "last_domain_write_utc": "2026-12-18T13:21:40.410371+00:00",
+    "last_auth_user_update_utc": "2026-12-20T06:23:51.059775+00:00",
+    "last_verified_backup_utc": "2026-12-20T07:33:01Z"
+  },
+  "risk_assessments": [
+    {
+      "domain": "Schema Compatibility",
+      "status": "PASS",
+      "summary": "All 30 prerequisite migrations are applied on Cloud PG 17.12; zero conflicting functions, tables, columns, constraints, indexes, or triggers exist; _build_my_match_request_payload and respond_to_match_request match pre-Day-3 definitions verbatim."
+    },
+    {
+      "domain": "Data Safety",
+      "status": "PASS",
+      "summary": "No destructive DDL/DML. Existing 1 completed match_allocation has valid platform_users and user_profiles for both parties and will backfill safely as 1 read_only conversation and 2 conversation_participants rows."
+    },
+    {
+      "domain": "RLS Safety",
+      "status": "WARNING",
+      "summary": "Existing M6-A and F-CLD-03 RLS policies remain intact and enforced. Pre-existing 202611270005 direct table grants (messages INSERT and UPDATE(deleted_at), conversation_participants UPDATE(last_read_at,is_muted)) are broader than Day 3 RPC checks (e.g., messages_update_soft_delete_own does not check conversations.status = 'active')."
+    },
+    {
+      "domain": "Function Safety",
+      "status": "PASS",
+      "summary": "All 10 SECURITY DEFINER functions pin search_path (no pg_temp), derive identity strictly from auth.uid(), revoke PUBLIC/anon EXECUTE, and keep internal helpers restricted to postgres/service_role."
+    },
+    {
+      "domain": "Realtime Safety",
+      "status": "WARNING",
+      "summary": "Guarded ALTER PUBLICATION safely adds public.conversations and public.messages to supabase_realtime (currently 0 tables on Cloud), gated by existing SELECT RLS. However, soft-deleted messages retain body_text in public.messages and raw Realtime/SELECT payloads expose body_text and sender_user_id to participants; live Cloud Realtime has not yet been tested."
+    },
+    {
+      "domain": "Migration Idempotency",
+      "status": "WARNING",
+      "summary": "Uses CREATE OR REPLACE FUNCTION, ON CONFLICT DO NOTHING, and IF NOT EXISTS publication guards, but relies on Supabase CLI schema_migrations tracking for single-application ordering."
+    },
+    {
+      "domain": "Rollback Feasibility",
+      "status": "WARNING",
+      "summary": "Forward-only migration with no automated down script; rollback requires either restoring a fresh pre-push pg_dump backup or applying a manual compensating SQL script."
+    },
+    {
+      "domain": "Backup and Recovery Requirements",
+      "status": "BLOCKED",
+      "summary": "Fresh pre-push Cloud pg_dump backup is a mandatory prerequisite before any db push even though no domain/auth writes occurred after the 2026-12-20T07:33:01Z Gate 1 backup."
+    },
+    {
+      "domain": "Live Cloud Runtime Verification",
+      "status": "BLOCKED",
+      "summary": "Authenticated Cloud RLS-07, Day 3 chat RPCs, and Realtime delivery remain untested on live Cloud pending owner-authorized deployment and two legitimate OTP sessions."
+    }
+  ],
+  "prerequisites_before_deployment": [
+    "Explicit owner authorization to deploy to Cloud project odfnltinkpjwsafvjbon (confirming staging intent despite CLI production label).",
+    "Capture and verify a fresh pre-push Cloud backup immediately before supabase db push.",
+    "Run supabase db push --remote --dry-run to confirm only 20261220150000 is queued.",
+    "Execute post-push read-only catalog/RLS/publication/backfill verification and owner-approved authenticated Cloud smoke checks."
+  ]
+}

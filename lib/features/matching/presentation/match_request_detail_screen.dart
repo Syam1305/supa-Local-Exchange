@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/paise_formatter.dart';
 import '../../../core/widgets/lex_button.dart';
@@ -12,6 +13,7 @@ import '../domain/location_proposal.dart';
 import '../domain/match_request.dart';
 import 'matches_provider.dart';
 import 'widgets/match_status_badge.dart';
+import 'widgets/open_dispute_sheet.dart';
 import 'widgets/propose_meeting_sheet.dart';
 
 /// Displays full details, exchange session coordination, meeting proposals,
@@ -119,6 +121,20 @@ class MatchRequestDetailScreen extends ConsumerWidget {
       useSafeArea: true,
       builder: (ctx) =>
           ProposeMeetingSheet(record: record, allocation: allocation),
+    );
+  }
+
+  Future<void> _openDisputeSheet(
+    BuildContext context,
+    MatchRequestRecord record,
+    MatchAllocationSummary allocation,
+  ) async {
+    await showModalBottomSheet<MatchRequestRecord>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) =>
+          OpenDisputeSheet(record: record, allocation: allocation),
     );
   }
 
@@ -431,6 +447,16 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                                     ),
                             ),
                           ],
+                          const SizedBox(height: AppSpacing.sm),
+                          LexSecondaryButton(
+                            label: (allocation.conversation?.unreadCount ?? 0) > 0
+                                ? 'Open Exchange Chat (${allocation.conversation!.unreadCount} unread)'
+                                : 'Open Exchange Chat',
+                            icon: Icons.chat_bubble_outline_rounded,
+                            onPressed: () => context.push(
+                              RouteNames.exchangeChatPathFor(record.id),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -450,6 +476,7 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                       !allocation.isCancelled &&
                       (allocation.status == 'meeting_confirmed' ||
                           allocation.isInProgress ||
+                          allocation.isDisputed ||
                           allocation.isCompleted)) ...[
                     const SizedBox(height: AppSpacing.md),
                     _DualConfirmationSection(
@@ -463,6 +490,19 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                         record,
                         allocation,
                       ),
+                    ),
+                  ],
+                  if (allocation.dispute != null ||
+                      allocation.isDisputed ||
+                      allocation.canOpenDisputeAt(nowUtc)) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _ExchangeDisputeSection(
+                      record: record,
+                      allocation: allocation,
+                      nowUtc: nowUtc,
+                      isSubmitting: state.isSubmitting,
+                      onOpenDispute: () =>
+                          _openDisputeSheet(context, record, allocation),
                     ),
                   ],
                 ],
@@ -734,9 +774,21 @@ class _ExchangeSessionSection extends StatelessWidget {
                 ),
               ),
             ] else ...[
+              if (allocation.isConversationReadOnly) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  allocation.isDisputed
+                      ? 'Coordination chat is locked in read-only mode while this dispute is under review.'
+                      : 'Coordination chat is closed in read-only mode.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               if (agreedProposal != null &&
                   (allocation.status == 'meeting_confirmed' ||
                       allocation.isInProgress ||
+                      allocation.isDisputed ||
                       allocation.isCompleted)) ...[
                 const SizedBox(height: AppSpacing.sm),
                 _ProposalSummaryTile(
@@ -933,6 +985,7 @@ class _DualConfirmationSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final canConfirm = allocation.canConfirmCompletionAt(nowUtc);
+    final isResolvedCompleted = allocation.isResolvedCompleted;
 
     return Card(
       child: Padding(
@@ -943,7 +996,9 @@ class _DualConfirmationSection extends StatelessWidget {
             Text('Exchange Completion', style: textTheme.titleMedium),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              allocation.isCompleted
+              isResolvedCompleted
+                  ? 'Dispute resolved as completed by moderation. Reserved capacity has been finalized.'
+                  : allocation.isCompleted
                   ? 'Both participants independently confirmed completion of the offline exchange.'
                   : 'Both participants must independently confirm completion after meeting offline. No money moves inside LocalExchange.',
               style: textTheme.bodySmall,
@@ -955,7 +1010,9 @@ class _DualConfirmationSection extends StatelessWidget {
                   ? (allocation.myConfirmedAt != null
                         ? 'Confirmed (${formatShortDateTime(allocation.myConfirmedAt!)})'
                         : 'Confirmed')
-                  : 'Pending your confirmation',
+                  : (isResolvedCompleted
+                        ? 'Not required (resolved by moderator)'
+                        : 'Pending your confirmation'),
             ),
             _InfoRow(
               label: 'Peer Confirm',
@@ -963,7 +1020,9 @@ class _DualConfirmationSection extends StatelessWidget {
                   ? (allocation.peerConfirmedAt != null
                         ? 'Confirmed (${formatShortDateTime(allocation.peerConfirmedAt!)})'
                         : 'Confirmed')
-                  : 'Waiting for ${record.counterpartyPublicId}',
+                  : (isResolvedCompleted
+                        ? 'Not required (resolved by moderator)'
+                        : 'Waiting for ${record.counterpartyPublicId}'),
             ),
             if (allocation.isInProgress &&
                 allocation.viewerHasConfirmed &&
@@ -995,9 +1054,29 @@ class _DualConfirmationSection extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(
-                  'Exchange Completed — Reserved capacity finalized on the server.',
+                  isResolvedCompleted
+                      ? 'Exchange Resolved as Completed — Reserved capacity finalized on the server.'
+                      : 'Exchange Completed — Reserved capacity finalized on the server.',
                   style: textTheme.bodySmall?.copyWith(
                     color: AppColors.chalk,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+            if (allocation.isDisputed) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Text(
+                  'Exchange Disputed — Completion confirmation is disabled and reserved capacity remains frozen until moderator review finishes.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1010,6 +1089,109 @@ class _DualConfirmationSection extends StatelessWidget {
                 icon: Icons.verified_outlined,
                 isLoading: isSubmitting,
                 onPressed: onConfirmCompletion,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExchangeDisputeSection extends StatelessWidget {
+  const _ExchangeDisputeSection({
+    required this.record,
+    required this.allocation,
+    required this.nowUtc,
+    required this.isSubmitting,
+    required this.onOpenDispute,
+  });
+
+  final MatchRequestRecord record;
+  final MatchAllocationSummary allocation;
+  final DateTime nowUtc;
+  final bool isSubmitting;
+  final VoidCallback onOpenDispute;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final dispute = allocation.dispute;
+    final canOpen = allocation.canOpenDisputeAt(nowUtc);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Dispute & Safety Escalation', style: textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.xs),
+            if (dispute != null) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: dispute.status.isActive
+                      ? colorScheme.errorContainer.withValues(alpha: 0.7)
+                      : colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Text(
+                  dispute.status.isActive
+                      ? 'Reserved capacity stays frozen and session chat is read-only until moderation completes. No automatic penalties are applied.'
+                      : 'Dispute resolved: ${dispute.status.label}.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: dispute.status.isActive
+                        ? colorScheme.onErrorContainer
+                        : colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _InfoRow(label: 'Dispute Status', value: dispute.status.label),
+              _InfoRow(label: 'Reason', value: dispute.reasonCode.label),
+              _InfoRow(
+                label: 'Opened By',
+                value: dispute.openedByMe
+                    ? 'You'
+                    : record.counterpartyPublicId,
+              ),
+              _InfoRow(
+                label: 'Opened At',
+                value: formatShortDateTime(dispute.createdAt),
+              ),
+              _InfoRow(label: 'Details', value: dispute.description),
+              if (dispute.resolutionSummary != null &&
+                  dispute.resolutionSummary!.trim().isNotEmpty)
+                _InfoRow(
+                  label: 'Resolution',
+                  value: dispute.resolutionSummary!,
+                ),
+              if (dispute.resolvedAt != null)
+                _InfoRow(
+                  label: 'Resolved At',
+                  value: formatShortDateTime(dispute.resolvedAt!),
+                ),
+            ] else if (allocation.isDisputed) ...[
+              Text(
+                'This exchange is frozen in disputed status pending moderator review. Session chat is read-only and completion actions are disabled.',
+                style: textTheme.bodySmall,
+              ),
+            ] else if (canOpen) ...[
+              Text(
+                allocation.isInProgress
+                    ? 'Waiting on your peer to confirm? Open a dispute if the exchange stalled, amounts differed, or a safety issue occurred. Reserved capacity remains frozen until reviewed.'
+                    : 'Having a no-show, amount mismatch, or safety issue after confirming the venue? Open a dispute to freeze the hold for moderator review.',
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              LexSecondaryButton(
+                label: 'Open Dispute',
+                icon: Icons.report_problem_outlined,
+                onPressed: isSubmitting ? null : onOpenDispute,
               ),
             ],
           ],

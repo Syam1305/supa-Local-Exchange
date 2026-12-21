@@ -1,0 +1,273 @@
+{
+  "audit_date": "2026-12-21",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "cloud_project_ref": "odfnltinkpjwsafvjbon",
+  "cloud_environment": "staging",
+  "cloud_postgresql_version": "17.12",
+  "cloud_migrations_applied": 30,
+  "local_migrations_present": 31,
+  "unapplied_local_migrations": [
+    "20261220150000_day3_conversations_and_chat_rpcs.sql"
+  ],
+  "overall_verdict": "NOT READY — REMAINING WORK",
+  "cli_execution_constraint": {
+    "sandbox_blocked": false,
+    "note": "Local post-Day-3 CLI verification completed directly in C:\\Projects\\LocalExchange: flutter analyze (0 issues), flutter test (176/176), PG 17.12 (31/31 migrations, 23/23 SQL suites, 4/4 HTTP/AAL2/concurrency PowerShell suites), and git diff --check (exit 0). Live Cloud Gate 2+ checks remain separately gated."
+  },
+  "verdict_summary": {
+    "pre_day3_baseline_passed": true,
+    "post_day3_tree_verified": true,
+    "counts_by_status": {
+      "PASS": 8,
+      "FAIL": 0,
+      "BLOCKED": 5,
+      "NOT VERIFIED": 1
+    }
+  },
+  "requirements": [
+    {
+      "requirement_id": "S4-01",
+      "domain": "Database Authorization & RLS",
+      "existing_implementation": "RLS enabled across all 26/26 public tables; anon/PUBLIC privileges revoked; M6-A replaced 13 blanket moderator SELECT policies with assignment/participant-scoped rules.",
+      "evidence_and_source_files": [
+        "supabase/migrations/202611270005_security_helpers_and_rls.sql",
+        "supabase/migrations/20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "supabase/migrations/20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+        "supabase/migrations/20261218000000_stage_4_2_f_cld_03_option_a.sql",
+        "docs/stage4/stage4_9_staging_cloud_migration_deployment_report.md",
+        "docs/stage4/stage4_10_live_cloud_security_acceptance_report.md",
+        "docs/stage4/stage4_11_two_user_cloud_rls_acceptance_report.md"
+      ],
+      "verification_performed": "Cloud 4.9 catalog check (26/26 RLS); Stage 4.10 19/19 anon REST probes denied; Stage 4.11 13 authenticated Cloud checks passed; post-Day-3 isolated PG 17.12 verified 31/31 migrations, 26/26 RLS, 23/23 SQL suites, and 4/4 HTTP/AAL2/concurrency suites. Empty Cloud tables (disputes, conversations, messages, user_blocks) keep live Cloud fixture probes BLOCKED.",
+      "status": "BLOCKED",
+      "remaining_work": "Complete Gate 2 read-only Cloud sweep and resolve whether synthetic Gate 2 fixtures (RLS-06, RLS-07, RLS-09) will be authorized on Cloud; re-verify PG 17.12 RLS suite after Day 3 migration."
+    },
+    {
+      "requirement_id": "S4-02",
+      "domain": "SECURITY DEFINER & search_path",
+      "existing_implementation": "All SECURITY DEFINER functions pin explicit search_path without pg_temp and revoke PUBLIC/anon EXECUTE (except health_ping). Unapplied Day 3 20261220150000 defines _ensure_allocation_conversation (service_role/postgres only) and client chat RPCs with pinned search_path.",
+      "evidence_and_source_files": [
+        "supabase/migrations/20261210160000_stage_4_42_idempotency_retention_and_sha256.sql",
+        "supabase/migrations/20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "supabase/migrations/20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+        "supabase/migrations/20261218000000_stage_4_2_f_cld_03_option_a.sql",
+        "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql"
+      ],
+      "verification_performed": "Verified post-Day-3 on isolated PG 17.12 (31/31 migrations, 0 unpinned SECURITY DEFINER functions, _ensure_allocation_conversation restricted, verify_day3_conversations_and_chat.sql & 23/23 SQL suites PASS).",
+      "status": "PASS",
+      "remaining_work": "Re-verify Cloud pg_proc invariants if/when 20261220150000 is approved for staging push."
+    },
+    {
+      "requirement_id": "S4-03",
+      "domain": "AAL / Moderator Auth",
+      "existing_implementation": "is_moderator_or_admin() enforces role + has_verified_aal2(); fail-closed get_my_moderation_capabilities, get_moderator_dispute_queue, get_moderator_dispute_detail; Flutter ModerationRouterListenable and ModeratorMfaGateView.",
+      "evidence_and_source_files": [
+        "supabase/migrations/20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "supabase/migrations/20261211130000_stage_4_45_m2_moderator_rpcs.sql",
+        "docs/stage4/stage4_45_m6_d_local_totp_aal2_verification_report.md",
+        "docs/stage4/stage4_13_a_local_security_fixture_execution_report.md",
+        "lib/features/moderation/presentation/moderation_provider.dart",
+        "test/features/moderation/moderator_m6_d_mfa_navigation_test.dart"
+      ],
+      "verification_performed": "Post-Day-3 isolated GoTrue v2.199.0 + Kong 2.8.1 + PostgREST v16.6 + PG 17.12 verification passed all 4 integration suites (M6-C AAL1, M6-D full TOTP AAL2 + logout downgrade, 4.13A HTTP AAL2, and 176/176 Flutter). Cloud live moderator AAL2 (MOD-AAL-LIVE-01) remains BLOCKED (mods=0, auth.mfa_factors=0); Cloud GoTrue TOTP flags unverified.",
+      "status": "BLOCKED",
+      "remaining_work": "Verify/enable TOTP MFA in Supabase Cloud Dashboard before any moderator provisioning; execute MOD-AAL-LIVE-01 only under explicit Gate 3 approval; re-run Flutter moderation tests."
+    },
+    {
+      "requirement_id": "S4-04",
+      "domain": "Match & Exchange Lifecycle Security",
+      "existing_implementation": "Atomic reservation, capacity accounting, anti-self checks, and dual confirmation across liquidity/match/session RPCs. Unapplied Day 3 migration 20261220150000 updates respond_to_match_request('accept') and _build_my_match_request_payload to auto-create/embed conversation metadata.",
+      "evidence_and_source_files": [
+        "supabase/migrations/202612020002_match_requests_and_allocations.sql",
+        "supabase/migrations/20261206033449_exchange_session_lifecycle_rpcs.sql",
+        "supabase/migrations/20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+        "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql",
+        "docs/stage4/stage4_44_1_cloud_runtime_acceptance_report.md"
+      ],
+      "verification_performed": "Post-Day-3 isolated PG 17.12 verified 31/31 migrations, verify_day3_conversations_and_chat.sql, 23/23 SQL suites, verify_stage4_13_a_http_and_aal2.ps1, and 176/176 Flutter tests PASS (zero respond_to_match_request regressions).",
+      "status": "PASS",
+      "remaining_work": "Stage Cloud push of 20261220150000 separately when approved."
+    },
+    {
+      "requirement_id": "S4-05",
+      "domain": "Idempotency & Replay Protection",
+      "existing_implementation": "Canonical JSONB SHA-256 _idempotency_request_hash, 24h TTL helpers, and 23505 IDEMPOTENCY_CONFLICT across 12 RPCs; Flutter IdempotencyKeyManager UUIDv4 keys; messages uq_messages_idempotent.",
+      "evidence_and_source_files": [
+        "supabase/migrations/20261210160000_stage_4_42_idempotency_retention_and_sha256.sql",
+        "supabase/tests/verify_stage4_42_idempotency_retention.sql",
+        "lib/core/network/idempotency_key_manager.dart",
+        "test/security/stage4_45_3a1_local_http_idempotency_test.dart",
+        "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql"
+      ],
+      "verification_performed": "Post-Day-3 verified verify_stage4_40_intent_idempotency.sql, verify_stage4_42_idempotency_retention.sql, verify_day3_conversations_and_chat.sql (PG 17.12), HTTP 409/23505 idempotency in verify_stage4_13_a_http_and_aal2.ps1, and 176/176 Flutter tests (including stage4_45_3a1_local_http_idempotency_test.dart).",
+      "status": "PASS",
+      "remaining_work": "Optionally run Cloud proxy dropped-response replay if authorized in Cloud E2E."
+    },
+    {
+      "requirement_id": "S4-06",
+      "domain": "Audit Log Immutability",
+      "existing_implementation": "Append-only BEFORE UPDATE OR DELETE triggers on audit_logs and dispute_assignment_history plus PG >= 17 REVOKE MAINTAIN.",
+      "evidence_and_source_files": [
+        "supabase/migrations/20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "supabase/migrations/20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+        "docs/stage4/stage4_9_staging_cloud_migration_deployment_report.md",
+        "docs/stage4/stage4_13_a_local_security_fixture_execution_report.md"
+      ],
+      "verification_performed": "Verified on Cloud PG 17.12 catalog in Stage 4.9 (F-CLD-02 closed, client_maintain_cnt=0) and dynamically verified via IMMUT-01 in Stage 4.13A PG 17.12 execution.",
+      "status": "PASS",
+      "remaining_work": "Include audit immutability SQL assertion in Gate 2 read-only verification and post-Day-3 PG 17.12 regression sweep."
+    },
+    {
+      "requirement_id": "S4-07",
+      "domain": "Dispute Access & Assignment Restrictions",
+      "existing_implementation": "open_exchange_dispute freezes allocation/conversation; M1/M6-A restrict dispute RLS and detail/resolve RPCs to assigned_moderator_id != self with AAL2; M6-B adds admin stale recovery RPCs; M6-C adds 200-message truncation metadata; UI-01/UI-02 harden OpenDisputeSheet.",
+      "evidence_and_source_files": [
+        "supabase/migrations/20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+        "supabase/migrations/20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "supabase/migrations/20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+        "supabase/migrations/20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+        "supabase/migrations/20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql",
+        "lib/features/matching/presentation/widgets/open_dispute_sheet.dart"
+      ],
+      "verification_performed": "Pre-Day-3 PG 17.12 SQL (4.13A) and Flutter tests passed. Cloud runtime RLS-06 and MOD-AAL-LIVE-01 remain BLOCKED (disputes=0, mods=0); M6-B admin_* RPCs have no Flutter UI (M-02).",
+      "status": "BLOCKED",
+      "remaining_work": "Decide Cloud Gate 2/3 fixture & moderator testing authorization; formally scope M6-B admin UI as runbook-only or follow-up stage; re-run Flutter dispute/moderation tests."
+    },
+    {
+      "requirement_id": "S4-08",
+      "domain": "Conversation & Message Authorization",
+      "existing_implementation": "Baseline conversations/conversation_participants/messages RLS with F-CLD-03 private.is_blocked_pair & public.is_conversation_pair_unblocked; unapplied Day 3 20261220150000 adds server-derived chat RPCs and Realtime publication.",
+      "evidence_and_source_files": [
+        "supabase/migrations/202611270004_communication_trust_and_ops_tables.sql",
+        "supabase/migrations/20261218000000_stage_4_2_f_cld_03_option_a.sql",
+        "supabase/tests/verify_stage4_3_f_cld_03_blocked_pair.sql",
+        "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql",
+        "supabase/tests/verify_day3_conversations_and_chat.sql",
+        "lib/features/chat/data/chat_repository.dart",
+        "test/features/chat/chat_repository_and_provider_test.dart",
+        "test/features/chat/chat_ui_and_routing_test.dart"
+      ],
+      "verification_performed": "Post-Day-3 isolated PG 17.12 verified verify_day3_conversations_and_chat.sql, verify_stage4_3_f_cld_03_blocked_pair.sql, 23/23 SQL suites, verify_stage4_13_a_http_and_aal2.ps1 (406/PGRST106 & 403/42501), and 176/176 Flutter tests PASS. Cloud RLS-07 & FCLD03-AUTH-04 remain BLOCKED (conversations=0, messages=0) and 20261220150000 is unpushed to Cloud.",
+      "status": "BLOCKED",
+      "remaining_work": "Decide Cloud staging push of 20261220150000 (with fresh backup) and Gate 2 synthetic chat fixture test."
+    },
+    {
+      "requirement_id": "S4-09",
+      "domain": "User Blocking & Reporting",
+      "existing_implementation": "Backend user_blocks RLS, bilateral is_blocked_pair enforcement across discovery/matching/chat, and hardened submit_user_report RPC (interaction check, anti-self, rate limit, duplicate check). No Flutter client UI exists (GAP-03, GAP-04).",
+      "evidence_and_source_files": [
+        "supabase/migrations/202611270004_communication_trust_and_ops_tables.sql",
+        "supabase/migrations/20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql",
+        "supabase/migrations/20261218000000_stage_4_2_f_cld_03_option_a.sql",
+        "docs/sprint/jan10_day2_implementation_backlog.md"
+      ],
+      "verification_performed": "Backend rules verified on PG 17.12 (4.3, 4.13A) and FCLD03-AUTH-01..03 (4.11). Cloud RLS-09 blocked (user_blocks=0, user_reports=0); zero Flutter UI/repository exists.",
+      "status": "BLOCKED",
+      "remaining_work": "Implement Day 6-7 TrustRepository, server-scoped block/report wrappers (GAP-03, GAP-04), and Flutter UI; decide Cloud Gate 2 block fixture testing."
+    },
+    {
+      "requirement_id": "S4-10",
+      "domain": "Location Privacy & Expiration",
+      "existing_implementation": "discover_compatible_intents snaps coordinates to 6-char geohash (~1.1-1.2 km) without leaking li.approx_location; temporary_location_shares RLS gates expires_at > now() (15m max); ProposeMeetingSheet uses presets/manual coordinates without auto-GPS.",
+      "evidence_and_source_files": [
+        "supabase/migrations/202612020005_discovery_coarse_zone_coords.sql",
+        "supabase/migrations/202611270005_security_helpers_and_rls.sql",
+        "supabase/migrations/20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql",
+        "lib/core/location/device_location_service.dart",
+        "docs/stage4/stage4_44_1_cloud_runtime_acceptance_report.md"
+      ],
+      "verification_performed": "Cloud 4.44.1 and 4.11 (RLS-08-LP) verified coarse discovery and agreed venue isolation. Cloud RLS-08-TLS blocked (temporary_location_shares=0), and GAP-02 client live sharing is deferred to v1.1 per Day 2 backlog.",
+      "status": "PASS",
+      "remaining_work": "Upgrade ProposeMeetingSheet map pin selection (GAP-05) for MVP; formally confirm GAP-02 (temporary_location_shares client UI) stays deferred to v1.1."
+    },
+    {
+      "requirement_id": "S4-11",
+      "domain": "Data Retention & Cleanup",
+      "existing_implementation": "_run_lifecycle_expiry() via 1-min pg_cron job lex_expire_stale_lifecycle_records + bounded SKIP LOCKED cleanup_expired_idempotency_keys via hourly pg_cron job lex_cleanup_expired_idempotency_keys.",
+      "evidence_and_source_files": [
+        "supabase/migrations/20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql",
+        "supabase/migrations/20261210160000_stage_4_42_idempotency_retention_and_sha256.sql",
+        "supabase/tests/verify_stage4_42_idempotency_retention.sql",
+        "docs/stage4/stage4_44_1_cloud_runtime_acceptance_report.md"
+      ],
+      "verification_performed": "verify_stage4_42_idempotency_retention.sql passed on PG 17.12 (4.13A); Cloud pg_cron jobs observed active and error-free in 4.44.1.",
+      "status": "PASS",
+      "remaining_work": "Re-verify Cloud cron.job_run_details during Gate 2 (Group I read-only health probe)."
+    },
+    {
+      "requirement_id": "S4-12",
+      "domain": "Backup & Restore Verification",
+      "existing_implementation": "Verified Cloud PG 17.12 custom-format backup localexchange_stage413b_gate1_20261220_073301.dump (1,564,378 bytes) and repeatable Stage 4.5 backup script with temporary PGPASSFILE ACLs.",
+      "evidence_and_source_files": [
+        "C:\\LocalExchangeBackups\\localexchange_stage413b_gate1_20261220_073301.dump",
+        "C:\\LocalExchangeBackups\\create_stage4_5_backup.ps1",
+        "docs/stage4/stage4_13_b_gate1_restore_verification_report.md",
+        "docs/stage4/stage4_13_b_gate1_restore_verification_matrix.json"
+      ],
+      "verification_performed": "Stage 4.13B Gate 1 full restore into isolated PG 17.12 succeeded (1,775 TOC entries, exit code 0, 0 restore errors, 16/16 Cloud baseline row parity).",
+      "status": "PASS",
+      "remaining_work": "Capture a fresh Cloud backup immediately before any future staging/production migration push (e.g., Day 3/6 migrations)."
+    },
+    {
+      "requirement_id": "S4-13",
+      "domain": "Flutter Integration & Error Handling",
+      "existing_implementation": "REL-01 PGRST301/JWT-expired mapping, ONB-01/ONB-02 auth mapping & PII redaction, scoped OpenDisputeSheet errors, fail-closed ModerationRouterListenable, upload keystore & R8 Gradle guard; plus unverified Day 3 chat UI & HomePlaceholderScreen wiring.",
+      "evidence_and_source_files": [
+        "lib/features/matching/data/matching_repository.dart",
+        "lib/features/auth/data/auth_repository.dart",
+        "lib/features/matching/presentation/widgets/open_dispute_sheet.dart",
+        "lib/app/config/env_config.dart",
+        "lib/features/home/presentation/home_placeholder_screen.dart",
+        "android/app/build.gradle.kts",
+        "docs/stage4/stage4_45_m7_production_readiness_and_cloud_deployment_audit.md",
+        "docs/stage4/stage4_46_m7_1_1_android_upload_signing_report.md"
+      ],
+      "verification_performed": "Post-Day-3 flutter analyze (0 issues) and 176/176 Flutter tests passed. However, EnvConfig HTTPS enforcement details / signed post-Day-3 release APK/AAB, MAPS_API_KEY_RELEASE split, and env.prod.local.json remain unverified/open.",
+      "status": "NOT VERIFIED",
+      "remaining_work": "Confirm release signing / MAPS_API_KEY_RELEASE split, build/verify signed release APK/AAB, and provision env.prod.local.json before production."
+    },
+    {
+      "requirement_id": "S4-14",
+      "domain": "Regression & Security Test Coverage",
+      "existing_implementation": "Full suite of SQL verification scripts (including new verify_day3_conversations_and_chat.sql) and Flutter unit/widget/security tests (including new test/features/chat/*).",
+      "evidence_and_source_files": [
+        "docs/stage4/stage4_13_a_security_test_matrix.json",
+        "docs/stage4/stage4_13_b_gate2_cloud_test_matrix.json",
+        "docs/sprint/jan10_day3_chat_implementation_report.md",
+        "supabase/tests/verify_day3_conversations_and_chat.sql",
+        "test/features/chat/chat_repository_and_provider_test.dart",
+        "test/features/chat/chat_ui_and_routing_test.dart"
+      ],
+      "verification_performed": "Verified complete local post-Day-3 test suite: flutter analyze (0 issues), flutter test (176/176 PASS), git diff --check (0), PG 17.12 (31/31 migrations PASS, 23/23 SQL suites PASS, 4/4 HTTP/AAL2/concurrency PowerShell suites PASS).",
+      "status": "PASS",
+      "remaining_work": "Execute owner-approved live Cloud Gate 2+ checks when ready."
+    }
+  ],
+  "gate2_reconciliation": {
+    "safe_read_only_cloud_tests": [
+      "A (ANON-01..04)",
+      "D (AAL2-GUARD-01..02)",
+      "E (FUNC-ACL-01..05)",
+      "F (IMMUT-CATALOG-01..03)",
+      "I (HEALTH-01..04)"
+    ],
+    "authenticated_session_read_only_cloud_tests": [
+      "B (RLS-01..05, RLS-08-LP)",
+      "C (FCLD03-AUTH-01..03)",
+      "G1 (zero-row empty-table GET confirmation)"
+    ],
+    "fixture_dependent_or_moderator_blocked_cloud_tests": [
+      "G2 (RLS-06, RLS-07, RLS-08-TLS, RLS-09, FCLD03-AUTH-04)",
+      "H (MOD-AAL-LIVE-01)"
+    ],
+    "cloud_write_owner_approval_required": [
+      "Authorized synthetic Gate 2 fixture execution + deterministic cleanup (G2)",
+      "Authorized Gate 3 Cloud moderator promotion + TOTP onboarding + AAL2 proof (H)",
+      "Future Cloud deployment of 20261220150000_day3_conversations_and_chat_rpcs.sql (and subsequent MVP migrations)"
+    ],
+    "local_only_tests": [
+      "J (Stage 4.13A PG 17.12 SQL & GoTrue aal2 suites, M6-B admin_* recovery)",
+      "Post-Day-3 verify_day3_conversations_and_chat.sql & full Flutter suite"
+    ]
+  }
+}

@@ -7,6 +7,7 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../core/widgets/lex_button.dart';
 import '../../../core/widgets/lex_state_views.dart';
 import '../../../core/widgets/non_custodial_banner.dart';
+import '../../chat/presentation/chat_provider.dart';
 import '../../identity/presentation/identity_provider.dart';
 import '../../intents/presentation/intents_provider.dart';
 import '../../matching/presentation/matches_provider.dart';
@@ -21,6 +22,9 @@ class HomePlaceholderScreen extends ConsumerWidget {
     final identity = ref.watch(identityProvider).identity;
     final intentsState = ref.watch(intentsProvider);
     final matchesState = ref.watch(matchesProvider);
+    final unreadChats = ref.watch(
+      conversationsProvider.select((s) => s.totalUnreadCount),
+    );
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -83,6 +87,14 @@ class HomePlaceholderScreen extends ConsumerWidget {
                     'Match Requests (${matchesState.incomingPending.length} incoming)',
                 icon: Icons.handshake_outlined,
                 onPressed: () => context.go(RouteNames.matchesPath),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              LexSecondaryButton(
+                label: unreadChats > 0
+                    ? 'Exchange Chats ($unreadChats unread)'
+                    : 'Exchange Chats',
+                icon: Icons.chat_bubble_outline_rounded,
+                onPressed: () => context.push(RouteNames.conversationsPath),
               ),
               const SizedBox(height: AppSpacing.md),
               const LexEmptyState(

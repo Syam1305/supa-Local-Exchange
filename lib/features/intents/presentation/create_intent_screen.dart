@@ -34,6 +34,7 @@ class _CreateIntentScreenState extends ConsumerState<CreateIntentScreen> {
   int _validityHours = 24;
   bool _isReviewStep = false;
   int? _reviewedAmountPaise;
+  DateTime? _reviewedAvailableUntil;
 
   @override
   void initState() {
@@ -63,12 +64,18 @@ class _CreateIntentScreenState extends ConsumerState<CreateIntentScreen> {
 
     setState(() {
       _reviewedAmountPaise = paise;
+      _reviewedAvailableUntil ??= DateTime.now().toUtc().add(
+        Duration(hours: _validityHours),
+      );
       _isReviewStep = true;
     });
   }
 
   Future<void> _submitIntent() async {
     final paise = _reviewedAmountPaise;
+    final availableUntil =
+        _reviewedAvailableUntil ??
+        DateTime.now().toUtc().add(Duration(hours: _validityHours));
     if (paise == null) return;
 
     final created = await ref
@@ -81,9 +88,7 @@ class _CreateIntentScreenState extends ConsumerState<CreateIntentScreen> {
           approxLat: _selectedHub.approxLat,
           approxLng: _selectedHub.approxLng,
           discoveryRadiusMeters: _radiusMeters,
-          availableUntil: DateTime.now().toUtc().add(
-            Duration(hours: _validityHours),
-          ),
+          availableUntil: availableUntil,
           notes: _notesController.text,
         );
 
@@ -385,7 +390,10 @@ class _CreateIntentScreenState extends ConsumerState<CreateIntentScreen> {
           icon: Icons.edit_outlined,
           onPressed: isSubmitting
               ? null
-              : () => setState(() => _isReviewStep = false),
+              : () => setState(() {
+                  _isReviewStep = false;
+                  _reviewedAvailableUntil = null;
+                }),
         ),
       ],
     );

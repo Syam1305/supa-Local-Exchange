@@ -1,0 +1,231 @@
+{
+    "audit_date":  "2026-12-20",
+    "target_deadline":  "2027-01-10",
+    "remaining_days":  21,
+    "daily_capacity_hours":  "5-6",
+    "workspace":  "C:\\Projects\\LocalExchange",
+    "git_branch":  "main",
+    "read_only_audit":  true,
+    "baseline_checks":  {
+                            "flutter_analyze_exit":  0,
+                            "flutter_analyze_issues":  0,
+                            "flutter_test_exit":  0,
+                            "flutter_tests_passed":  170,
+                            "flutter_tests_failed":  0,
+                            "flutter_tests_skipped":  0,
+                            "flutter_test_files":  32,
+                            "sql_migrations_applied_in_staging":  30,
+                            "rls_enabled_public_tables":  26,
+                            "total_public_tables":  26,
+                            "sql_regression_suites_passed_stage413a":  13,
+                            "stage413b_gate1_restore_verdict":  "RESTORE VERIFIED - READY FOR GATE 1 OWNER REVIEW",
+                            "git_diff_check_exit":  0,
+                            "env_prod_local_json_exists":  false,
+                            "upload_keystore_exists":  true,
+                            "android_key_properties_configured":  true
+                        },
+    "feature_matrix":  [
+                           {
+                               "id":  "FEAT-01",
+                               "area":  "Flutter App Architecture, Navigation \u0026 Env Safety",
+                               "status":  "COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "COMPLETE",
+                               "test_coverage":  "EnvConfig, AppRouter, Theme, Logger unit/widget tests passing",
+                               "gaps":  [
+                                            "Rename HomePlaceholderScreen/ProfilePlaceholderScreen/SettingsPlaceholderScreen to non-placeholder names during polish"
+                                        ],
+                               "mvp_priority":  "P2_CLEANUP"
+                           },
+                           {
+                               "id":  "FEAT-02",
+                               "area":  "Authentication \u0026 Session Management (Phone OTP + Offline Sign-out)",
+                               "status":  "COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "COMPLETE",
+                               "test_coverage":  "Unit/widget tests passing + Stage 4.11 dual-device Phone OTP \u0026 bidirectional logout verified on staging",
+                               "gaps":  [
+                                            "Re-verify Twilio OTP \u0026 session flow on dedicated production Supabase project before Jan 10"
+                                        ],
+                               "mvp_priority":  "P0_VERIFY"
+                           },
+                           {
+                               "id":  "FEAT-03",
+                               "area":  "Profile \u0026 LocalExchange Public Identity (LEX-XXXXXX)",
+                               "status":  "COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "COMPLETE",
+                               "test_coverage":  "Identity repository, retry, routing \u0026 profile form widget tests passing + Stage 4.11 live Cloud verified",
+                               "gaps":  [
+                                            "Link Terms of Use \u0026 Privacy Policy documents inside onboarding/settings"
+                                        ],
+                               "mvp_priority":  "P2_POLISH"
+                           },
+                           {
+                               "id":  "FEAT-04",
+                               "area":  "Liquidity Intent Management (Create, Edit, Pause, Cancel, Idempotency)",
+                               "status":  "COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "COMPLETE",
+                               "test_coverage":  "Unit/widget + Stage 4.40/4.42 idempotency HTTP \u0026 PG 17 SQL tests passing",
+                               "gaps":  [
+                                            "Allow custom map/zone selection beyond 10 LocalityPresets cities if expanding geography at launch"
+                                        ],
+                               "mvp_priority":  "P2_OPTIONAL"
+                           },
+                           {
+                               "id":  "FEAT-05",
+                               "area":  "Matching, Discovery \u0026 Foreground-Only Coarse Zone Map",
+                               "status":  "COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "COMPLETE",
+                               "test_coverage":  "Discovery Map/List + geolocator opt-in + cluster tests passing; Stage 4.11 Cloud RLS-04 verified",
+                               "gaps":  [
+                                            "None on coarse-zone discovery"
+                                        ],
+                               "mvp_priority":  "DONE"
+                           },
+                           {
+                               "id":  "FEAT-06",
+                               "area":  "Exchange Sessions, Meeting Proposals \u0026 Dual-Confirmation Completion",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "PARTIALLY_COMPLETE",
+                               "test_coverage":  "Match/Session lifecycle SQL \u0026 widget tests passing",
+                               "gaps":  [
+                                            "ProposeMeetingSheet uses 5 hardcoded PublicVenuePresets + manual text rather than live Google Places / map pin picker"
+                                        ],
+                               "mvp_priority":  "P1_MVP"
+                           },
+                           {
+                               "id":  "FEAT-07",
+                               "area":  "Conversations \u0026 In-App Text Messaging",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "PARTIALLY_COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "Schema, F-CLD-03 block check \u0026 read_only dispute lock verified via privileged seed in Stage 4.13A PG 17",
+                               "gaps":  [
+                                            "GAP-01: respond_to_match_request(\u0027accept\u0027) does not create conversations/conversation_participants; no client RPC creates/lists conversations",
+                                            "Zero Flutter ChatRepository, Realtime stream, or ExchangeChatScreen",
+                                            "Cloud runtime RLS-07 / FCLD03-AUTH-04 blocked due to 0 conversations"
+                                        ],
+                               "mvp_priority":  "P0_MVP_CRITICAL"
+                           },
+                           {
+                               "id":  "FEAT-08",
+                               "area":  "Temporary Live Meetup Location Sharing",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "PARTIALLY_COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "Table TTL \u003c=60m, RLS visibility \u0026 dispute auto-revoke verified via privileged seed in Stage 4.13A PG 17",
+                               "gaps":  [
+                                            "GAP-02: Zero client RPCs to start, ping coordinates, or stop temporary_location_shares",
+                                            "Zero Flutter live-share UI/map control on MatchRequestDetailScreen",
+                                            "Cloud runtime RLS-08-TLS blocked due to 0 shares"
+                                        ],
+                               "mvp_priority":  "P0_MVP_CRITICAL"
+                           },
+                           {
+                               "id":  "FEAT-09",
+                               "area":  "User Blocking \u0026 Unblocking",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "F-CLD-03 RPC revocation \u0026 block/unblock SQL/HTTP verified in Stage 4.13A PG 17; read-only F-CLD-03 probes passed on Cloud",
+                               "gaps":  [
+                                            "Zero Flutter Block/Unblock repository, UI trigger, or BlockedUsersScreen",
+                                            "Cloud runtime RLS-09 blocked due to 0 user_blocks rows"
+                                        ],
+                               "mvp_priority":  "P0_MVP_CRITICAL"
+                           },
+                           {
+                               "id":  "FEAT-10",
+                               "area":  "User Safety Reporting",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "submit_user_report RPC verified in Stage 4.35/4.39 SQL suites",
+                               "gaps":  [
+                                            "Zero Flutter repository or UI sheet calling submit_user_report"
+                                        ],
+                               "mvp_priority":  "P0_MVP_CRITICAL"
+                           },
+                           {
+                               "id":  "FEAT-11",
+                               "area":  "Reputation \u0026 Reliability Events",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "PARTIALLY_COMPLETE",
+                               "test_coverage":  "Server reputation recalculation tested in Phase 6/4.39 SQL",
+                               "gaps":  [
+                                            "Profile shows tier/count summary only; no detailed reputation_events history UI"
+                                        ],
+                               "mvp_priority":  "P1_MVP"
+                           },
+                           {
+                               "id":  "FEAT-12",
+                               "area":  "Exchange Disputes \u0026 Moderator AAL2 Workspace",
+                               "status":  "BLOCKED",
+                               "backend_status":  "COMPLETE",
+                               "flutter_ui_status":  "PARTIALLY_COMPLETE",
+                               "test_coverage":  "170 Flutter tests + Stage 4.45 M1-M6C SQL + Stage 4.13A GoTrue AAL2 HTTP passing locally",
+                               "gaps":  [
+                                            "Live Cloud runtime acceptance (RLS-06 \u0026 MOD-AAL-LIVE-01) blocked: mods=0 and disputes=0 on staging",
+                                            "Admin stale-dispute RPCs (admin_list_stale_exchange_disputes, admin_reassign_exchange_dispute, admin_recover_stale_exchange_dispute) lack Flutter UI"
+                                        ],
+                               "mvp_priority":  "P0_SECURITY_GATE"
+                           },
+                           {
+                               "id":  "FEAT-13",
+                               "area":  "Push Notifications (FCM + notification_events)",
+                               "status":  "NOT_IMPLEMENTED",
+                               "backend_status":  "PARTIALLY_COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "device_tokens \u0026 notification_events schema/RLS tested in SQL only",
+                               "gaps":  [
+                                            "No firebase_messaging / Firebase config in Android or pubspec.yaml",
+                                            "No Flutter device token registration/cleanup or Edge Function FCM push dispatcher"
+                                        ],
+                               "mvp_priority":  "P0_MVP_CRITICAL"
+                           },
+                           {
+                               "id":  "FEAT-14",
+                               "area":  "Appeals Workflow",
+                               "status":  "NOT_IMPLEMENTED",
+                               "backend_status":  "PARTIALLY_COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "Table RLS only",
+                               "gaps":  [
+                                            "Zero RPCs and zero Flutter UI (recommended defer to v1.1 post-Jan 10)"
+                                        ],
+                               "mvp_priority":  "DEFER_V1_1"
+                           },
+                           {
+                               "id":  "FEAT-15",
+                               "area":  "Voice Calling (LiveKit)",
+                               "status":  "NOT_IMPLEMENTED",
+                               "backend_status":  "PARTIALLY_COMPLETE",
+                               "flutter_ui_status":  "NOT_IMPLEMENTED",
+                               "test_coverage":  "Schema tables \u0026 LIVEKIT_WSS_URL env key only",
+                               "gaps":  [
+                                            "No LiveKit Flutter SDK, token Edge Function, or Call UI (recommended defer to v1.1 post-Jan 10)"
+                                        ],
+                               "mvp_priority":  "DEFER_V1_1"
+                           },
+                           {
+                               "id":  "FEAT-16",
+                               "area":  "Android Release Build, Signing \u0026 Production Supabase Cutover",
+                               "status":  "PARTIALLY_COMPLETE",
+                               "backend_status":  "BLOCKED",
+                               "flutter_ui_status":  "COMPLETE",
+                               "test_coverage":  "Stage 4.46 Gradle signing guards \u0026 proguard configured; Stage 4.11A debug staging APK verified on 2 emulators",
+                               "gaps":  [
+                                            "Separate production Supabase project \u0026 env.prod.local.json missing (env_prod_local_json_exists=false)",
+                                            "No verified post-4.2 release .aab build + apksigner/jarsigner check yet",
+                                            "MAPS_API_KEY_RELEASE not separated from debug Maps key with Play SHA-1 restriction",
+                                            "Direct package patch updates available (geolocator, go_router, supabase_flutter)"
+                                        ],
+                               "mvp_priority":  "P0_RELEASE_GATE"
+                           }
+                       ]
+}

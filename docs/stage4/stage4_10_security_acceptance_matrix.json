@@ -1,0 +1,286 @@
+{
+  "stage": "4.10",
+  "title": "Live Cloud Security Acceptance Testing Matrix",
+  "date_utc": "2026-12-19",
+  "overall_verdict": "BLOCKED — REQUIRED AUTHENTICATED SESSIONS UNAVAILABLE",
+  "cloud_baseline": {
+    "project_ref": "odfnltinkpjwsafvjbon",
+    "app_env": "staging",
+    "postgresql_version": "17.12",
+    "server_version_num": 170012,
+    "applied_migrations": 30,
+    "pending_migrations": 0,
+    "public_tables": 26,
+    "rls_enabled_tables": 26,
+    "platform_users_count": 4,
+    "moderator_admin_accounts_count": 0,
+    "unsafe_secdef_functions": 0,
+    "unsafe_true_policies": 0,
+    "client_maintain_privileges": 0,
+    "anon_public_table_privileges": 0,
+    "cloud_modified_during_stage_4_10": false
+  },
+  "environment_summary": {
+    "live_cloud_read_only_and_anon": {
+      "passed": 10,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0
+    },
+    "live_cloud_authenticated_runtime": {
+      "passed": 0,
+      "failed": 0,
+      "blocked": 11,
+      "not_applicable": 0
+    },
+    "local_postgresql_15": {
+      "passed": 5,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0
+    },
+    "isolated_postgresql_17": {
+      "passed": 9,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0
+    },
+    "flutter_unit_widget": {
+      "passed": 170,
+      "failed": 0,
+      "blocked": 0,
+      "not_applicable": 0,
+      "flutter_analyze_issues": 0
+    }
+  },
+  "tests": [
+    {
+      "test_id": "CLD-BASE-01",
+      "category": "Cloud Baseline & Schema Parity",
+      "test_objective": "Confirm project ref, staging env, PG 17.12, 30 applied / 0 pending migrations, 26/26 RLS tables, and 0 moderators.",
+      "expected_behavior": "Target odfnltinkpjwsafvjbon matches Stage 4.9 post-deployment baseline with zero unauthorized drift.",
+      "actual_behavior": "Verified 30 applied migrations (202611270001..20261218000000), 0 pending, PG 17.12 (170012), 26/26 public tables RLS enabled, 0 moderator/admin accounts, 0 unsafe SECURITY DEFINER, 0 USING(true)/WITH CHECK(true) policies, 0 client MAINTAIN, 0 anon/PUBLIC table grants.",
+      "environment": "Live Cloud verification (read-only)",
+      "result": "PASS",
+      "evidence_reference": "supabase migration list --linked; supabase db query --linked --read-only",
+      "blocker_or_limitation": null,
+      "follow_up_requirement": "None for baseline parity."
+    },
+    {
+      "test_id": "CLD-ANON-01",
+      "category": "Anonymous PostgREST Boundary",
+      "test_objective": "Verify unauthenticated anon requests cannot read protected tables or invoke privileged moderation/block/claim RPCs.",
+      "expected_behavior": "All protected tables return 401 and all restricted RPCs return 401/404.",
+      "actual_behavior": "9/9 GET /rest/v1/* table probes returned HTTP 401; 10/10 POST /rest/v1/rpc/* probes returned HTTP 401 (get_my_moderation_capabilities, get_moderator_dispute_queue, admin_list_stale_exchange_disputes) or HTTP 404 (is_blocked_pair, is_conversation_pair_unblocked, get_moderator_dispute_detail, claim_exchange_dispute, resolve_exchange_dispute, admin_reassign_exchange_dispute, admin_recover_stale_exchange_dispute).",
+      "environment": "Live Cloud verification (anon HTTP REST)",
+      "result": "PASS",
+      "evidence_reference": "env.cloud.local.json anon probes -> 19/19 denied",
+      "blocker_or_limitation": null,
+      "follow_up_requirement": "None."
+    },
+    {
+      "test_id": "CLD-FCLD03-01",
+      "category": "F-CLD-03 Catalog & Helper Lockdown",
+      "test_objective": "Verify private schema, private.is_blocked_pair, public.is_blocked_pair revocations, and scoped is_conversation_pair_unblocked + messages RLS policy on Cloud.",
+      "expected_behavior": "public/anon/authenticated lack EXECUTE on public.is_blocked_pair and private.is_blocked_pair and USAGE on private schema; messages_insert_active_non_blocked uses is_conversation_pair_unblocked(conversation_id).",
+      "actual_behavior": "Verified ibp_pub=false, ibp_anon=false, ibp_auth=false, ibp_srv=true, priv_anon=false, priv_auth=false, pibp_auth=false, conv_helper_scoped=true, and messages_insert_active_non_blocked WITH CHECK calls is_conversation_pair_unblocked(conversation_id).",
+      "environment": "Live Cloud verification (read-only catalog)",
+      "result": "PASS",
+      "evidence_reference": "pg_catalog privilege & pg_policies read-only Cloud check",
+      "blocker_or_limitation": "Live authenticated PostgREST denial for arbitrary pair probes still requires real authenticated sessions (CLD-FCLD03-02).",
+      "follow_up_requirement": "Run live authenticated probe check in CLD-FCLD03-02 once staging OTP sessions are available."
+    },
+    {
+      "test_id": "CLD-FCLD03-02",
+      "category": "F-CLD-03 Authenticated Runtime Probing",
+      "test_objective": "Verify an authenticated Cloud user receives denial on /rest/v1/rpc/is_blocked_pair and false from is_conversation_pair_unblocked(foreign_conv_id), and blocked pairs cannot message.",
+      "expected_behavior": "Authenticated PostgREST rejects arbitrary-pair probing and non-participant conversation probing fails closed.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "N/A — blocked on missing legitimate authenticated staging JWT sessions",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions are unavailable in this session without forging JWTs or altering test accounts (both prohibited).",
+      "follow_up_requirement": "Execute with two authorized staging accounts signed in via legitimate Phone OTP flow."
+    },
+    {
+      "test_id": "CLD-MOD-CAT-01",
+      "category": "Moderator AAL2 & Dispute Workflow Guards",
+      "test_objective": "Inspect live Cloud _current_jwt_aal, is_moderator_or_admin, claim_exchange_dispute, resolve_exchange_dispute, M2/M6-C detail/queue, and M6-B admin recovery definitions & grants.",
+      "expected_behavior": "All moderator/admin functions pin search_path, check _current_jwt_aal() = 'aal2', enforce self-exclusion and assignment ownership, reject open disputes in resolve_exchange_dispute with 42501 DISPUTE_ACCESS_DENIED, and expose truncation metadata in detail RPC.",
+      "actual_behavior": "Verified jwt_aal_locked=true, mod_aal2=true, claim_guarded=true, resolve_guarded=true (checks v_dispute.status='open' + DISPUTE_ACCESS_DENIED + MFA_REQUIRED), detail_guarded=true, admin_recovery_guarded=true, and zero blanket OR is_moderator_or_admin() RLS policies.",
+      "environment": "Live Cloud verification (read-only catalog)",
+      "result": "PASS",
+      "evidence_reference": "pg_get_functiondef & pg_policies read-only Cloud verification",
+      "blocker_or_limitation": "Runtime execution blocked because Cloud moderator/admin account count is 0.",
+      "follow_up_requirement": "Execute CLD-MOD-AAL2-01 only after separate approval to provision a dedicated TOTP-enrolled moderator test account."
+    },
+    {
+      "test_id": "CLD-MOD-AAL2-01",
+      "category": "Moderator AAL2 Runtime Acceptance",
+      "test_objective": "Execute live Cloud AAL1 denial (MFA_REQUIRED), TOTP AAL2 queue/claim/detail truncation/resolve, unclaimed open dispute rejection, self-moderation block, and M6-B admin reassignment/recovery.",
+      "expected_behavior": "AAL1 denied; AAL2 moderator accesses only claimed non-self dispute; unclaimed/other-mod resolution fails closed with 42501 DISPUTE_ACCESS_DENIED.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated moderator runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Cloud platform_users moderator/admin count = 0",
+      "blocker_or_limitation": "No authorized Cloud moderator/admin account exists (mods = 0) and Stage 4.10 prohibits creating/promoting moderator accounts or bypassing AAL2.",
+      "follow_up_requirement": "Requires explicit project-owner approval under docs/stage4/moderator_provisioning_and_revocation_runbook.md + Cloud TOTP MFA verification."
+    },
+    {
+      "test_id": "CLD-AUDIT-01",
+      "category": "Audit Log & Assignment History Immutability",
+      "test_objective": "Verify Cloud audit_logs and dispute_assignment_history revoke all client write/DDL/MAINTAIN privileges and install row + truncate immutability triggers.",
+      "expected_behavior": "authenticated has zero INSERT/UPDATE/DELETE/TRUNCATE/MAINTAIN grants on both tables and 4 immutability triggers exist.",
+      "actual_behavior": "Verified al_auth_write=false, dah_auth_write=false, client_maintain_cnt=0, and immut_trigs=4 (trg_audit_logs_immutable_row, trg_audit_logs_immutable_truncate, trg_dispute_assignment_history_immutable_row, trg_dispute_assignment_history_immutable_truncate).",
+      "environment": "Live Cloud verification (read-only catalog)",
+      "result": "PASS",
+      "evidence_reference": "pg_trigger & pg_catalog.has_table_privilege Cloud verification",
+      "blocker_or_limitation": "Live destructive UPDATE/DELETE/TRUNCATE attempt prohibited against Cloud audit records; runtime trigger throw verified in rolled-back PG15/PG17 tests.",
+      "follow_up_requirement": "None for staging catalog."
+    },
+    {
+      "test_id": "RLS-01",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Own profile access: User A and User B each read their own permitted platform_users and user_profiles rows via Cloud PostgREST.",
+      "expected_behavior": "User A sees only User A row; User B sees only User B row.",
+      "actual_behavior": "Not executed on live Cloud (RLS policies verified statically via pg_policies: platform_users_select_own uses auth_user_id = auth.uid(); user_profiles_select_own_or_assigned_mod uses user_id = current_platform_user_id()).",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "pg_policies verified statically; runtime blocked (env.cloud.local.json contains no user OTPs/JWTs)",
+      "blocker_or_limitation": "Two independent legitimate Cloud Phone OTP sessions unavailable without test-user login credentials or forbidden JWT forgery.",
+      "follow_up_requirement": "Provide authorized interactive OTP login sessions for two staging test accounts."
+    },
+    {
+      "test_id": "RLS-02",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Cross-account profile isolation: User A cannot read User B protected platform_users or user_profiles fields directly and vice versa.",
+      "expected_behavior": "Zero cross-account rows returned via PostgREST direct SELECT.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (platform_users_select_own, user_profiles_select_own_or_assigned_mod); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run cross-account GET /rest/v1/user_profiles and /rest/v1/platform_users probes with two legitimate OTP sessions."
+    },
+    {
+      "test_id": "RLS-03",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Liquidity intent isolation: Users read only their own liquidity_intents and intent_status_history rows directly, while discover_compatible_intents exposes only coarse public match fields.",
+      "expected_behavior": "Direct SELECT on liquidity_intents & intent_status_history returns only caller-owned rows.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (liquidity_intents_select_owner, intent_status_history_select_owner); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run live dual-session direct SELECT and discovery RPC checks."
+    },
+    {
+      "test_id": "RLS-04",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Match isolation: Users cannot access unrelated match_requests or match_allocations.",
+      "expected_behavior": "Direct SELECT returns only rows where caller is requester/target or cash/upi provider.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (match_requests_select_participants, match_allocations_select_participants_or_mod); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run live dual-session match isolation check."
+    },
+    {
+      "test_id": "RLS-05",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Session isolation: Exchange session visibility follows participant authorization.",
+      "expected_behavior": "Non-participants read zero exchange_sessions rows.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (exchange_sessions_select_participants_or_mod); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run live dual-session exchange_sessions check."
+    },
+    {
+      "test_id": "RLS-06",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Dispute isolation: Unrelated users cannot access private dispute or dispute_assignment_history records.",
+      "expected_behavior": "Non-participant ordinary users read zero disputes or dispute_assignment_history rows.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (disputes_select_participants_or_mod, dispute_assignment_history_select_admin); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run live dual-session dispute isolation check."
+    },
+    {
+      "test_id": "RLS-07",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Message isolation: Conversation messages are accessible only to authorized conversation participants.",
+      "expected_behavior": "Non-participants read zero messages rows and cannot insert messages.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (messages_select_participant, messages_insert_active_non_blocked); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run live dual-session message isolation check."
+    },
+    {
+      "test_id": "RLS-08",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Location isolation: Exact coordinates in location_proposals and temporary_location_shares are never exposed to unauthorized users.",
+      "expected_behavior": "Unrelated users see zero location_proposals and zero temporary_location_shares rows.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified (location_proposals_select_participants_or_mod, temp_location_shares_select_scoped); live runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable.",
+      "follow_up_requirement": "Run live dual-session location isolation check."
+    },
+    {
+      "test_id": "RLS-09",
+      "category": "Two-User Authenticated RLS Acceptance",
+      "test_objective": "Blocked-user isolation: Blocked pairs cannot send messages or complete restricted conversation/matching operations.",
+      "expected_behavior": "messages_insert_active_non_blocked denies blocked participants cleanly without leaking block rows.",
+      "actual_behavior": "Not executed on live Cloud.",
+      "environment": "Live Cloud verification (authenticated two-user runtime)",
+      "result": "BLOCKED",
+      "evidence_reference": "Static policy verified + verified in isolated PG 17 verify_stage4_3_f_cld_03_blocked_pair.sql; live Cloud runtime blocked",
+      "blocker_or_limitation": "Two independent legitimate Cloud OTP authenticated sessions unavailable and Cloud write restrictions prohibit modifying blocks.",
+      "follow_up_requirement": "Run with authorized dual staging sessions in a controlled test window."
+    },
+    {
+      "test_id": "PG15-MOD-01..05",
+      "category": "Local PostgreSQL 15 Security Regression",
+      "test_objective": "Verify M1, M2, M6-A, M6-B, and M6-C SQL security suites inside rolled-back transactions on local PG 15.20.",
+      "expected_behavior": "All 5 suites exit 0 with full RLS isolation, AAL2 checks, immutability triggers, and truncation metadata.",
+      "actual_behavior": "5/5 exited 0 on supabase_db_local_exchange (verify_stage4_45_m1_moderator_hardening.sql, m2, m6_a, m6_b, m6_c).",
+      "environment": "Local PostgreSQL 15.20 (supabase_db_local_exchange)",
+      "result": "PASS",
+      "evidence_reference": "Stage 4.10 PG15 execution: all 5 suites EXIT=0",
+      "blocker_or_limitation": "Local PG 15 stack is at 29 migrations (F-CLD-03 tested on isolated PG 17.12 instead); local test success does not replace live Cloud sessions.",
+      "follow_up_requirement": "None."
+    },
+    {
+      "test_id": "PG17-SEC-01..09",
+      "category": "Isolated PostgreSQL 17.12 Full Security & F-CLD-03 Regression",
+      "test_objective": "Restore pre-Stage-4.9 Cloud PG 17 dump, apply all 6 deployed migrations, and execute 9 security suites including REVOKE MAINTAIN, AAL2, unclaimed open rejection, M6-B recovery, M6-C truncation, and F-CLD-03 workflow.",
+      "expected_behavior": "All 9 suites pass cleanly on PG 17.12 in rolled-back transactions.",
+      "actual_behavior": "9/9 exited 0 on disposable PG 17.12 (stage410_pg17_sec): verify_stage2_schema.sql, verify_stage4_39_batch2_disputes.sql, verify_stage4_42_idempotency_retention.sql, m1, m2, m6_a, m6_b, m6_c, verify_stage4_3_f_cld_03_blocked_pair.sql; container cleaned up cleanly.",
+      "environment": "Isolated PostgreSQL 17.12 (stage410_pg17_sec)",
+      "result": "PASS",
+      "evidence_reference": "Stage 4.10 isolated PG 17.12 execution: 9/9 EXIT=0, PG17_CLEANUP_EXIT=0",
+      "blocker_or_limitation": "Isolated PG 17 simulation; real Cloud GoTrue/PostgREST runtime checks remain separate.",
+      "follow_up_requirement": "None."
+    },
+    {
+      "test_id": "FLT-01",
+      "category": "Flutter Static Analysis & Unit/Widget Security Suite",
+      "test_objective": "Verify static analysis and all Flutter tests covering capability cache invalidation, auth/session/token changes, PGRST301/expired JWT auth failures, dispute_access_denied clearing, message truncation UI, dashboard authorization, and dispute detail handling.",
+      "expected_behavior": "0 analyzer issues and 170/170 unit/widget tests pass.",
+      "actual_behavior": "flutter analyze: No issues found (ANALYZE_EXIT=0); flutter test: 170/170 passed (FLUTTER_TEST_EXIT=0), including moderator_m6_c_cache_and_truncation_test.dart, moderator_m6_d_mfa_navigation_test.dart, moderator_claim_and_resolution_test.dart, moderator_dashboard_test.dart, matching_repository_auth_error_test.dart, stage4_39_batch3_security_test.dart.",
+      "environment": "Flutter unit/widget verification (3.44.8)",
+      "result": "PASS",
+      "evidence_reference": "Stage 4.10 flutter analyze (0 issues) & flutter test (170/170 passed)",
+      "blocker_or_limitation": "Widget/unit suites run against fake/mock repositories and local HTTP mocks rather than live Cloud.",
+      "follow_up_requirement": "None."
+    }
+  ]
+}

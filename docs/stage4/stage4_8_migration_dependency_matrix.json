@@ -1,0 +1,277 @@
+{
+  "stage": "4.8",
+  "title": "Controlled Cloud Migration Deployment Dependency Matrix",
+  "generated_utc": "2026-12-19",
+  "project_ref": "odfnltinkpjwsafvjbon",
+  "environment": "staging",
+  "postgresql_target_version": "17.12",
+  "cloud_baseline": {
+    "applied_migrations_count": 24,
+    "latest_applied_migration": "20261210160000",
+    "pending_migrations_count": 6,
+    "unexpected_cloud_only_migrations": 0,
+    "public_tables": 25,
+    "rls_enabled_tables": 25,
+    "platform_users_count": 4,
+    "moderator_admin_accounts_count": 0
+  },
+  "deployment_window_policy": {
+    "single_uninterrupted_window_required": true,
+    "m1_and_m6_a_must_ship_together": true,
+    "moderator_provisioning_allowed_during_window": false,
+    "rationale": "M1 alone leaves 13 domain/ops tables with blanket OR is_moderator_or_admin() direct SELECT policies and permits resolving unclaimed open disputes until M6-A commits. M6-B closes stale-claim recovery (dispute_assignment_history), M6-C aligns get_moderator_dispute_detail truncation metadata with the Flutter client, and F-CLD-03 Option A closes the third-party is_blocked_pair RPC side-channel. All 6 must execute sequentially inside one approved window while Cloud moderator_admin_accounts_count = 0."
+  },
+  "migrations": [
+    {
+      "deployment_order": 1,
+      "id": "M1",
+      "filename": "20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+      "timestamp": "20261211120000",
+      "byte_size": 35737,
+      "expected_checksum": "64117266B4B08939477A2E471AA3D172F3B2AFFEE1FD426990BF439AB86FD7DD",
+      "actual_checksum": "64117266B4B08939477A2E471AA3D172F3B2AFFEE1FD426990BF439AB86FD7DD",
+      "checksum_match": true,
+      "dependencies": [
+        "20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+        "20261210160000_stage_4_42_idempotency_retention_and_sha256.sql"
+      ],
+      "blocks": [
+        "M2",
+        "M6-A",
+        "M6-B",
+        "M6-C"
+      ],
+      "risk_level": "HIGH",
+      "atomic_deployment_note": "Must NEVER be deployed without M6-A in the same window. Also non-idempotent on raw psql re-run because policy platform_users_select_own is created without DROP POLICY IF EXISTS platform_users_select_own (safe under single tracked supabase db push).",
+      "key_objects": [
+        "public._current_jwt_aal()",
+        "public.is_moderator_or_admin()",
+        "public.is_admin_user()",
+        "public.prevent_audit_log_mutation()",
+        "public.audit_logs (REVOKE MAINTAIN >= 170000 + row/truncate immutability triggers)",
+        "public.disputes (assigned_moderator_id, claimed_at, idx_disputes_status_assigned_created)",
+        "public.claim_exchange_dispute(uuid, uuid)",
+        "public.is_assigned_dispute_moderator_for_conversation(uuid)",
+        "public.is_assigned_dispute_moderator_for_session(uuid)",
+        "public.resolve_exchange_dispute(uuid, text, text, uuid)",
+        "policies: audit_logs_select_mod_or_admin, messages_select_participant, location_proposals_select_participants_or_mod, platform_users_select_own"
+      ],
+      "test_references": {
+        "local_pg17_sql": [
+          "supabase/tests/verify_stage4_45_m1_moderator_hardening.sql",
+          "supabase/tests/verify_stage4_39_batch2_disputes.sql",
+          "supabase/tests/verify_stage4_42_idempotency_retention.sql"
+        ],
+        "gotrue_aal2_integration": [
+          "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+          "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1"
+        ],
+        "flutter_tests": [
+          "test/features/moderation/moderator_claim_and_resolution_test.dart",
+          "test/features/moderation/moderator_m6_d_mfa_navigation_test.dart"
+        ],
+        "cloud_post_deploy_required": [
+          "Verify triggers trg_audit_logs_immutable_row & trg_audit_logs_immutable_truncate",
+          "Verify REVOKE MAINTAIN on public.audit_logs",
+          "Verify _current_jwt_aal() and is_moderator_or_admin() enforce aal2",
+          "Live AAL1/AAL2 moderator claim & MFA rejection checks (after M6-A..F-CLD-03 commit and approved moderator provisioning)"
+        ]
+      },
+      "status": "READY_IN_SINGLE_WINDOW"
+    },
+    {
+      "deployment_order": 2,
+      "id": "M2",
+      "filename": "20261211130000_stage_4_45_m2_moderator_rpcs.sql",
+      "timestamp": "20261211130000",
+      "byte_size": 24770,
+      "expected_checksum": "667E1F3F7DE952F09B442E896D51124140D83BB81CB36551E47569ABF6AA2CDB",
+      "actual_checksum": "667E1F3F7DE952F09B442E896D51124140D83BB81CB36551E47569ABF6AA2CDB",
+      "checksum_match": true,
+      "dependencies": [
+        "M1 (assigned_moderator_id, claimed_at, _current_jwt_aal, is_moderator_or_admin, is_admin_user)"
+      ],
+      "blocks": [
+        "M6-C"
+      ],
+      "risk_level": "MEDIUM",
+      "key_objects": [
+        "indexes: idx_disputes_queue_order, idx_disputes_assigned_created, idx_match_events_alloc_created_id, idx_messages_conv_created_asc",
+        "public.get_my_moderation_capabilities()",
+        "public.get_moderator_dispute_queue(text, integer, timestamp with time zone, uuid)",
+        "public.get_moderator_dispute_detail(uuid)"
+      ],
+      "test_references": {
+        "local_pg17_sql": [
+          "supabase/tests/verify_stage4_45_m2_moderator_rpcs.sql"
+        ],
+        "gotrue_aal2_integration": [
+          "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+          "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1"
+        ],
+        "flutter_tests": [
+          "test/features/moderation/moderator_dashboard_test.dart"
+        ],
+        "cloud_post_deploy_required": [
+          "Verify get_my_moderation_capabilities(), get_moderator_dispute_queue(), get_moderator_dispute_detail() grants (PUBLIC=false, anon=false, authenticated=true)",
+          "Verify ordinary Cloud participant gets reason=not_moderator and 403 on queue/detail",
+          "Verify AAL1 vs AAL2 capabilities, queue scoping, PII/GPS redaction, and 42501 DISPUTE_ACCESS_DENIED"
+        ]
+      },
+      "status": "READY_IN_SINGLE_WINDOW"
+    },
+    {
+      "deployment_order": 3,
+      "id": "M6-A",
+      "filename": "20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+      "timestamp": "20261216150000",
+      "byte_size": 31344,
+      "expected_checksum": "F09844B4133B3DF1521BFD73CDC3EBAD006F9AA3E4131270B4E291879C63D537",
+      "actual_checksum": "F09844B4133B3DF1521BFD73CDC3EBAD006F9AA3E4131270B4E291879C63D537",
+      "checksum_match": true,
+      "dependencies": [
+        "M1 (assigned_moderator_id, is_moderator_or_admin, is_admin_user, is_assigned_dispute_moderator_for_conversation, Stage 4.42 SHA-256 helpers)"
+      ],
+      "blocks": [
+        "M6-B",
+        "Safe Cloud moderator activation"
+      ],
+      "risk_level": "HIGH",
+      "atomic_deployment_note": "Mandatory pairing with M1. Removes residual blanket OR is_moderator_or_admin() SELECT bypasses across 13 tables and blocks unclaimed open resolution + appealee hijacking.",
+      "key_objects": [
+        "public.is_assigned_dispute_moderator_for_allocation(uuid)",
+        "public.is_assigned_dispute_moderator_for_match_request(uuid)",
+        "public.is_assigned_dispute_moderator_for_user_profile(uuid)",
+        "13 tightened RLS SELECT policies (disputes, audit_logs, liquidity_intents, intent_status_history, user_profiles, match_requests, match_allocations, match_events, exchange_sessions, conversations, reputation_events, user_reports, appeals)",
+        "public.resolve_exchange_dispute(uuid, text, text, uuid)"
+      ],
+      "test_references": {
+        "local_pg17_sql": [
+          "supabase/tests/verify_stage4_45_m6_a_authorization_remediation.sql"
+        ],
+        "gotrue_aal2_integration": [
+          "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1"
+        ],
+        "flutter_tests": [
+          "test/features/moderation/moderator_claim_and_resolution_test.dart",
+          "test/features/moderation/moderator_m6_c_cache_and_truncation_test.dart"
+        ],
+        "cloud_post_deploy_required": [
+          "Verify zero blanket OR is_moderator_or_admin() policies remain in Cloud pg_policies",
+          "Live Cloud unclaimed dispute resolution denial (42501 DISPUTE_ACCESS_DENIED)",
+          "Live Cloud moderator cross-case direct PostgREST isolation and two-user participant RLS isolation"
+        ]
+      },
+      "status": "READY_IN_SINGLE_WINDOW"
+    },
+    {
+      "deployment_order": 4,
+      "id": "M6-B",
+      "filename": "20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+      "timestamp": "20261216160000",
+      "byte_size": 33421,
+      "expected_checksum": "C922B69DFF98DBD7C5EEADAA555CD2A182937E942F20EF0CFDB47FF677A6CFB0",
+      "actual_checksum": "C922B69DFF98DBD7C5EEADAA555CD2A182937E942F20EF0CFDB47FF677A6CFB0",
+      "checksum_match": true,
+      "dependencies": [
+        "M1 (assigned_moderator_id, claimed_at, _current_jwt_aal, is_admin_user)",
+        "M6-A (assignment-scoped moderator semantics)"
+      ],
+      "blocks": [],
+      "risk_level": "MEDIUM",
+      "key_objects": [
+        "public.dispute_assignment_history (table, RLS, REVOKE MAINTAIN >= 170000, immutability triggers)",
+        "public.prevent_dispute_assignment_history_mutation()",
+        "public.is_admin_non_self_for_dispute(uuid)",
+        "public.admin_list_stale_exchange_disputes(integer, timestamp with time zone, uuid)",
+        "public.admin_reassign_exchange_dispute(uuid, uuid, text, uuid)",
+        "public.admin_recover_stale_exchange_dispute(uuid, uuid, text, uuid)"
+      ],
+      "test_references": {
+        "local_pg17_sql": [
+          "supabase/tests/verify_stage4_45_m6_b_moderator_reassignment_and_recovery.sql",
+          "supabase/tests/verify_stage4_45_m6_b_concurrency.ps1",
+          "supabase/tests/verify_stage2_schema.sql"
+        ],
+        "cloud_post_deploy_required": [
+          "Verify 26 public tables and 26/26 RLS enabled + REVOKE MAINTAIN on dispute_assignment_history",
+          "Verify immutability triggers trg_dispute_assignment_history_immutable_row & truncate",
+          "Verify admin reassignment & stale-claim recovery authorization (non-admin denied, AAL1 denied, AAL2 admin succeeds when authorized)"
+        ]
+      },
+      "status": "READY_IN_SINGLE_WINDOW"
+    },
+    {
+      "deployment_order": 5,
+      "id": "M6-C",
+      "filename": "20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql",
+      "timestamp": "20261216170000",
+      "byte_size": 13488,
+      "expected_checksum": "AF91A6B2703296BE299C20A7FFA1AC93871F71AFC4D45D1C531BFBC738DF842A",
+      "actual_checksum": "AF91A6B2703296BE299C20A7FFA1AC93871F71AFC4D45D1C531BFBC738DF842A",
+      "checksum_match": true,
+      "dependencies": [
+        "M1 (_current_jwt_aal, is_moderator_or_admin, assigned_moderator_id)",
+        "M2 (idx_messages_conv_created_asc, get_moderator_dispute_detail baseline)"
+      ],
+      "blocks": [],
+      "risk_level": "LOW",
+      "key_objects": [
+        "public.get_moderator_dispute_detail(uuid) (LIMIT 201 probe + messages_truncated, messages_limit, returned_message_count)"
+      ],
+      "test_references": {
+        "local_pg17_sql": [
+          "supabase/tests/verify_stage4_45_m6_c_detail_truncation_metadata.sql"
+        ],
+        "gotrue_aal2_integration": [
+          "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+          "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1"
+        ],
+        "flutter_tests": [
+          "test/features/moderation/moderator_m6_c_cache_and_truncation_test.dart"
+        ],
+        "cloud_post_deploy_required": [
+          "Verify get_moderator_dispute_detail emits messages_truncated, messages_limit, returned_message_count without exposing metadata on DISPUTE_ACCESS_DENIED"
+        ]
+      },
+      "status": "READY_IN_SINGLE_WINDOW"
+    },
+    {
+      "deployment_order": 6,
+      "id": "F-CLD-03",
+      "filename": "20261218000000_stage_4_2_f_cld_03_option_a.sql",
+      "timestamp": "20261218000000",
+      "byte_size": 4205,
+      "expected_checksum": "FE51B036DF2ABE482282A9BA9030D72A5187842777923223F4A20479FABACD14",
+      "actual_checksum": "FE51B036DF2ABE482282A9BA9030D72A5187842777923223F4A20479FABACD14",
+      "checksum_match": true,
+      "dependencies": [
+        "Baseline messages, conversations, conversation_participants, match_allocations, user_blocks, is_active_platform_user(), current_platform_user_id()"
+      ],
+      "blocks": [],
+      "risk_level": "MEDIUM",
+      "cosmetic_note": "Leading header comment retains draft wording from Stage 4.2 promotion; left untouched to preserve exact SHA-256 verification parity.",
+      "key_objects": [
+        "schema private (USAGE granted only to postgres, service_role)",
+        "private.is_blocked_pair(uuid, uuid)",
+        "public.is_blocked_pair(uuid, uuid) (revoked from PUBLIC, anon, authenticated; service_role only)",
+        "public.is_conversation_pair_unblocked(uuid)",
+        "policy messages_insert_active_non_blocked on public.messages"
+      ],
+      "test_references": {
+        "local_pg17_sql": [
+          "supabase/tests/verify_stage4_3_f_cld_03_blocked_pair.sql",
+          "supabase/tests/verify_stage4_phase3_discovery.sql",
+          "supabase/tests/verify_stage4_phase4_matching.sql",
+          "supabase/tests/verify_stage4_phase7_exchange_session.sql"
+        ],
+        "cloud_post_deploy_required": [
+          "Verify private schema permissions and has_function_privilege revocations for public/anon/authenticated on public.is_blocked_pair",
+          "Verify live PostgREST /rest/v1/rpc/is_blocked_pair and /rest/v1/rpc/is_conversation_pair_unblocked anon/authenticated rejection",
+          "Verify live two-user bilateral blocking across discovery, matching, chat messages INSERT, and exchange completion"
+        ]
+      },
+      "status": "READY_IN_SINGLE_WINDOW"
+    }
+  ]
+}

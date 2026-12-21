@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/widgets/lex_button.dart';
 import '../../../core/widgets/non_custodial_banner.dart';
+import '../../auth/presentation/auth_provider.dart';
 
 /// Welcome screen introducing the non-custodial platform boundary and
 /// launching Phone OTP Sign-In.
@@ -19,8 +19,9 @@ class WelcomeScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final envConfig = ref.watch(envConfigProvider);
-    final showDevDiagnostics =
-        kDebugMode || envConfig.environment != AppEnvironment.production;
+    final authState = ref.watch(authProvider);
+    final showDevDiagnostics = envConfig.isDiagnosticsEnabled;
+    final authNotice = authState.statusNotice ?? authState.errorMessage;
 
     return Scaffold(
       body: SafeArea(
@@ -81,6 +82,27 @@ class WelcomeScreen extends ConsumerWidget {
                     'Coordinate in well-lit public places and confirm completion independently.',
               ),
               const SizedBox(height: AppSpacing.xl),
+              if (authNotice != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: authState.errorMessage != null
+                        ? colorScheme.errorContainer
+                        : colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Text(
+                    authNotice,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: authState.errorMessage != null
+                          ? colorScheme.onErrorContainer
+                          : colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               LexPrimaryButton(
                 label: 'Sign In with Phone OTP',
                 icon: Icons.phone_android_outlined,

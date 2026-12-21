@@ -1,0 +1,105 @@
+{
+  "execution_date": "2026-12-21",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "git_branch": "main",
+  "git_head": "4874f3c4e004257d938a66eba182c94e96ad567a",
+  "overall_result": "PASS",
+  "architecture": {
+    "network": "lex_stage4_http_net",
+    "network_internal": true,
+    "published_host_ports": 0,
+    "postgresql_version": "17.12",
+    "server_version_num": 170012,
+    "extensions": {
+      "pg_cron": "1.6.4",
+      "pgcrypto": "1.3",
+      "postgis": "3.3.7",
+      "uuid-ossp": "1.1"
+    },
+    "images": {
+      "postgres": "public.ecr.aws/supabase/postgres:17.12.0.002@0b64586fb841",
+      "gotrue": "public.ecr.aws/supabase/gotrue:v2.199.0@85c8323c0585",
+      "postgrest": "public.ecr.aws/supabase/postgrest:v16.6@5ce030c15350",
+      "kong": "public.ecr.aws/supabase/kong:2.8.1@1b53405d8680",
+      "postgres_meta_node": "public.ecr.aws/supabase/postgres-meta:v1.1.0@f17802969c3c"
+    },
+    "pgrst_db_schemas": "public,extensions"
+  },
+  "migrations": {
+    "total": 31,
+    "passed": 31,
+    "failed": 0
+  },
+  "totals": {
+    "suites_total": 4,
+    "suites_passed": 4,
+    "suites_failed": 0,
+    "suites_skipped": 0,
+    "suites_blocked": 0,
+    "assertions_passed": 37,
+    "assertions_failed": 0,
+    "assertions_skipped": 0,
+    "assertions_blocked": 0
+  },
+  "suites": [
+    {
+      "file": "supabase/tests/verify_stage4_13_a_http_and_aal2.ps1",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_ms": 5501,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "blocked": 0,
+      "genuine_totp_aal2": true
+    },
+    {
+      "file": "supabase/tests/verify_stage4_45_m6_b_concurrency.ps1",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_ms": 32318,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "blocked": 0,
+      "genuine_totp_aal2": false
+    },
+    {
+      "file": "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_ms": 2509,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "blocked": 0,
+      "genuine_totp_aal2": false
+    },
+    {
+      "file": "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_ms": 4460,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "blocked": 0,
+      "genuine_totp_aal2": true
+    }
+  ],
+  "cleanup_and_preservation": {
+    "containers_removed": {
+      "lex_http_pg17": true,
+      "lex_http_gotrue": true,
+      "lex_http_rest": true,
+      "lex_http_kong": true,
+      "lex_http_node": true
+    },
+    "network_removed": true,
+    "supabase_db_local_exchange_preserved": true,
+    "supabase_db_local_exchange_migrations": 29,
+    "supabase_db_local_exchange_auth_users": 37,
+    "cloud_untouched": true,
+    "git_diff_check_exit_code": 0
+  }
+}

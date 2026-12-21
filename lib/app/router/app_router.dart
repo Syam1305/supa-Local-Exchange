@@ -6,6 +6,8 @@ import '../../features/auth/domain/auth_state.dart';
 import '../../features/auth/presentation/auth_provider.dart';
 import '../../features/auth/presentation/otp_verification_screen.dart';
 import '../../features/auth/presentation/phone_entry_screen.dart';
+import '../../features/chat/presentation/conversations_screen.dart';
+import '../../features/chat/presentation/exchange_chat_screen.dart';
 import '../../features/diagnostics/presentation/backend_diagnostics_screen.dart';
 import '../../features/discovery/presentation/discover_intents_screen.dart';
 import '../../features/home/presentation/home_placeholder_screen.dart';
@@ -18,11 +20,16 @@ import '../../features/intents/presentation/intent_detail_screen.dart';
 import '../../features/intents/presentation/my_intents_screen.dart';
 import '../../features/matching/presentation/match_request_detail_screen.dart';
 import '../../features/matching/presentation/matches_hub_screen.dart';
+import '../../features/moderation/presentation/moderation_dashboard_screen.dart';
+import '../../features/moderation/presentation/moderation_provider.dart';
+import '../../features/moderation/presentation/moderation_queue_screen.dart';
+import '../../features/moderation/presentation/moderator_dispute_detail_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/profile/presentation/profile_placeholder_screen.dart';
 import '../../features/settings/presentation/settings_placeholder_screen.dart';
 import '../../features/shell/presentation/main_shell_screen.dart';
+import '../config/env_config.dart';
 import 'route_names.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -34,7 +41,10 @@ final splashDelayProvider = Provider<Duration>((ref) {
 });
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final refreshListenable = ref.watch(identityRouterListenableProvider);
+  final refreshListenable = ref.watch(moderationRouterListenableProvider);
+  final diagnosticsEnabled = ref.watch(
+    envConfigProvider.select((c) => c.isDiagnosticsEnabled),
+  );
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -53,19 +63,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isPublicAuthRoute = publicAuthRoutes.contains(location);
       final isDiagnostics = location == RouteNames.diagnosticsPath;
 
+      if (isDiagnostics && !diagnosticsEnabled) {
+        if (authStatus == AppAuthStatus.loading) {
+          return RouteNames.splashPath;
+        }
+        return authStatus == AppAuthStatus.authenticated
+            ? RouteNames.homePath
+            : RouteNames.welcomePath;
+      }
+
       if (authStatus == AppAuthStatus.loading) {
-        return null;
+        if (location == RouteNames.splashPath ||
+            (diagnosticsEnabled && isDiagnostics)) {
+          return null;
+        }
+        return RouteNames.splashPath;
       }
 
       if (authStatus == AppAuthStatus.unauthenticated) {
-        if (!isPublicAuthRoute && !isDiagnostics) {
+        if (!isPublicAuthRoute && !(diagnosticsEnabled && isDiagnostics)) {
           return RouteNames.welcomePath;
         }
         return null;
       }
 
       if (authStatus == AppAuthStatus.authenticated) {
-        if (isDiagnostics) {
+        if (diagnosticsEnabled && isDiagnostics) {
           return null;
         }
 
@@ -89,10 +112,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             location == RouteNames.profileSetupPath) {
           return RouteNames.homePath;
         }
+
+        final isModerationRoute =
+            location == RouteNames.moderationPath ||
+            location.startsWith('${RouteNames.moderationPath}/');
+        if (isModerationRoute) {
+          final modCap = ref.read(moderationCapabilityProvider);
+          if (modCap.isLoading) {
+            return location == RouteNames.moderationPath
+                ? null
+                : RouteNames.moderationPath;
+          }
+          if (modCap.canAccessModeration) {
+            return null;
+          }
+          if (modCap.requiresMfaStepUp) {
+            return location == RouteNames.moderationPath
+                ? null
+                : RouteNames.moderationPath;
+          }
+          return RouteNames.homePath;
+        }
       }
 
       return null;
     },
+    errorBuilder: (context, state) => const WelcomeScreen(),
     routes: [
       GoRoute(
         name: RouteNames.splash,
@@ -114,11 +159,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.otpVerifyPath,
         builder: (context, state) => const OtpVerificationScreen(),
       ),
-      GoRoute(
-        name: RouteNames.diagnostics,
-        path: RouteNames.diagnosticsPath,
-        builder: (context, state) => const BackendDiagnosticsScreen(),
-      ),
+      if (diagnosticsEnabled)
+        GoRoute(
+          name: RouteNames.diagnostics,
+          path: RouteNames.diagnosticsPath,
+          builder: (context, state) => const BackendDiagnosticsScreen(),
+        ),
       GoRoute(
         name: RouteNames.identitySetup,
         path: RouteNames.identitySetupPath,
@@ -163,6 +209,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final requestId = state.pathParameters['requestId'] ?? '';
           return MatchRequestDetailScreen(requestId: requestId);
+        },
+      ),
+      GoRoute(
+        name: RouteNames.conversations,
+        path: RouteNames.conversationsPath,
+        builder: (context, state) => const ConversationsScreen(),
+      ),
+      GoRoute(
+        name: RouteNames.chatThread,
+        path: RouteNames.chatThreadPath,
+        builder: (context, state) {
+          final conversationId = state.pathParameters['conversationId'] ?? '';
+          return ExchangeChatScreen(conversationId: conversationId);
+        },
+      ),
+      GoRoute(
+        name: RouteNames.exchangeChat,
+        path: RouteNames.exchangeChatPath,
+        builder: (context, state) {
+          final requestId = state.pathParameters['requestId'] ?? '';
+          return ExchangeChatScreen(matchRequestId: requestId);
+        },
+      ),
+      GoRoute(
+        name: RouteNames.moderation,
+        path: RouteNames.moderationPath,
+        builder: (context, state) => const ModerationDashboardScreen(),
+      ),
+      GoRoute(
+        name: RouteNames.moderationQueue,
+        path: RouteNames.moderationQueuePath,
+        builder: (context, state) => const ModerationQueueScreen(),
+      ),
+      GoRoute(
+        name: RouteNames.moderationDisputeDetail,
+        path: RouteNames.moderationDisputeDetailPath,
+        builder: (context, state) {
+          final disputeId = state.pathParameters['disputeId'] ?? '';
+          return ModeratorDisputeDetailScreen(disputeId: disputeId);
         },
       ),
       StatefulShellRoute.indexedStack(

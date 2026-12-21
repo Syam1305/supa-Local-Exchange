@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../services/supabase_bootstrap.dart';
+import '../domain/exchange_dispute.dart';
 import '../domain/location_proposal.dart';
 import '../domain/match_request.dart';
 
@@ -58,18 +59,92 @@ abstract class MatchingRepository {
     String? reason,
     String? idempotencyKey,
   });
+
+  Future<MatchRequestRecord> openExchangeDispute({
+    required String allocationId,
+    required DisputeReasonCode reasonCode,
+    required String description,
+    String? idempotencyKey,
+  });
 }
+
+typedef MatchingRpcCaller =
+    Future<dynamic> Function(String rpcName, Map<String, dynamic>? params);
 
 /// Supabase RPC implementation of [MatchingRepository].
 class SupabaseMatchingRepository implements MatchingRepository {
   SupabaseMatchingRepository({
     required this.bootstrapResult,
     this.timeout = const Duration(seconds: 15),
+    @visibleForTesting this.rpcCaller,
+    @visibleForTesting this.hasAuthenticatedUserOverride,
   });
 
   final SupabaseBootstrapResult bootstrapResult;
   final Duration timeout;
+  @visibleForTesting
+  final MatchingRpcCaller? rpcCaller;
+  @visibleForTesting
+  final bool? hasAuthenticatedUserOverride;
   final Random _random = Random.secure();
+
+  static final RegExp _jwtExpiredPattern = RegExp(
+    r'\bjwt\s+expired\b',
+    caseSensitive: false,
+  );
+
+  bool _hasAuthenticatedUser() {
+    if (hasAuthenticatedUserOverride != null) {
+      return hasAuthenticatedUserOverride!;
+    }
+    return _requireClient().auth.currentUser != null;
+  }
+
+  Future<dynamic> _invokeRpc(
+    String rpcName, {
+    Map<String, dynamic>? params,
+    required String rejectedLabel,
+    required String timeoutMessage,
+    required String unexpectedLogMessage,
+    required String unexpectedMessage,
+    required String unexpectedCode,
+  }) async {
+    try {
+      final override = rpcCaller;
+      if (override != null) {
+        return await override(rpcName, params).timeout(timeout);
+      }
+      final client = _requireClient();
+      return await client.rpc(rpcName, params: params).timeout(timeout);
+    } on AppException {
+      rethrow;
+    } on AuthException catch (err) {
+      AppLogger.warning(
+        'SupabaseMatchingRepository',
+        '$rejectedLabel auth rejected (status: ${err.statusCode}).',
+      );
+      throw AuthFailureException(
+        'Your session has expired. Please sign in again.',
+        code: err.code ?? err.statusCode ?? 'session_expired',
+      );
+    } on PostgrestException catch (err) {
+      AppLogger.warning(
+        'SupabaseMatchingRepository',
+        '$rejectedLabel rejected (code: ${err.code}).',
+      );
+      throw _mapPostgrestError(err);
+    } on TimeoutException {
+      throw NetworkException(timeoutMessage, code: 'timeout');
+    } on SocketException {
+      throw const NetworkException(
+        'Unable to reach server. Check your internet connection.',
+        code: 'network_error',
+      );
+    } catch (err) {
+      AppLogger.error('SupabaseMatchingRepository', unexpectedLogMessage, err);
+      throw UnexpectedAppException(unexpectedMessage, code: unexpectedCode);
+    }
+  }
 
   SupabaseClient _requireClient() {
     if (!bootstrapResult.isReady || bootstrapResult.client == null) {
@@ -96,51 +171,26 @@ class SupabaseMatchingRepository implements MatchingRepository {
 
   @override
   Future<List<MatchRequestRecord>> fetchMyMatchRequests() async {
-    final client = _requireClient();
-    try {
-      final raw = await client.rpc('get_my_match_requests').timeout(timeout);
-      if (raw is! List) {
-        throw const UnexpectedAppException(
-          'Received an unexpected response while loading match requests.',
-          code: 'invalid_payload',
-        );
-      }
-      return raw
-          .whereType<Map>()
-          .map(
-            (item) =>
-                MatchRequestRecord.fromJson(Map<String, dynamic>.from(item)),
-          )
-          .toList(growable: false);
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Load match requests rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Loading match requests timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error loading match requests',
-        err,
-      );
+    final raw = await _invokeRpc(
+      'get_my_match_requests',
+      rejectedLabel: 'Load match requests',
+      timeoutMessage: 'Loading match requests timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error loading match requests',
+      unexpectedMessage: 'Could not load match requests right now.',
+      unexpectedCode: 'fetch_matches_unexpected',
+    );
+    if (raw is! List) {
       throw const UnexpectedAppException(
-        'Could not load match requests right now.',
-        code: 'fetch_matches_unexpected',
+        'Received an unexpected response while loading match requests.',
+        code: 'invalid_payload',
       );
     }
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) => MatchRequestRecord.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .toList(growable: false);
   }
 
   @override
@@ -150,54 +200,26 @@ class SupabaseMatchingRepository implements MatchingRepository {
     required int proposedAmountPaise,
     String? idempotencyKey,
   }) async {
-    final client = _requireClient();
-    try {
-      final raw = await client
-          .rpc(
-            'create_match_request',
-            params: <String, dynamic>{
-              'p_requester_intent_id': requesterIntentId,
-              'p_target_intent_id': targetIntentId,
-              'p_proposed_amount_paise': proposedAmountPaise,
-              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
-            },
-          )
-          .timeout(timeout);
-      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
-      AppLogger.info(
-        'SupabaseMatchingRepository',
-        'Created match request (${record.id}).',
-      );
-      return record;
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Create match request rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Sending match request timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error creating match request',
-        err,
-      );
-      throw const UnexpectedAppException(
-        'Could not send match request right now.',
-        code: 'create_match_unexpected',
-      );
-    }
+    final raw = await _invokeRpc(
+      'create_match_request',
+      params: <String, dynamic>{
+        'p_requester_intent_id': requesterIntentId,
+        'p_target_intent_id': targetIntentId,
+        'p_proposed_amount_paise': proposedAmountPaise,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Create match request',
+      timeoutMessage: 'Sending match request timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error creating match request',
+      unexpectedMessage: 'Could not send match request right now.',
+      unexpectedCode: 'create_match_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Created match request (${record.id}).',
+    );
+    return record;
   }
 
   @override
@@ -206,53 +228,25 @@ class SupabaseMatchingRepository implements MatchingRepository {
     required MatchAction action,
     String? idempotencyKey,
   }) async {
-    final client = _requireClient();
-    try {
-      final raw = await client
-          .rpc(
-            'respond_to_match_request',
-            params: <String, dynamic>{
-              'p_match_request_id': matchRequestId,
-              'p_action': action.dbValue,
-              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
-            },
-          )
-          .timeout(timeout);
-      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
-      AppLogger.info(
-        'SupabaseMatchingRepository',
-        'Match request ${action.dbValue} completed (${record.id}).',
-      );
-      return record;
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Match response rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Match response timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error responding to match request',
-        err,
-      );
-      throw const UnexpectedAppException(
-        'Could not update match request right now.',
-        code: 'respond_match_unexpected',
-      );
-    }
+    final raw = await _invokeRpc(
+      'respond_to_match_request',
+      params: <String, dynamic>{
+        'p_match_request_id': matchRequestId,
+        'p_action': action.dbValue,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Match response',
+      timeoutMessage: 'Match response timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error responding to match request',
+      unexpectedMessage: 'Could not update match request right now.',
+      unexpectedCode: 'respond_match_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Match request ${action.dbValue} completed (${record.id}).',
+    );
+    return record;
   }
 
   @override
@@ -267,65 +261,37 @@ class SupabaseMatchingRepository implements MatchingRepository {
     required bool isPublicPlaceAttested,
     String? idempotencyKey,
   }) async {
-    final client = _requireClient();
-    if (client.auth.currentUser == null) {
+    if (!_hasAuthenticatedUser()) {
       throw const AuthFailureException(
         'Please sign in before proposing a meeting point.',
         code: 'unauthorized',
       );
     }
-    try {
-      final raw = await client
-          .rpc(
-            'propose_meeting_point',
-            params: <String, dynamic>{
-              'p_allocation_id': allocationId,
-              'p_place_name': placeName,
-              'p_place_address': placeAddress,
-              'p_google_place_id': googlePlaceId,
-              'p_exact_lat': exactLat,
-              'p_exact_lng': exactLng,
-              'p_proposed_meet_at': proposedMeetAt.toUtc().toIso8601String(),
-              'p_is_public_place_attested': isPublicPlaceAttested,
-              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
-            },
-          )
-          .timeout(timeout);
-      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
-      AppLogger.info(
-        'SupabaseMatchingRepository',
-        'Proposed public meeting point for allocation ($allocationId).',
-      );
-      return record;
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Propose meeting point rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Submitting meeting proposal timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error proposing meeting point',
-        err,
-      );
-      throw const UnexpectedAppException(
-        'Could not submit meeting proposal right now.',
-        code: 'propose_meeting_unexpected',
-      );
-    }
+    final raw = await _invokeRpc(
+      'propose_meeting_point',
+      params: <String, dynamic>{
+        'p_allocation_id': allocationId,
+        'p_place_name': placeName,
+        'p_place_address': placeAddress,
+        'p_google_place_id': googlePlaceId,
+        'p_exact_lat': exactLat,
+        'p_exact_lng': exactLng,
+        'p_proposed_meet_at': proposedMeetAt.toUtc().toIso8601String(),
+        'p_is_public_place_attested': isPublicPlaceAttested,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Propose meeting point',
+      timeoutMessage: 'Submitting meeting proposal timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error proposing meeting point',
+      unexpectedMessage: 'Could not submit meeting proposal right now.',
+      unexpectedCode: 'propose_meeting_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Proposed public meeting point for allocation ($allocationId).',
+    );
+    return record;
   }
 
   @override
@@ -334,59 +300,31 @@ class SupabaseMatchingRepository implements MatchingRepository {
     required MeetingProposalAction action,
     String? idempotencyKey,
   }) async {
-    final client = _requireClient();
-    if (client.auth.currentUser == null) {
+    if (!_hasAuthenticatedUser()) {
       throw const AuthFailureException(
         'Please sign in before responding to a meeting proposal.',
         code: 'unauthorized',
       );
     }
-    try {
-      final raw = await client
-          .rpc(
-            'respond_to_meeting_proposal',
-            params: <String, dynamic>{
-              'p_proposal_id': proposalId,
-              'p_action': action.dbValue,
-              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
-            },
-          )
-          .timeout(timeout);
-      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
-      AppLogger.info(
-        'SupabaseMatchingRepository',
-        'Meeting proposal ${action.dbValue} completed ($proposalId).',
-      );
-      return record;
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Respond to meeting proposal rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Updating meeting proposal timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error responding to meeting proposal',
-        err,
-      );
-      throw const UnexpectedAppException(
-        'Could not update meeting proposal right now.',
-        code: 'respond_proposal_unexpected',
-      );
-    }
+    final raw = await _invokeRpc(
+      'respond_to_meeting_proposal',
+      params: <String, dynamic>{
+        'p_proposal_id': proposalId,
+        'p_action': action.dbValue,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Respond to meeting proposal',
+      timeoutMessage: 'Updating meeting proposal timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error responding to meeting proposal',
+      unexpectedMessage: 'Could not update meeting proposal right now.',
+      unexpectedCode: 'respond_proposal_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Meeting proposal ${action.dbValue} completed ($proposalId).',
+    );
+    return record;
   }
 
   @override
@@ -394,58 +332,30 @@ class SupabaseMatchingRepository implements MatchingRepository {
     required String allocationId,
     String? idempotencyKey,
   }) async {
-    final client = _requireClient();
-    if (client.auth.currentUser == null) {
+    if (!_hasAuthenticatedUser()) {
       throw const AuthFailureException(
         'Please sign in before confirming exchange completion.',
         code: 'unauthorized',
       );
     }
-    try {
-      final raw = await client
-          .rpc(
-            'confirm_exchange_completion',
-            params: <String, dynamic>{
-              'p_allocation_id': allocationId,
-              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
-            },
-          )
-          .timeout(timeout);
-      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
-      AppLogger.info(
-        'SupabaseMatchingRepository',
-        'Recorded completion confirmation for allocation ($allocationId).',
-      );
-      return record;
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Confirm completion rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Completion confirmation timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error confirming exchange completion',
-        err,
-      );
-      throw const UnexpectedAppException(
-        'Could not confirm exchange completion right now.',
-        code: 'confirm_completion_unexpected',
-      );
-    }
+    final raw = await _invokeRpc(
+      'confirm_exchange_completion',
+      params: <String, dynamic>{
+        'p_allocation_id': allocationId,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Confirm completion',
+      timeoutMessage: 'Completion confirmation timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error confirming exchange completion',
+      unexpectedMessage: 'Could not confirm exchange completion right now.',
+      unexpectedCode: 'confirm_completion_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Recorded completion confirmation for allocation ($allocationId).',
+    );
+    return record;
   }
 
   @override
@@ -454,53 +364,63 @@ class SupabaseMatchingRepository implements MatchingRepository {
     String? reason,
     String? idempotencyKey,
   }) async {
-    final client = _requireClient();
-    try {
-      final raw = await client
-          .rpc(
-            'cancel_allocation',
-            params: <String, dynamic>{
-              'p_allocation_id': allocationId,
-              'p_reason': reason,
-              'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
-            },
-          )
-          .timeout(timeout);
-      final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
-      AppLogger.info(
-        'SupabaseMatchingRepository',
-        'Cancelled allocation ($allocationId) for request ${record.id}.',
-      );
-      return record;
-    } on AppException {
-      rethrow;
-    } on PostgrestException catch (err) {
-      AppLogger.warning(
-        'SupabaseMatchingRepository',
-        'Cancel allocation rejected (code: ${err.code}).',
-      );
-      throw _mapPostgrestError(err);
-    } on TimeoutException {
-      throw const NetworkException(
-        'Cancel reservation request timed out. Please try again.',
-        code: 'timeout',
-      );
-    } on SocketException {
-      throw const NetworkException(
-        'Unable to reach server. Check your internet connection.',
-        code: 'network_error',
-      );
-    } catch (err) {
-      AppLogger.error(
-        'SupabaseMatchingRepository',
-        'Unexpected error cancelling allocation',
-        err,
-      );
-      throw const UnexpectedAppException(
-        'Could not cancel reservation right now.',
-        code: 'cancel_allocation_unexpected',
+    final raw = await _invokeRpc(
+      'cancel_allocation',
+      params: <String, dynamic>{
+        'p_allocation_id': allocationId,
+        'p_reason': reason,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Cancel allocation',
+      timeoutMessage: 'Cancel reservation request timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error cancelling allocation',
+      unexpectedMessage: 'Could not cancel reservation right now.',
+      unexpectedCode: 'cancel_allocation_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Cancelled allocation ($allocationId) for request ${record.id}.',
+    );
+    return record;
+  }
+
+  @override
+  Future<MatchRequestRecord> openExchangeDispute({
+    required String allocationId,
+    required DisputeReasonCode reasonCode,
+    required String description,
+    String? idempotencyKey,
+  }) async {
+    if (!_hasAuthenticatedUser()) {
+      throw const AuthFailureException(
+        'Please sign in before opening a dispute.',
+        code: 'unauthorized',
       );
     }
+    final normalizedDescription = DisputeValidator.normalizeDescription(
+      description,
+    );
+    final raw = await _invokeRpc(
+      'open_exchange_dispute',
+      params: <String, dynamic>{
+        'p_allocation_id': allocationId,
+        'p_reason_code': reasonCode.dbValue,
+        'p_description': normalizedDescription,
+        'p_idempotency_key': idempotencyKey ?? _newUuidV4(),
+      },
+      rejectedLabel: 'Open dispute',
+      timeoutMessage: 'Opening dispute timed out. Please try again.',
+      unexpectedLogMessage: 'Unexpected error opening exchange dispute',
+      unexpectedMessage: 'Could not open exchange dispute right now.',
+      unexpectedCode: 'open_dispute_unexpected',
+    );
+    final record = MatchRequestRecord.fromJson(_coerceJsonMap(raw));
+    AppLogger.info(
+      'SupabaseMatchingRepository',
+      'Opened exchange dispute for allocation ($allocationId).',
+    );
+    return record;
   }
 
   Map<String, dynamic> _coerceJsonMap(Object? raw) {
@@ -522,6 +442,13 @@ class SupabaseMatchingRepository implements MatchingRepository {
 
   AppException _mapPostgrestError(PostgrestException err) {
     final msg = err.message;
+    final pgCode = err.code?.trim().toUpperCase();
+    if (pgCode == 'PGRST301' || _jwtExpiredPattern.hasMatch(msg)) {
+      return const AuthFailureException(
+        'Your session has expired. Please sign in again.',
+        code: 'session_expired',
+      );
+    }
     if (msg.contains('CANNOT_APPROVE_OWN_PROPOSAL')) {
       return const ValidationException(
         'You cannot approve or reject your own meeting proposal. Only your peer can respond.',
@@ -682,6 +609,30 @@ class SupabaseMatchingRepository implements MatchingRepository {
       return const ValidationException(
         'Invalid exchange coordination details. Refresh and try again.',
         code: 'invalid_input',
+      );
+    }
+    if (msg.contains('DISPUTE_ALREADY_EXISTS')) {
+      return const ValidationException(
+        'A dispute is already open for this exchange. Refresh to view its status.',
+        code: 'dispute_already_exists',
+      );
+    }
+    if (msg.contains('DISPUTE_NOT_ALLOWED')) {
+      return const ValidationException(
+        'Disputes can only be opened after a meeting point is confirmed or during dual confirmation.',
+        code: 'dispute_not_allowed',
+      );
+    }
+    if (msg.contains('INVALID_DISPUTE_REASON')) {
+      return const ValidationException(
+        'Select a supported reason for opening this dispute.',
+        code: 'invalid_dispute_reason',
+      );
+    }
+    if (msg.contains('INVALID_DISPUTE_DESCRIPTION')) {
+      return const ValidationException(
+        'Describe what happened in 10 to 2000 characters.',
+        code: 'invalid_dispute_description',
       );
     }
     if (msg.contains('IDEMPOTENCY_CONFLICT')) {

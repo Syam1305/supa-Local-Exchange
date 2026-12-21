@@ -48,14 +48,47 @@ class FakeAuthRepository implements AuthRepository {
 
   bool failRequestOtp = false;
   bool failVerifyOtp = false;
+  bool failSignOutOffline = false;
+  bool failSignOutAuth = false;
+  bool failRestoreAuth = false;
+  Duration restoreDelay = Duration.zero;
+  Session? restoredSessionOnRefresh;
   String? lastRequestedPhone;
   int requestOtpCount = 0;
+  int signOutCallCount = 0;
+  int localSignOutCallCount = 0;
+  int restoreCallCount = 0;
 
   @override
   Session? get currentSession => initialSession;
 
   @override
   Stream<AuthState> get onAuthStateChange => controller.stream;
+
+  @override
+  Future<Session?> restoreSession() async {
+    restoreCallCount += 1;
+    if (restoreDelay > Duration.zero) {
+      await Future<void>.delayed(restoreDelay);
+    }
+    if (failRestoreAuth) {
+      initialSession = null;
+      controller.add(const AuthState(AuthChangeEvent.signedOut, null));
+      return null;
+    }
+    final existing = initialSession;
+    if (existing == null) return null;
+    if (!existing.isExpired) return existing;
+    final refreshed = restoredSessionOnRefresh;
+    if (refreshed != null && !refreshed.isExpired) {
+      initialSession = refreshed;
+      controller.add(AuthState(AuthChangeEvent.tokenRefreshed, refreshed));
+      return refreshed;
+    }
+    initialSession = null;
+    controller.add(const AuthState(AuthChangeEvent.signedOut, null));
+    return null;
+  }
 
   @override
   Future<void> requestPhoneOtp({required String phoneE164}) async {
@@ -83,7 +116,27 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() async {
+  Future<SignOutResult> signOut() async {
+    signOutCallCount += 1;
+    if (failSignOutAuth) {
+      await signOutLocalOnly();
+      throw const AuthFailureException(
+        'Session was already revoked on server.',
+        code: 'session_not_found',
+      );
+    }
+    if (failSignOutOffline) {
+      await signOutLocalOnly();
+      return SignOutResult.localOnlyOffline;
+    }
+    initialSession = null;
+    controller.add(const AuthState(AuthChangeEvent.signedOut, null));
+    return SignOutResult.serverAndLocal;
+  }
+
+  @override
+  Future<void> signOutLocalOnly() async {
+    localSignOutCallCount += 1;
     initialSession = null;
     controller.add(const AuthState(AuthChangeEvent.signedOut, null));
   }
@@ -126,7 +179,7 @@ void main() {
       expect(state.authenticatedPhone, '+919876543210');
     });
 
-    test('treats expired initial session as unauthenticated', () async {
+    test('treats expired initial session as unauthenticated after recovery check', () async {
       final expired = createTestSession(expiresOffsetSeconds: -60);
       final repo = FakeAuthRepository(initialSession: expired);
       final container = ProviderContainer(
@@ -137,8 +190,13 @@ void main() {
         await repo.dispose();
       });
 
+      // Starts in bounded loading while async session recovery runs (F-04).
+      expect(container.read(authProvider).status, AppAuthStatus.loading);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
       final state = container.read(authProvider);
       expect(state.status, AppAuthStatus.unauthenticated);
+      expect(repo.restoreCallCount, 1);
     });
 
     test('handles OTP request failure and invalid OTP safely', () async {

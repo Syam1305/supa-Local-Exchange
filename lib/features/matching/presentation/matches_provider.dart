@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/network/idempotency_key_manager.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../../identity/domain/identity_state.dart';
 import '../../identity/presentation/identity_provider.dart';
 import '../../intents/presentation/intents_provider.dart';
 import '../data/matching_repository.dart';
+import '../domain/exchange_dispute.dart';
 import '../domain/location_proposal.dart';
 import '../domain/match_request.dart';
 import '../domain/matches_state.dart';
@@ -19,14 +21,17 @@ import '../domain/matches_state.dart';
 ///
 /// Clears all user-specific state immediately upon sign-out.
 class MatchesNotifier extends Notifier<MatchesState> {
+  final IdempotencyKeyManager _idempotency = IdempotencyKeyManager();
   int _generation = 0;
   bool _disposed = false;
 
   @override
   MatchesState build() {
     _disposed = false;
+    _idempotency.reset();
     ref.onDispose(() {
       _disposed = true;
+      _idempotency.reset();
     });
 
     final authSnapshot = ref.watch(
@@ -117,18 +122,33 @@ class MatchesNotifier extends Notifier<MatchesState> {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'create_match_request:$requesterIntentId:$targetIntentId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature:
+          '$authUserId|$requesterIntentId|$targetIntentId|$proposedAmountPaise',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(matchingRepositoryProvider);
       final created = await repo.createMatchRequest(
         requesterIntentId: requesterIntentId,
         targetIntentId: targetIntentId,
         proposedAmountPaise: proposedAmountPaise,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _syncAfterMutation(fallbackRecord: created, refreshIntents: false);
       return created;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       state = state.copyWith(isSubmitting: false, errorMessage: err.message);
       return null;
@@ -151,13 +171,24 @@ class MatchesNotifier extends Notifier<MatchesState> {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'respond_match_request:$matchRequestId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: '$authUserId|$matchRequestId|${action.dbValue}',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(matchingRepositoryProvider);
       final updated = await repo.respondToMatchRequest(
         matchRequestId: matchRequestId,
         action: action,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _syncAfterMutation(
         fallbackRecord: updated,
@@ -165,6 +196,9 @@ class MatchesNotifier extends Notifier<MatchesState> {
       );
       return updated;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       if (err.code == 'request_expired' ||
           err.code == 'request_not_pending' ||
@@ -200,6 +234,17 @@ class MatchesNotifier extends Notifier<MatchesState> {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'propose_meeting:$allocationId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature:
+          '$authUserId|$allocationId|$placeName|$placeAddress|'
+          '${googlePlaceId ?? ''}|$exactLat|$exactLng|'
+          '${proposedMeetAt.toUtc().toIso8601String()}|$isPublicPlaceAttested',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(matchingRepositoryProvider);
       final updated = await repo.proposeMeetingPoint(
@@ -211,12 +256,18 @@ class MatchesNotifier extends Notifier<MatchesState> {
         exactLng: exactLng,
         proposedMeetAt: proposedMeetAt,
         isPublicPlaceAttested: isPublicPlaceAttested,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _syncAfterMutation(fallbackRecord: updated, refreshIntents: false);
       return updated;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       if (err.code == 'proposal_already_pending' ||
           err.code == 'allocation_expired' ||
@@ -273,17 +324,31 @@ class MatchesNotifier extends Notifier<MatchesState> {
 
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'respond_proposal:$proposalId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: '$authUserId|$proposalId|${action.dbValue}',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(matchingRepositoryProvider);
       final updated = await repo.respondToMeetingProposal(
         proposalId: proposalId,
         action: action,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _syncAfterMutation(fallbackRecord: updated, refreshIntents: false);
       return updated;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       if (err.code == 'proposal_not_pending' ||
           err.code == 'allocation_expired' ||
@@ -318,12 +383,23 @@ class MatchesNotifier extends Notifier<MatchesState> {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'confirm_completion:$allocationId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: '$authUserId|$allocationId',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(matchingRepositoryProvider);
       final updated = await repo.confirmExchangeCompletion(
         allocationId: allocationId,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       final didComplete = updated.allocation?.isCompleted ?? false;
       await _syncAfterMutation(
@@ -333,6 +409,9 @@ class MatchesNotifier extends Notifier<MatchesState> {
       );
       return updated;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       if (err.code == 'already_confirmed' ||
           err.code == 'allocation_expired' ||
@@ -379,13 +458,24 @@ class MatchesNotifier extends Notifier<MatchesState> {
     if (state.isSubmitting) return null;
     state = state.copyWith(isSubmitting: true, clearError: true);
 
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final scope = 'cancel_allocation:$allocationId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature: '$authUserId|$allocationId|${reason ?? ''}',
+      explicitKey: idempotencyKey,
+    );
+
     try {
       final repo = ref.read(matchingRepositoryProvider);
       final updated = await repo.cancelAllocation(
         allocationId: allocationId,
         reason: reason,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: effectiveKey,
       );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
       if (_disposed) return null;
       await _syncAfterMutation(
         fallbackRecord: updated,
@@ -394,6 +484,9 @@ class MatchesNotifier extends Notifier<MatchesState> {
       );
       return updated;
     } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
       if (_disposed) return null;
       if (err.code == 'allocation_expired' ||
           err.code == 'allocation_not_cancellable') {
@@ -413,6 +506,84 @@ class MatchesNotifier extends Notifier<MatchesState> {
         isSubmitting: false,
         errorMessage: 'Could not cancel reservation right now.',
       );
+      return null;
+    }
+  }
+
+  /// Opens a dispute for a confirmed or in-progress exchange allocation.
+  Future<MatchRequestRecord?> openExchangeDispute({
+    required String allocationId,
+    required DisputeReasonCode reasonCode,
+    required String description,
+    String? idempotencyKey,
+    void Function(String message)? onError,
+  }) async {
+    if (state.isSubmitting) return null;
+    final validationError = DisputeValidator.validateDescription(description);
+    if (validationError != null) {
+      if (onError != null) {
+        onError(validationError);
+      } else {
+        state = state.copyWith(errorMessage: validationError);
+      }
+      return null;
+    }
+
+    state = state.copyWith(isSubmitting: true, clearError: onError == null);
+
+    final authUserId = ref.read(authProvider).authUserId ?? '';
+    final normalizedDescription = DisputeValidator.normalizeDescription(
+      description,
+    );
+    final scope = 'open_dispute:$allocationId';
+    final effectiveKey = _idempotency.resolveKey(
+      scope: scope,
+      signature:
+          '$authUserId|$allocationId|${reasonCode.dbValue}|$normalizedDescription',
+      explicitKey: idempotencyKey,
+    );
+
+    try {
+      final repo = ref.read(matchingRepositoryProvider);
+      final updated = await repo.openExchangeDispute(
+        allocationId: allocationId,
+        reasonCode: reasonCode,
+        description: normalizedDescription,
+        idempotencyKey: effectiveKey,
+      );
+      if (idempotencyKey == null) {
+        _idempotency.completeSuccess(scope);
+      }
+      if (_disposed) return null;
+      await _syncAfterMutation(fallbackRecord: updated, refreshIntents: false);
+      return updated;
+    } on AppException catch (err) {
+      if (idempotencyKey == null) {
+        _idempotency.handleFailure(scope, err);
+      }
+      if (_disposed) return null;
+      if (err.code == 'dispute_already_exists' ||
+          err.code == 'dispute_not_allowed' ||
+          err.code == 'allocation_expired' ||
+          err.code == 'invalid_session_status') {
+        await _refreshSilently();
+      }
+      if (_disposed) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: onError == null ? err.message : null,
+      );
+      onError?.call(err.message);
+      return null;
+    } catch (err) {
+      if (_disposed) return null;
+      AppLogger.error('MatchesNotifier', 'Unexpected open dispute error', err);
+      const fallbackMessage = 'Could not open dispute right now.';
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: onError == null ? fallbackMessage : null,
+      );
+      onError?.call(fallbackMessage);
       return null;
     }
   }

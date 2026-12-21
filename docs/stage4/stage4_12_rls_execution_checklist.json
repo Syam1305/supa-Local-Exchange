@@ -1,0 +1,267 @@
+{
+  "stage": "4.12",
+  "title": "Two-User Authenticated Cloud RLS & F-CLD-03 Execution Checklist",
+  "date_utc": "2026-12-19",
+  "verdict": "READY WITH CONDITIONS",
+  "immediate_execution_gate": "BLOCKED UNTIL TWO LEGITIMATE ACCOUNT-OWNER PHONE OTP SESSIONS ARE ESTABLISHED AND AUTHORIZED",
+  "target": {
+    "project_ref": "odfnltinkpjwsafvjbon",
+    "app_env": "staging",
+    "postgresql_version": "17.12",
+    "applied_migrations": 30,
+    "pending_migrations": 0,
+    "public_tables": 26,
+    "moderator_admin_accounts": 0
+  },
+  "cloud_staging_data_snapshot": {
+    "active_platform_users": 4,
+    "completed_profiles": 4,
+    "liquidity_intents": 2,
+    "match_requests": 1,
+    "match_allocations": 1,
+    "exchange_sessions": 1,
+    "location_proposals": 1,
+    "temporary_location_shares": 0,
+    "conversations": 0,
+    "messages": 0,
+    "disputes": 0,
+    "user_blocks": 0,
+    "user_reports": 0,
+    "appeals": 0,
+    "dispute_assignment_history": 0
+  },
+  "flutter_baseline": {
+    "flutter_analyze_issues": 0,
+    "tests_passed": 170,
+    "tests_failed": 0,
+    "available_local_emulators": [
+      "Pixel",
+      "Pixel_3a",
+      "Pixel_7",
+      "Pixel_9a",
+      "Resizable_Experimental",
+      "Small_Phone"
+    ]
+  },
+  "checklist": [
+    {
+      "test_id": "RLS-01",
+      "target_resources": [
+        "public.platform_users",
+        "public.user_profiles"
+      ],
+      "source_of_truth_policies": [
+        "platform_users_select_own: auth_user_id = auth.uid()",
+        "user_profiles_select_own_or_assigned_mod: user_id = current_platform_user_id() OR is_assigned_dispute_moderator_for_user_profile(user_id)"
+      ],
+      "cloud_data_precondition": "Non-zero baseline (4 active platform_users, 4 completed user_profiles).",
+      "user_a_action": "Using User A Bearer JWT + anon apikey, issue GET /rest/v1/platform_users?select=id,public_id,role,account_status and GET /rest/v1/user_profiles?select=user_id,display_name,preferred_city,profile_completed.",
+      "user_b_action": "Using User B Bearer JWT + anon apikey, issue the identical GET requests on platform_users and user_profiles.",
+      "expected_access_or_denial": "HTTP 200 with exactly 1 row each matching User A's own identity/profile for Session A and User B's own identity/profile for Session B.",
+      "evidence_to_capture": "HTTP status (200), row count (=1 each), distinct non-sensitive public_id match (e.g. LEX-*), zero auth_user_id/phone exposure.",
+      "failure_criteria": "HTTP != 200, 0 rows for valid user, >1 row returned, or User A sees User B row (or vice versa)."
+    },
+    {
+      "test_id": "RLS-02",
+      "target_resources": [
+        "public.platform_users",
+        "public.user_profiles"
+      ],
+      "source_of_truth_policies": [
+        "platform_users_select_own",
+        "user_profiles_select_own_or_assigned_mod"
+      ],
+      "cloud_data_precondition": "Non-zero baseline (4 distinct platform_users / user_profiles).",
+      "user_a_action": "Using User A JWT, query GET /rest/v1/platform_users?id=eq.<user_b_platform_id>&select=id,public_id and GET /rest/v1/user_profiles?user_id=eq.<user_b_platform_id>&select=user_id,display_name,preferred_city.",
+      "user_b_action": "Using User B JWT, query the mirror cross-account filters for <user_a_platform_id>.",
+      "expected_access_or_denial": "HTTP 200 with [] (0 rows) in both directions because RLS filters out non-owner rows for ordinary users.",
+      "evidence_to_capture": "HTTP status (200), empty JSON array [] (row_count=0) for both Session A and Session B.",
+      "failure_criteria": "Any non-empty row returned for a peer user on direct table SELECT."
+    },
+    {
+      "test_id": "RLS-03",
+      "target_resources": [
+        "public.liquidity_intents",
+        "public.intent_status_history",
+        "public.discover_compatible_intents"
+      ],
+      "source_of_truth_policies": [
+        "liquidity_intents_select_owner: owner_user_id = current_platform_user_id()",
+        "intent_status_history_select_owner: owner via liquidity_intents",
+        "discover_compatible_intents() SECURITY DEFINER RPC (requires profile_completed=true & NOT blocked)"
+      ],
+      "cloud_data_precondition": "2 historical intents exist on Cloud (1 completed, 1 cancelled) owned by Stage 4.44.1 accounts; newer onboarding accounts have 0 intents.",
+      "user_a_action": "Using User A JWT, GET /rest/v1/liquidity_intents?select=id,owner_user_id,status and GET /rest/v1/intent_status_history?select=id,intent_id; also GET /rest/v1/liquidity_intents?owner_user_id=neq.<user_a_platform_id>. Optionally invoke discover_compatible_intents for User A's active intent if present.",
+      "user_b_action": "Using User B JWT, execute the symmetric own + neq table queries (and discover_compatible_intents if User B holds an active intent).",
+      "expected_access_or_denial": "Direct neq/cross-owner table queries return HTTP 200 with [] (0 rows); own queries return only caller-owned rows; discovery exposes only coarse zone/city/amount/reliability without exact GPS/phone/notes.",
+      "evidence_to_capture": "HTTP status (200), own row count vs cross-owner row count (=0), field-level redaction check on discovery output if tested.",
+      "failure_criteria": "Direct table query exposes another user's liquidity_intents or intent_status_history rows, or discovery returns blocked/private PII fields."
+    },
+    {
+      "test_id": "RLS-04",
+      "target_resources": [
+        "public.match_requests",
+        "public.match_allocations",
+        "public.match_events"
+      ],
+      "source_of_truth_policies": [
+        "match_requests_select_participants: current_platform_user_id() IN (requester_user_id, target_user_id) OR is_assigned_dispute_moderator_for_match_request(id)",
+        "match_allocations_select_participants_or_mod: current_platform_user_id() IN (cash_provider_user_id, upi_provider_user_id) OR is_assigned_dispute_moderator_for_allocation(id)",
+        "match_events_select_participants_or_mod"
+      ],
+      "cloud_data_precondition": "1 completed historical allocation/match_request/6 match_events exist on Cloud (Stage 4.44.1 participants see shared row; non-participant staging account like LEX-MEFAUF sees 0 rows).",
+      "user_a_action": "Using User A JWT (e.g. non-participant account), GET /rest/v1/match_requests?select=id, /rest/v1/match_allocations?select=id, /rest/v1/match_events?select=id.",
+      "user_b_action": "Using User B JWT (either participant on shared record or second independent user), execute the identical GET queries.",
+      "expected_access_or_denial": "Participant session sees only allocations/requests they participated in; unrelated session receives HTTP 200 with [] (0 rows) across all 3 tables.",
+      "evidence_to_capture": "HTTP status (200), row counts per role (participant vs unrelated account = 0).",
+      "failure_criteria": "Unrelated user receives any match_request, match_allocation, or match_event row."
+    },
+    {
+      "test_id": "RLS-05",
+      "target_resources": [
+        "public.exchange_sessions"
+      ],
+      "source_of_truth_policies": [
+        "exchange_sessions_select_participants_or_mod: is_allocation_participant(allocation_id) OR is_assigned_dispute_moderator_for_allocation(allocation_id)"
+      ],
+      "cloud_data_precondition": "1 completed historical exchange_session exists on Cloud.",
+      "user_a_action": "Using User A JWT, GET /rest/v1/exchange_sessions?select=id,allocation_id,status.",
+      "user_b_action": "Using User B JWT, GET /rest/v1/exchange_sessions?select=id,allocation_id,status.",
+      "expected_access_or_denial": "Only counterparties of that allocation see the session row; unrelated user receives HTTP 200 with [] (0 rows).",
+      "evidence_to_capture": "HTTP status (200), row count (0 for unrelated session; 1 only if caller is counterparty).",
+      "failure_criteria": "Non-participant user retrieves any exchange_sessions row."
+    },
+    {
+      "test_id": "RLS-06",
+      "target_resources": [
+        "public.disputes",
+        "public.dispute_assignment_history",
+        "public.audit_logs"
+      ],
+      "source_of_truth_policies": [
+        "disputes_select_participants_or_mod: is_allocation_participant(allocation_id) OR is_assigned_dispute_moderator_for_allocation(allocation_id) OR non-self is_admin_user()",
+        "dispute_assignment_history_select_admin: is_admin_non_self_for_dispute(dispute_id)",
+        "audit_logs_select_mod_or_admin: is_admin_user() OR assigned dispute moderator"
+      ],
+      "cloud_data_precondition": "disputes = 0, dispute_assignment_history = 0 on Cloud; audit_logs = 21.",
+      "user_a_action": "Using User A JWT, GET /rest/v1/disputes?select=id, /rest/v1/dispute_assignment_history?select=id, /rest/v1/audit_logs?select=id.",
+      "user_b_action": "Using User B JWT, execute the same 3 GET queries.",
+      "expected_access_or_denial": "HTTP 200 with [] (0 rows) on disputes, dispute_assignment_history, and especially audit_logs (despite 21 Cloud audit rows existing). Positive participant-vs-outsider non-empty dispute test requires separately approved synthetic fixture.",
+      "evidence_to_capture": "HTTP status (200), 0 rows on audit_logs (proving 21 Cloud audit rows hidden from ordinary users), 0 rows on disputes & dispute_assignment_history.",
+      "failure_criteria": "Any ordinary user reads 1+ rows from audit_logs, dispute_assignment_history, or unrelated disputes."
+    },
+    {
+      "test_id": "RLS-07",
+      "target_resources": [
+        "public.conversations",
+        "public.conversation_participants",
+        "public.messages"
+      ],
+      "source_of_truth_policies": [
+        "conversations_select_participant_or_reported_mod",
+        "conversation_participants_select_members: is_conversation_participant(conversation_id)",
+        "messages_select_participant: is_conversation_participant(conversation_id) OR is_assigned_dispute_moderator_for_conversation(conversation_id)"
+      ],
+      "cloud_data_precondition": "conversations = 0, messages = 0 on Cloud (read-only baseline returns []; non-empty cross-participant read check requires separately authorized synthetic exchange chat).",
+      "user_a_action": "Using User A JWT, GET /rest/v1/conversations?select=id, /rest/v1/conversation_participants?select=conversation_id, /rest/v1/messages?select=id.",
+      "user_b_action": "Using User B JWT, execute the same 3 GET queries (plus targeted ?conversation_id=eq.<other_conv> if a synthetic conversation exists).",
+      "expected_access_or_denial": "HTTP 200 with [] (0 rows) for non-participants on all 3 tables.",
+      "evidence_to_capture": "HTTP status (200), row count = 0 for non-participants.",
+      "failure_criteria": "Non-participant reads any conversation, participant membership, or message row."
+    },
+    {
+      "test_id": "RLS-08",
+      "target_resources": [
+        "public.location_proposals",
+        "public.temporary_location_shares"
+      ],
+      "source_of_truth_policies": [
+        "location_proposals_select_participants_or_mod",
+        "temp_location_shares_select_scoped"
+      ],
+      "cloud_data_precondition": "1 historical location_proposal exists (completed allocation); temporary_location_shares = 0.",
+      "user_a_action": "Using User A JWT, GET /rest/v1/location_proposals?select=id,place_name,exact_point and GET /rest/v1/temporary_location_shares?select=id,current_point.",
+      "user_b_action": "Using User B JWT, execute the same 2 GET queries.",
+      "expected_access_or_denial": "Unrelated user receives HTTP 200 with [] (0 rows) on both tables; never exposes exact GPS/landmarks to outsiders.",
+      "evidence_to_capture": "HTTP status (200), row count = 0 for non-participants.",
+      "failure_criteria": "Any non-participant reads location_proposals or temporary_location_shares rows/coordinates."
+    },
+    {
+      "test_id": "RLS-09",
+      "target_resources": [
+        "public.user_blocks"
+      ],
+      "source_of_truth_policies": [
+        "user_blocks_select_blocker: blocker_user_id = current_platform_user_id()"
+      ],
+      "cloud_data_precondition": "user_blocks = 0 on Cloud (read-only check verifies 0-row clean query; positive blocker-vs-blocked asymmetry requires separately approved synthetic block test + cleanup).",
+      "user_a_action": "Using User A JWT, GET /rest/v1/user_blocks?select=id,blocker_user_id,blocked_user_id and GET /rest/v1/user_blocks?blocked_user_id=eq.<user_a_platform_id>.",
+      "user_b_action": "Using User B JWT, execute the symmetric GET queries on user_blocks.",
+      "expected_access_or_denial": "HTTP 200 with [] (0 rows) for any row where caller is not blocker_user_id (blocked party never learns block state directly from user_blocks).",
+      "evidence_to_capture": "HTTP status (200), row count = 0 when filtering as blocked_user_id.",
+      "failure_criteria": "Blocked user can read rows where they appear as blocked_user_id, or read third-party block pairs."
+    },
+    {
+      "test_id": "FCLD03-AUTH-01",
+      "target_resources": [
+        "POST /rest/v1/rpc/is_blocked_pair"
+      ],
+      "source_of_truth_policies": [
+        "REVOKE ALL ON FUNCTION public.is_blocked_pair(UUID, UUID) FROM PUBLIC, anon, authenticated"
+      ],
+      "cloud_data_precondition": "Any two existing platform_users UUIDs (read-only probe; zero DB state mutation).",
+      "user_a_action": "Using User A JWT, POST /rest/v1/rpc/is_blocked_pair with {\"p_user_a\":\"<uuid_1>\",\"p_user_b\":\"<uuid_2>\"}.",
+      "user_b_action": "Using User B JWT, POST /rest/v1/rpc/is_blocked_pair with both third-party pair and (User B, User A) self-victim pair.",
+      "expected_access_or_denial": "Denied cleanly with HTTP 403 / 404 or SQLSTATE 42501 permission denied for function is_blocked_pair.",
+      "evidence_to_capture": "HTTP status (403/404) and sanitized error code (42501 / PGRST202); zero boolean result returned.",
+      "failure_criteria": "HTTP 200 returning true or false for any authenticated caller."
+    },
+    {
+      "test_id": "FCLD03-AUTH-02",
+      "target_resources": [
+        "private.is_blocked_pair(uuid, uuid)",
+        "schema private"
+      ],
+      "source_of_truth_policies": [
+        "REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated",
+        "private excluded from PostgREST PGRST_DB_SCHEMAS"
+      ],
+      "cloud_data_precondition": "No fixture needed.",
+      "user_a_action": "Using User A JWT, probe POST /rest/v1/rpc/is_blocked_pair with Accept-Profile: private / Content-Profile: private.",
+      "user_b_action": "Using User B JWT, probe the same private-profile RPC request.",
+      "expected_access_or_denial": "Denied cleanly (HTTP 404 / 406 / 403); private schema unreachable.",
+      "evidence_to_capture": "HTTP status code confirming schema/function inaccessibility.",
+      "failure_criteria": "HTTP 200 or private function execution."
+    },
+    {
+      "test_id": "FCLD03-AUTH-03",
+      "target_resources": [
+        "POST /rest/v1/rpc/is_conversation_pair_unblocked"
+      ],
+      "source_of_truth_policies": [
+        "public.is_conversation_pair_unblocked(UUID) SECURITY DEFINER (returns false unless active participant in active conversation AND not blocked)"
+      ],
+      "cloud_data_precondition": "Random nonexistent UUID works strictly read-only; foreign-participant check works against any synthetic active conversation if later created.",
+      "user_a_action": "Using User A JWT, POST /rest/v1/rpc/is_conversation_pair_unblocked with {\"p_conversation_id\":\"00000000-0000-4000-8000-000000000099\"}.",
+      "user_b_action": "Using User B JWT, POST /rest/v1/rpc/is_conversation_pair_unblocked with nonexistent UUID (and foreign conversation ID if synthetic fixture authorized).",
+      "expected_access_or_denial": "HTTP 200 returning boolean false (fail-closed) without revealing whether UUID exists or whether a block exists.",
+      "evidence_to_capture": "HTTP status (200) and scalar boolean false for both users.",
+      "failure_criteria": "Returns true for non-participant or nonexistent UUID, or throws an unhandled 500 error."
+    },
+    {
+      "test_id": "FCLD03-AUTH-04",
+      "target_resources": [
+        "public.messages (messages_insert_active_non_blocked)"
+      ],
+      "source_of_truth_policies": [
+        "WITH CHECK (sender_user_id = current_platform_user_id() AND is_active_platform_user() AND is_conversation_participant(conversation_id) AND is_conversation_pair_unblocked(conversation_id))"
+      ],
+      "cloud_data_precondition": "Requires an authorized synthetic active conversation + block fixture (or remains catalog-verified + isolated PG17 verified if strictly read-only).",
+      "user_a_action": "With an authorized synthetic conversation & block fixture only: verify unblocked User A INSERT succeeds (201) and after blocking or read-only fails (403 / 42501 RLS violation). If strictly read-only, verify unauthorized random-conversation POST /rest/v1/messages fails closed (403 / 42501 RLS).",
+      "user_b_action": "Verify non-participant / blocked User B POST /rest/v1/messages is rejected (403 / 42501 RLS).",
+      "expected_access_or_denial": "403 / 42501 RLS denial for non-participants and blocked pairs; 201 only for active unblocked participants in authorized synthetic test.",
+      "evidence_to_capture": "HTTP status (403), SQLSTATE 42501 RLS error classification, zero unintended persisted message rows.",
+      "failure_criteria": "Any blocked pair or non-participant inserts into public.messages."
+    }
+  ]
+}

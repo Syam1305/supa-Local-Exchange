@@ -42,6 +42,21 @@ class RouteNames {
 
   static String matchDetailPathFor(String requestId) => '/matches/$requestId';
 
+  static const String conversations = 'conversations';
+  static const String conversationsPath = '/chats';
+
+  static const String chatThread = 'chatThread';
+  static const String chatThreadPath = '/chats/:conversationId';
+
+  static String chatThreadPathFor(String conversationId) =>
+      '/chats/${Uri.encodeComponent(conversationId)}';
+
+  static const String exchangeChat = 'exchangeChat';
+  static const String exchangeChatPath = '/matches/:requestId/chat';
+
+  static String exchangeChatPathFor(String requestId) =>
+      '/matches/${Uri.encodeComponent(requestId)}/chat';
+
   static const String identitySetup = 'identitySetup';
   static const String identitySetupPath = '/identity-setup';
 
@@ -56,6 +71,19 @@ class RouteNames {
 
   static const String settings = 'settings';
   static const String settingsPath = '/settings';
+
+  static const String moderation = 'moderation';
+  static const String moderationPath = '/moderation';
+
+  static const String moderationQueue = 'moderationQueue';
+  static const String moderationQueuePath = '/moderation/queue';
+
+  static const String moderationDisputeDetail = 'moderationDisputeDetail';
+  static const String moderationDisputeDetailPath =
+      '/moderation/disputes/:disputeId';
+
+  static String moderationDisputeDetailPathFor(String disputeId) =>
+      '/moderation/disputes/${Uri.encodeComponent(disputeId)}';
 
   static const String diagnostics = 'diagnostics';
   static const String diagnosticsPath = '/diagnostics';

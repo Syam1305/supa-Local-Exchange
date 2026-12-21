@@ -1,0 +1,194 @@
+{
+    "stage":  "Stage 4.13B Gate 1 — Isolated Backup Restore Verification",
+    "timestamp_utc":  "2026-12-20T07:42:00Z",
+    "workspace":  "C:\\Projects\\LocalExchange",
+    "git_branch":  "main",
+    "cloud_project_ref":  "odfnltinkpjwsafvjbon",
+    "cloud_modifications_executed":  false,
+    "verdict":  "RESTORE VERIFIED — READY FOR GATE 1 OWNER REVIEW",
+    "backup":  {
+                   "path":  "C:\\LocalExchangeBackups\\localexchange_stage413b_gate1_20261220_073301.dump",
+                   "format":  "custom (-Fc)",
+                   "size_bytes_before":  1564378,
+                   "size_bytes_after":  1564378,
+                   "sha256_before":  "F1C5BB137CB53F484609CDA5298EBE56E5C8F742798683176AA49A26F6F211F5",
+                   "sha256_after":  "F1C5BB137CB53F484609CDA5298EBE56E5C8F742798683176AA49A26F6F211F5",
+                   "pg_restore_version":  "pg_restore (PostgreSQL) 17.12",
+                   "pg_restore_list_exit":  0,
+                   "toc_entries":  1775
+               },
+    "isolated_environment":  {
+                                 "docker_version":  "29.9.3",
+                                 "image":  "public.ecr.aws/supabase/postgres:17.12.0.002",
+                                 "container_name":  "stage413b_gate1_pg17",
+                                 "network_name":  "stage413b_gate1_net",
+                                 "host_ports_published":  false,
+                                 "port_bindings":  "{}",
+                                 "no_owner_flag_used":  false,
+                                 "no_acl_flag_used":  false,
+                                 "cron_database_name":  "stage413b_restore_db",
+                                 "pg_version":  "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+                                 "server_version_num":  170012
+                             },
+    "restore_runs":  [
+                         {
+                             "run":  "unmodified_baseline_1",
+                             "database":  "stage413b_repro_db",
+                             "error_count":  46,
+                             "warning_count":  1,
+                             "notes":  "19 pg_cron errors (expected because cron.database_name=stage413b_restore_db) and 27 missing role supabase_realtime_admin errors"
+                         },
+                         {
+                             "run":  "unmodified_baseline_2",
+                             "database":  "stage413b_restore_db",
+                             "exit_code":  1,
+                             "error_count":  27,
+                             "warning_count":  1,
+                             "notes":  "cron.database_name matched so 0 pg_cron errors; all 27 errors were ERROR: role supabase_realtime_admin does not exist"
+                         },
+                         {
+                             "run":  "clean_isolated_restore",
+                             "database":  "stage413b_restore_db",
+                             "prerequisite":  "CREATE ROLE supabase_realtime_admin WITH NOINHERIT NOLOGIN; (isolated container only)",
+                             "exit_code":  0,
+                             "error_count":  0,
+                             "warning_count":  0,
+                             "stderr_keyword_grep_exit":  1,
+                             "notes":  "Clean full restore with ownership and ACLs intact"
+                         }
+                     ],
+    "schema_and_security_invariants":  {
+                                           "postgis_version":  "3.3.7",
+                                           "pg_cron_version":  "1.6.4",
+                                           "cron_jobs_count":  2,
+                                           "applied_migrations":  30,
+                                           "latest_migration":  "20261218000000",
+                                           "public_tables":  26,
+                                           "rls_enabled_tables":  26,
+                                           "moderator_admin_count":  0,
+                                           "anon_public_table_privileges":  0,
+                                           "anon_non_extension_public_functions":  [
+                                                                                       "health_ping"
+                                                                                   ],
+                                           "authenticated_table_write_privileges":  4,
+                                           "authenticated_table_write_details":  [
+                                                                                     "device_tokens:DELETE",
+                                                                                     "messages:INSERT",
+                                                                                     "user_blocks:DELETE",
+                                                                                     "user_blocks:INSERT"
+                                                                                 ],
+                                           "audit_logs_client_write":  false,
+                                           "dispute_assignment_history_client_write":  false,
+                                           "security_definer_functions":  55,
+                                           "unsafe_search_path_functions":  0,
+                                           "immutability_triggers":  4,
+                                           "dispute_assignment_history_fks":  5,
+                                           "is_moderator_or_admin_aal2":  true,
+                                           "claim_exchange_dispute_aal2":  true,
+                                           "resolve_exchange_dispute_assigned_check":  true,
+                                           "get_moderator_dispute_detail_assigned_check":  true,
+                                           "authenticated_is_blocked_pair_execute":  false,
+                                           "authenticated_private_schema_usage":  false,
+                                           "audit_logs_rls_policies":  1,
+                                           "conversations_rls_policies":  [
+                                                                              "conversations_select_participant_or_reported_mod"
+                                                                          ],
+                                           "unconditional_true_policies":  0,
+                                           "blanket_moderator_policies":  0,
+                                           "realtime_role_parity":  {
+                                                                        "rolsuper":  false,
+                                                                        "rolinherit":  false,
+                                                                        "rolcanlogin":  false,
+                                                                        "public_table_grants":  0
+                                                                    }
+                                       },
+    "row_counts_vs_cloud_baseline":  {
+                                         "platform_users":  {
+                                                                "restored":  4,
+                                                                "cloud_baseline":  4,
+                                                                "match":  true
+                                                            },
+                                         "user_profiles":  {
+                                                               "restored":  4,
+                                                               "cloud_baseline":  4,
+                                                               "match":  true
+                                                           },
+                                         "liquidity_intents":  {
+                                                                   "restored":  2,
+                                                                   "cloud_baseline":  2,
+                                                                   "match":  true
+                                                               },
+                                         "match_requests":  {
+                                                                "restored":  1,
+                                                                "cloud_baseline":  1,
+                                                                "match":  true
+                                                            },
+                                         "match_allocations":  {
+                                                                   "restored":  1,
+                                                                   "cloud_baseline":  1,
+                                                                   "match":  true
+                                                               },
+                                         "exchange_sessions":  {
+                                                                   "restored":  1,
+                                                                   "cloud_baseline":  1,
+                                                                   "match":  true
+                                                               },
+                                         "location_proposals":  {
+                                                                    "restored":  1,
+                                                                    "cloud_baseline":  1,
+                                                                    "match":  true
+                                                                },
+                                         "reputation_events":  {
+                                                                   "restored":  2,
+                                                                   "cloud_baseline":  2,
+                                                                   "match":  true
+                                                               },
+                                         "audit_logs":  {
+                                                            "restored":  21,
+                                                            "cloud_baseline":  21,
+                                                            "match":  true
+                                                        },
+                                         "disputes":  {
+                                                          "restored":  0,
+                                                          "cloud_baseline":  0,
+                                                          "match":  true
+                                                      },
+                                         "dispute_assignment_history":  {
+                                                                            "restored":  0,
+                                                                            "cloud_baseline":  0,
+                                                                            "match":  true
+                                                                        },
+                                         "conversations":  {
+                                                               "restored":  0,
+                                                               "cloud_baseline":  0,
+                                                               "match":  true
+                                                           },
+                                         "conversation_participants":  {
+                                                                           "restored":  0,
+                                                                           "cloud_baseline":  0,
+                                                                           "match":  true
+                                                                       },
+                                         "messages":  {
+                                                          "restored":  0,
+                                                          "cloud_baseline":  0,
+                                                          "match":  true
+                                                      },
+                                         "temporary_location_shares":  {
+                                                                           "restored":  0,
+                                                                           "cloud_baseline":  0,
+                                                                           "match":  true
+                                                                       },
+                                         "user_blocks":  {
+                                                             "restored":  0,
+                                                             "cloud_baseline":  0,
+                                                             "match":  true
+                                                         }
+                                     },
+    "cleanup_and_preservation":  {
+                                     "remaining_stage413b_containers":  0,
+                                     "remaining_stage413b_networks":  0,
+                                     "dev_containers_untouched":  true,
+                                     "git_diff_check_exit":  0,
+                                     "config_toml_sha256":  "5D05C9529FCFCD2D40ACDE930CF70FF87A96E3F5DD4E78B3E6B58C6F962BA41E"
+                                 }
+}

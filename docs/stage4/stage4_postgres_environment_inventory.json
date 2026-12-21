@@ -1,0 +1,123 @@
+{
+  "preflight_date": "2026-12-20",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "mode": "READ_ONLY",
+  "docker_status": {
+    "daemon_reachable": true,
+    "active_context": "desktop-linux",
+    "server_version": "29.9.3",
+    "os_type": "linux",
+    "architecture": "x86_64",
+    "cached_pg17_image": "public.ecr.aws/supabase/postgres:17.12.0.002",
+    "cached_pg17_image_id": "0b64586fb841",
+    "cached_gotrue_image": "public.ecr.aws/supabase/gotrue:v2.199.0",
+    "cached_postgrest_image": "public.ecr.aws/supabase/postgrest:v16.6",
+    "existing_disposable_containers": []
+  },
+  "migrations": {
+    "local_count": 31,
+    "cloud_applied_count": 30,
+    "local_dev_container_applied_count": 29,
+    "pending_for_cloud": [
+      "20261220150000_day3_conversations_and_chat_rpcs.sql"
+    ],
+    "pending_for_local_pg15_container": [
+      "20261218000000_stage_4_2_f_cld_03_option_a.sql",
+      "20261220150000_day3_conversations_and_chat_rpcs.sql"
+    ]
+  },
+  "candidates": [
+    {
+      "candidate_id": "CLOUD_STAGING",
+      "host": "odfnltinkpjwsafvjbon.supabase.co",
+      "port": 443,
+      "database": "postgres",
+      "postgresql_version": "17.12",
+      "postgis_version": "3.3.7",
+      "supabase_status": "Supabase Cloud Staging (linked ref odfnltinkpjwsafvjbon)",
+      "container": null,
+      "existing_data": {
+        "liquidity_intents": 2,
+        "match_requests": 1,
+        "match_allocations": 1,
+        "disputes": 0,
+        "conversations": 0,
+        "source": "Stage 4.13B Gate 1 verified baseline"
+      },
+      "migration_state": "30 applied (latest 20261218000000)",
+      "existing_users": {
+        "active_users": 4,
+        "moderators_or_admins": 0,
+        "source": "Stage 4.13B Gate 1 verified baseline"
+      },
+      "disposable_status": "Protected",
+      "classification": "PROTECTED"
+    },
+    {
+      "candidate_id": "LOCAL_SUPABASE_PG15",
+      "host": "127.0.0.1",
+      "port": 54322,
+      "port_exposed_on": "0.0.0.0:54322->5432/tcp",
+      "database": "postgres",
+      "postgresql_version": "15.20",
+      "postgis_version": "3.3.2",
+      "supabase_status": "Local Supabase development stack (supabase/config.toml)",
+      "container": "supabase_db_local_exchange",
+      "existing_data": {
+        "liquidity_intents": 4,
+        "match_allocations": 1,
+        "disputes": 0,
+        "conversations": 0,
+        "messages": 0,
+        "observed_via": "read-only docker exec psql count"
+      },
+      "migration_state": "29 applied (latest 20261216170000; behind Cloud F-CLD-03 and Day 3)",
+      "existing_users": {
+        "auth_users": 37,
+        "platform_users": 37,
+        "moderators_or_admins": 0,
+        "observed_via": "read-only docker exec psql count"
+      },
+      "disposable_status": "Protected",
+      "classification": "PROTECTED"
+    },
+    {
+      "candidate_id": "NATIVE_WINDOWS_PG18",
+      "host": "0.0.0.0",
+      "port": 5432,
+      "database": "unknown",
+      "postgresql_version": "18.4",
+      "postgis_version": "unknown",
+      "supabase_status": "Standalone Windows service (postgresql-x64-18, PID 7372)",
+      "container": null,
+      "existing_data": "unknown (not queried)",
+      "migration_state": "unknown",
+      "existing_users": "unknown (not queried)",
+      "disposable_status": "Protected",
+      "classification": "PROTECTED"
+    },
+    {
+      "candidate_id": "DISPOSABLE_ISOLATED_PG17_TARGET",
+      "host": "lex_pg17_stage4_verify (internal Docker DNS only)",
+      "port": 5432,
+      "port_exposed_on": "none (0 host ports published; --internal isolated Docker network)",
+      "database": "postgres",
+      "postgresql_version": "17.12",
+      "postgis_version": "3.3.7",
+      "supabase_status": "Ephemeral isolated Supabase PostgreSQL 17.12 container (public.ecr.aws/supabase/postgres:17.12.0.002)",
+      "container": "lex_pg17_stage4_verify (pending owner creation approval)",
+      "existing_data": {
+        "real_records": 0,
+        "fixture_strategy": "Clean 31/31 sequential migration replay + rolled-back synthetic test transactions"
+      },
+      "migration_state": "Fresh target (0 -> 31 sequential local migrations)",
+      "existing_users": {
+        "real_users": 0
+      },
+      "disposable_status": "Confirmed (once spawned isolated)",
+      "classification": "DISPOSABLE TEST DATABASE"
+    }
+  ],
+  "recommended_candidate_id": "DISPOSABLE_ISOLATED_PG17_TARGET",
+  "final_verdict": "READY FOR OWNER APPROVAL — DISPOSABLE DATABASE IDENTIFIED"
+}

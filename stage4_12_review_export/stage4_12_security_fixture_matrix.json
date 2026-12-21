@@ -1,0 +1,275 @@
+{
+  "stage": "4.12",
+  "title": "Controlled Security Test Fixture Matrix & Risk Assessment",
+  "date_utc": "2026-12-20",
+  "overall_verdict": "READY FOR OWNER REVIEW",
+  "project_context": {
+    "project_ref": "odfnltinkpjwsafvjbon",
+    "environment": "staging",
+    "postgresql_version": "17.12",
+    "prior_stage_4_11_verdict": "PASS WITH CONDITIONS (13 passed, 0 failed, 6 blocked)",
+    "cloud_writes_performed_in_stage_4_12": false,
+    "moderator_accounts_created": 0
+  },
+  "verified_schema_gaps_and_immutability_constraints": [
+    {
+      "id": "GAP-01",
+      "classification": "UNIMPLEMENTED_CLIENT_RPC_PRIVILEGED_SEED_REQUIRED",
+      "tables": [
+        "public.conversations",
+        "public.conversation_participants"
+      ],
+      "observed_fact": "respond_to_match_request creates match_allocations and exchange_sessions only; zero client INSERT RLS policies or RPCs insert into conversations or conversation_participants.",
+      "fixture_impact": "Scenarios B, C (chat-block interaction), and E require privileged SQL / service_role seeding for conversations and conversation_participants."
+    },
+    {
+      "id": "GAP-02",
+      "classification": "UNIMPLEMENTED_CLIENT_RPC_PRIVILEGED_SEED_REQUIRED",
+      "tables": [
+        "public.temporary_location_shares"
+      ],
+      "observed_fact": "authenticated holds SELECT-only privileges on temporary_location_shares; migrations only revoke existing shares inside open_exchange_dispute and resolve_exchange_dispute.",
+      "fixture_impact": "Scenario D live share tests (active, expired, revoked) require privileged SQL / service_role seeding respecting chk_temp_loc_max_ttl (<= 60m)."
+    },
+    {
+      "id": "IMMUT-01",
+      "classification": "EXISTING_VERIFIED_CLOUD_AND_LOCAL",
+      "tables": [
+        "public.audit_logs",
+        "public.dispute_assignment_history"
+      ],
+      "observed_fact": "Both tables enforce BEFORE UPDATE OR DELETE and BEFORE TRUNCATE triggers raising 42501; dispute_assignment_history also enforces ON DELETE RESTRICT foreign keys to disputes, match_allocations, and all involved platform_users.",
+      "fixture_impact": "Deleting audit_logs or dispute_assignment_history is forbidden and impossible without breaking immutability; dispute reassignment/recovery tests belong primarily in disposable local PG 17.12."
+    },
+    {
+      "id": "MOD-01",
+      "classification": "EXISTING_VERIFIED_CLOUD_READONLY",
+      "tables": [
+        "public.platform_users"
+      ],
+      "observed_fact": "Zero Cloud moderator/admin accounts exist (mods=0); 10 moderator/admin RPCs/predicates fail closed with 42501 MFA_REQUIRED unless JWT carries verified TOTP aal=aal2.",
+      "fixture_impact": "Scenario F requires either local PG 17.12 simulation or explicit owner sign-off for a dedicated, MFA-enrolled canary moderator followed by immediate role revocation."
+    }
+  ],
+  "isolated_test_identities_proposed": [
+    {
+      "slot_id": "SYNTH-FIX-A",
+      "role": "user",
+      "purpose": "Cash provider, dispute opener, blocker, location sharer",
+      "preserves_existing_users": true,
+      "owner_approval_required": true
+    },
+    {
+      "slot_id": "SYNTH-FIX-B",
+      "role": "user",
+      "purpose": "UPI provider, counterparty, blocked peer, share recipient",
+      "preserves_existing_users": true,
+      "owner_approval_required": true
+    },
+    {
+      "slot_id": "SYNTH-FIX-C",
+      "role": "user",
+      "purpose": "Unrelated third-party outsider for cross-account denial assertions",
+      "preserves_existing_users": true,
+      "owner_approval_required": true
+    },
+    {
+      "slot_id": "SYNTH-MOD-1",
+      "role": "moderator (aal2 TOTP)",
+      "purpose": "Assigned non-participant moderator canary (never creates intents/matches)",
+      "preserves_existing_users": true,
+      "owner_approval_required": true
+    },
+    {
+      "slot_id": "SYNTH-MOD-2",
+      "role": "moderator (aal2 TOTP)",
+      "purpose": "Unassigned peer moderator (recommended Local PG 17.12 only)",
+      "preserves_existing_users": true,
+      "owner_approval_required": true
+    },
+    {
+      "slot_id": "SYNTH-ADMIN-1",
+      "role": "admin (aal2 TOTP)",
+      "purpose": "Non-self admin reassignment/recovery (recommended Local PG 17.12 only due to ON DELETE RESTRICT in dispute_assignment_history)",
+      "preserves_existing_users": true,
+      "owner_approval_required": true
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "FIX-SCN-A1",
+      "group": "A. Dispute isolation",
+      "title": "Participant dispute open, opener/counterparty access & outsider denial (RLS-06)",
+      "existing_verified_behavior": "Verified in local PG 15/17 (verify_stage4_39_batch2_disputes) and Cloud pg_policies; open_exchange_dispute requires meeting_confirmed (within +4h window) or in_progress and writes disputes + immutable audit_logs.",
+      "proposed_fixture": "SYNTH-FIX-A & B complete intent -> accept match -> accept location_proposal -> SYNTH-FIX-A calls open_exchange_dispute; SYNTH-FIX-C probes GET /rest/v1/disputes & audit_logs.",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": false,
+      "requires_moderator_privileges": false,
+      "security_impact": "High — protects dispute narrative, PII scope, and allocation freeze integrity.",
+      "data_contamination_risk": "Medium — writes immutable audit_logs and ON DELETE RESTRICT disputes/match_allocations/intents on staging.",
+      "required_permissions": "Authenticated SYNTH-FIX-A, SYNTH-FIX-B, SYNTH-FIX-C sessions (role='user').",
+      "creation_order": [
+        "provision_user(A,B,C)",
+        "create_my_liquidity_intent(A,B)",
+        "create_match_request -> respond_to_match_request('accept')",
+        "propose_meeting_point -> respond_to_meeting_proposal('accept')",
+        "open_exchange_dispute(alloc_id)"
+      ],
+      "cleanup_order": [
+        "Leave immutable audit_logs untouched",
+        "Resolve/close dispute cleanly if moderator canary approved (or mark synthetic [STG-FIX] terminal)",
+        "Cancel unused open intents and disable synthetic Auth accounts post-window"
+      ],
+      "reversible_by_deletion": false,
+      "owner_approval_gate": "Required for creating synthetic users + writing persistent staging audit/dispute records."
+    },
+    {
+      "scenario_id": "FIX-SCN-A2",
+      "group": "A. Dispute isolation",
+      "title": "Dispute assignment history, reassignment & self-involvement guard",
+      "existing_verified_behavior": "Verified in PG 15/17 (verify_stage4_45_m6_b & m6_a); dispute_assignment_history blocks UPDATE/DELETE/TRUNCATE and places ON DELETE RESTRICT FKs on dispute, allocation, and all moderator/admin users.",
+      "proposed_fixture": "Claim dispute with SYNTH-MOD-1, attempt resolve by unassigned SYNTH-MOD-2 (42501 DISPUTE_ACCESS_DENIED), test admin_reassign_exchange_dispute & is_admin_non_self_for_dispute.",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": false,
+      "requires_moderator_privileges": true,
+      "security_impact": "Critical — blocks unassigned moderator snooping and conflict-of-interest self-moderation.",
+      "data_contamination_risk": "High on Cloud — permanently locks involved users, allocation, and dispute via dispute_assignment_history ON DELETE RESTRICT FKs.",
+      "required_permissions": "Two aal2 moderators + one aal2 non-self admin.",
+      "creation_order": [
+        "Prefer rolled-back transaction in isolated PG 17.12",
+        "If Cloud-approved: provision SYNTH-MOD-1/2 & SYNTH-ADMIN-1 with verified TOTP first, then Scenario A1 dispute"
+      ],
+      "cleanup_order": [
+        "Local PG 17.12: ROLLBACK restores clean baseline",
+        "Cloud: revoke moderator/admin roles immediately (audit/history rows remain permanent)"
+      ],
+      "reversible_by_deletion": false,
+      "owner_approval_gate": "Recommended LOCAL PG 17.12 ONLY; Cloud execution requires explicit owner approval for permanent moderator audit/history footprint."
+    },
+    {
+      "scenario_id": "FIX-SCN-B1",
+      "group": "B. Conversation and message isolation",
+      "title": "Participant read/write isolation, non-participant denial & read_only conversation freeze (RLS-07)",
+      "existing_verified_behavior": "Verified in Cloud pg_policies & local PG 15/17; conversations has SELECT-only for authenticated and no client creation RPC.",
+      "proposed_fixture": "Seed 1 conversations row (active) + 2 conversation_participants (A, B) via privileged SQL on synthetic allocation; A posts benign message; verify B reads 1 row, C reads 0 rows, unassigned mod reads 0 rows; set status='read_only' -> verify INSERT denied (42501).",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": true,
+      "requires_moderator_privileges": false,
+      "security_impact": "High — prevents outsider message sniffing and post-dispute chat mutation.",
+      "data_contamination_risk": "Low-Medium — conversations/messages write zero audit_logs; non-disputed conversation can be cleanly deleted via privileged SQL (`ON DELETE CASCADE`), provided allocation has no dispute/assignment lock.",
+      "required_permissions": "Authenticated A/B/C JWTs + privileged SQL/service_role seed for conversations.",
+      "creation_order": [
+        "Synthetic allocation (A,B)",
+        "Privileged SQL seed: conversations(active) + conversation_participants(A,B)",
+        "A POST /rest/v1/messages -> test B/C read -> flip read_only -> test denial"
+      ],
+      "cleanup_order": [
+        "Privileged SQL DELETE FROM conversations WHERE id = <conv_id> (cascades messages & participants cleanly)",
+        "cancel_allocation while reserved/meeting_proposed -> cancel_my_liquidity_intent"
+      ],
+      "reversible_by_deletion": true,
+      "owner_approval_gate": "Required for privileged conversation seed & synthetic allocation writes."
+    },
+    {
+      "scenario_id": "FIX-SCN-C1",
+      "group": "C. User blocking",
+      "title": "Blocker-only visibility, chat/match block enforcement, F-CLD-03 probing denial & reversible unblocking (RLS-09)",
+      "existing_verified_behavior": "user_blocks supports client INSERT/SELECT/DELETE for blocker_user_id; public.is_blocked_pair revoked from authenticated (403/42501 verified Stage 4.11); private schema unexposed (406/PGRST106); is_conversation_pair_unblocked verified in Stage 4.3 SQL.",
+      "proposed_fixture": "A calls POST /rest/v1/user_blocks against B; verify A sees 1 row, B & C see 0 rows; verify B/A message INSERT fails (42501), is_conversation_pair_unblocked returns false, create_match_request fails; A calls DELETE /rest/v1/user_blocks -> verify unblocking restores normal state.",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": false,
+      "requires_moderator_privileges": false,
+      "security_impact": "Critical — prevents harassment and side-channel block enumeration.",
+      "data_contamination_risk": "Minimal — user_blocks writes zero audit_logs and deletes cleanly via blocker's own client DELETE (unless paired with privileged conversation).",
+      "required_permissions": "Authenticated SYNTH-FIX-A, SYNTH-FIX-B, SYNTH-FIX-C.",
+      "creation_order": [
+        "A POST /rest/v1/user_blocks (blocked_user_id = B)",
+        "Verify visibility, F-CLD-03 probes, match/chat denial",
+        "A DELETE /rest/v1/user_blocks?id=eq.<id>"
+      ],
+      "cleanup_order": [
+        "Verify user_blocks count returns to 0 via client DELETE"
+      ],
+      "reversible_by_deletion": true,
+      "owner_approval_gate": "Required for Cloud staging write test (block/unblock)."
+    },
+    {
+      "scenario_id": "FIX-SCN-D1",
+      "group": "D. Temporary exact-location privacy",
+      "title": "Coarse discovery pre-match, location_proposals participant window & temporary_location_shares active/expired/revoked lifecycle (RLS-08)",
+      "existing_verified_behavior": "discover_compatible_intents computes snapped 6-char geohash center (~1.2x0.6km) verified in 202612020005; location_proposals RLS hides rejected/cancelled proposals; temporary_location_shares has SELECT-only and max 60m TTL CHECK.",
+      "proposed_fixture": "Run discover_compatible_intents before match (confirm no exact coords) -> create allocation -> propose_meeting_point (redacted [SYNTHETIC_COORD]) -> privileged SQL seeds temporary_location_shares (active, expired, revoked) -> verify B sees ONLY active share, C sees 0 rows, open_exchange_dispute auto-revokes active share.",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": true,
+      "requires_moderator_privileges": false,
+      "security_impact": "Critical — protects physical safety and exact user location privacy.",
+      "data_contamination_risk": "Low for standalone shares (deletable via privileged SQL if no dispute); Medium if auto-revocation tested via open_exchange_dispute (writes audit_logs).",
+      "required_permissions": "Authenticated A/B/C + privileged SQL/service_role seed for temporary_location_shares.",
+      "creation_order": [
+        "Discovery pre-match check (A/B)",
+        "Match allocation + propose_meeting_point ([SYNTHETIC_COORD])",
+        "Privileged seed: active, expired (expires_at < now), and revoked shares (<= 60m TTL)"
+      ],
+      "cleanup_order": [
+        "Privileged SQL DELETE FROM temporary_location_shares WHERE id IN (...)",
+        "If dispute NOT opened: cancel_allocation while meeting_proposed; if dispute opened: terminalize per FIX-SCN-A1"
+      ],
+      "reversible_by_deletion": true,
+      "owner_approval_gate": "Required for privileged temporary_location_shares seed & Cloud allocation writes."
+    },
+    {
+      "scenario_id": "FIX-SCN-E1",
+      "group": "E. Message insertion authorization",
+      "title": "Negative insert rejections vs authorized participant message insert & soft-delete (FCLD03-AUTH-04)",
+      "existing_verified_behavior": "messages_insert_active_non_blocked enforces sender=caller, active account, membership, active conversation, and is_conversation_pair_unblocked; CHECK enforces char_length 1..2000; uq_messages_idempotent enforces idempotency.",
+      "proposed_fixture": "Split into: (1) Negative rejections (outsider C, spoofed sender_user_id, blocked pair, read_only conversation, empty/2001-char payload -> zero rows inserted) and (2) Positive write (active unblocked A inserts 1 row -> 201, duplicate client_message_id -> 409/23505, A PATCH deleted_at -> soft-deleted).",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": true,
+      "requires_moderator_privileges": false,
+      "security_impact": "High — enforces bilateral block gate and anti-spoofing on chat writes.",
+      "data_contamination_risk": "Low — reversible via DELETE FROM conversations (ON DELETE CASCADE) when unlinked from reports/disputes.",
+      "required_permissions": "Authenticated A/B/C + privileged conversation seed.",
+      "creation_order": [
+        "Privileged conversation seed (from FIX-SCN-B1)",
+        "Run all 5 negative POST /rest/v1/messages checks first",
+        "Run positive POST + duplicate client_message_id + PATCH deleted_at"
+      ],
+      "cleanup_order": [
+        "Privileged SQL DELETE FROM conversations WHERE id = <conv_id> (cascades messages)"
+      ],
+      "reversible_by_deletion": true,
+      "owner_approval_gate": "Required for privileged conversation seed & message write probes."
+    },
+    {
+      "scenario_id": "FIX-SCN-F1",
+      "group": "F. Moderator AAL2",
+      "title": "AAL1 denial, AAL2 assigned moderation, unassigned denial, self-involvement block & audit immutability (MOD-AAL-LIVE-01)",
+      "existing_verified_behavior": "Live Cloud pg_proc verified _current_jwt_aal locked from client roles and all 10 moderator/admin functions check aal2 + prosecdef + pinned search_path; Stage 4.11 verified ordinary users fail closed (not_moderator); full AAL2 GoTrue + SQL suite passed in PG 15/17.",
+      "proposed_fixture": "Two execution tiers: Tier 1 (Local PG 17.12 full suite covering AAL1/AAL2, unassigned mod, self-involvement, assignment scoping, audit/history immutability triggers); Tier 2 (Optional Cloud Staging Canary using one dedicated TOTP-enrolled SYNTH-MOD-1 after explicit owner sign-off, testing AAL1 denial -> AAL2 claim -> assigned detail/logs -> resolve -> immediate role revocation).",
+      "local_pg17_testable": true,
+      "requires_cloud_writes": true,
+      "requires_privileged_seed": true,
+      "requires_moderator_privileges": true,
+      "security_impact": "Critical — MFA/AAL2 privilege boundary and audit trail integrity.",
+      "data_contamination_risk": "High on Cloud — writes permanent audit_logs and dispute resolution mutations; must revoke temporary moderator role immediately afterward.",
+      "required_permissions": "Owner approval + Auth Admin TOTP factor + SQL role elevation for SYNTH-MOD-1 (per moderator_provisioning_and_revocation_runbook.md).",
+      "creation_order": [
+        "Verify MFA TOTP enrolled (aal2) BEFORE role = 'moderator' SQL grant",
+        "Test AAL1 rejection -> upgrade session to AAL2 -> claim -> verify scoping -> resolve"
+      ],
+      "cleanup_order": [
+        "Demote SYNTH-MOD-1 immediately (role = 'user', account_status = 'suspended')",
+        "Revoke Auth sessions & MFA factors -> confirm Cloud mods = 0",
+        "Do NOT touch audit_logs"
+      ],
+      "reversible_by_deletion": false,
+      "owner_approval_gate": "EXPLICIT OWNER WRITTEN APPROVAL REQUIRED under moderator_provisioning_and_revocation_runbook.md."
+    }
+  ]
+}
