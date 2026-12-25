@@ -1,0 +1,202 @@
+{
+  "report_date": "2026-12-22",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "git_branch": "main",
+  "git_head": "4874f3c4e004257d938a66eba182c94e96ad567a",
+  "local_verification_verdict": "PASS",
+  "overall_deployment_status": "BLOCKED",
+  "prior_integration_evidence": {
+    "description": "Existing Stage 4 HTTP/AAL2 integration evidence on the 31-migration baseline prior to Day 3 security remediation.",
+    "migrations_replayed": 31,
+    "suites_passed": 4,
+    "assertions_passed": 37,
+    "assertions_failed": 0,
+    "assertions_skipped": 0,
+    "assertions_blocked": 0,
+    "reused_for_remediation_migration": false
+  },
+  "migrations_verified": {
+    "environment": "Disposable PostgreSQL 17.12 (170012) on internal Docker network lex_day3rem_net",
+    "total_migrations": 32,
+    "passed_migrations": 32,
+    "failed_migrations": 0,
+    "day3_original_migration": {
+      "file": "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql",
+      "sha256": "A52AC841C1F5EE0AC4119D14E3CC7853CDA5352632E867D9C830229BA6B5F47F",
+      "duration_ms": 361,
+      "status": "PASS"
+    },
+    "day3_remediation_migration": {
+      "file": "supabase/migrations/20261221120000_day3_messages_security_remediation.sql",
+      "sha256": "C7F1C8C47A10B655E018310C2C86122E6C5CC53881D0547463A5109BB503E657",
+      "duration_ms": 300,
+      "status": "PASS"
+    }
+  },
+  "catalog_invariants": {
+    "public_tables": 26,
+    "rls_enabled_tables": 26,
+    "active_cron_jobs": 2,
+    "unpinned_security_definer_count": 0,
+    "client_maintain_grants_count": 0,
+    "messages_rls_enabled": true,
+    "messages_policy_count": 0,
+    "messages_public_privileges": false,
+    "messages_anon_privileges": false,
+    "messages_authenticated_privileges": false,
+    "messages_before_update_trigger_count": 1,
+    "trigger_fn_authenticated_exec": false,
+    "supabase_realtime_public_tables": [
+      "conversations"
+    ]
+  },
+  "counts_by_status": {
+    "PASS": 10,
+    "FAIL": 0,
+    "BLOCKED": 1,
+    "NOT VERIFIED": 0
+  },
+  "checks": [
+    {
+      "check_id": "MIG-32-PG17",
+      "category": "Migration Replay",
+      "description": "Fresh disposable PG 17.12 sequential replay of all 32 migrations including Day 3 chat and security remediation migrations.",
+      "status": "PASS",
+      "evidence": "32/32 migrations exit 0 on lex_day3rem_pg17 (0 initial public tables/auth users)"
+    },
+    {
+      "check_id": "REM-SQL-01",
+      "category": "Direct Table Access Denial",
+      "description": "Direct SELECT, INSERT, UPDATE, DELETE on public.messages revoked from PUBLIC, anon, authenticated; all RLS policies removed while RLS stays enabled.",
+      "status": "PASS",
+      "evidence": "Catalog checks (0 policies, 0 privileges) + verify_day3_conversations_and_chat.sql + verify_stage4_13_a_fixtures.sql + HTTP 403/403/403"
+    },
+    {
+      "check_id": "REM-SQL-02",
+      "category": "Freeze Protection",
+      "description": "delete_my_exchange_message locks conversations FOR UPDATE and rejects frozen/read_only soft deletion; trigger enforces active status at storage layer.",
+      "status": "PASS",
+      "evidence": "verify_day3_conversations_and_chat.sql + verify_stage4_39_batch2_disputes.sql + verify_stage4_13_a_http_and_aal2.ps1 (c1Del=403, c1DirPatch=403)"
+    },
+    {
+      "check_id": "REM-SQL-03",
+      "category": "Immutability & Anti-Undelete Trigger",
+      "description": "private._messages_before_update_guard rejects clearing deleted_at, altering body_text, or modifying frozen messages even as postgres/supabase_admin.",
+      "status": "PASS",
+      "evidence": "verify_day3_conversations_and_chat.sql PASS (SQLSTATE 42501 caught on RESET ROLE update attempts)"
+    },
+    {
+      "check_id": "REM-SQL-04-RPC",
+      "category": "RPC Functionality & Six Approved Regression Scripts",
+      "description": "All Day 3 chat RPCs and moderation RPCs pass across verify_day3_conversations_and_chat.sql, all 6 updated regression scripts, and all 23 SQL + 4 PS1 suites.",
+      "status": "PASS",
+      "evidence": "23/23 SQL suites PASS + 4/4 PowerShell suites PASS (0 failed, 0 skipped)"
+    },
+    {
+      "check_id": "REM-SQL-05",
+      "category": "Notification Privacy",
+      "description": "send_exchange_message emits generic notification_events.body ('You received a new message') with zero message text leakage.",
+      "status": "PASS",
+      "evidence": "verify_day3_conversations_and_chat.sql + verify_stage4_13_a_fixtures.sql + verify_stage4_13_a_http_and_aal2.ps1 (notif=generic)"
+    },
+    {
+      "check_id": "REM-SQL-06",
+      "category": "Realtime Publication Cleanup",
+      "description": "public.messages removed from supabase_realtime while public.conversations remains published and delete_my_exchange_message updates conversations.updated_at.",
+      "status": "PASS",
+      "evidence": "realtime_pub_tables=conversations + verify_day3_conversations_and_chat.sql publication check"
+    },
+    {
+      "check_id": "REM-FL-01",
+      "category": "Flutter Formatting, Analysis & Tests",
+      "description": "dart format check, flutter analyze, and complete Flutter test suite after ChatRepository Realtime cleanup and auth test identifier fix.",
+      "status": "PASS",
+      "evidence": "dart format (131 files, 0 changed), flutter analyze (0 issues), flutter test (177/177 passed)"
+    },
+    {
+      "check_id": "SEC-03-CONC",
+      "category": "Delete vs Dispute-Freeze Concurrency",
+      "description": "Two independent psql connections test delete_my_exchange_message vs open_exchange_dispute in both orderings on fresh PG 17.12 (32/32 migrations).",
+      "status": "PASS",
+      "evidence": "Ordering A (PID 650 dispute first vs PID 664 delete): zero deadlocks, delete blocked then rejected with SQLSTATE 42501 CONVERSATION_UNAVAILABLE, message body preserved. Ordering B (PID 701 delete first vs PID 708 dispute): zero deadlocks, dispute serialized cleanly and froze conversation to read_only; subsequent delete rejected 42501; moderator detail preserves M2B and masks M2A."
+    },
+    {
+      "check_id": "REM-RT-01",
+      "category": "Live Realtime WebSocket Transport",
+      "description": "End-to-end WebSocket subscription test across PG 17.12 + GoTrue + Realtime v2.181.0 + PostgREST + Kong verifying conversations UPDATE events, unpublished messages rejection, zero body/UUID leaks, unauthorized isolation, and Flutter RPC refetch.",
+      "status": "PASS",
+      "evidence": "Node v22.23.5 WebSocket client over ws://kong:8000/realtime/v1/websocket: User B joined public.conversations:UPDATE and received 3 UPDATE events (send, soft-delete, dispute freeze status=read_only) with keys [id,status,created_at,updated_at,allocation_id], 0 messages events, 0 canary body or internal UUID strings, messages subscription explicitly rejected (status=error), Outsider C=0 events, Anon=0 events, and /rpc/get_conversation_messages refetch matched both body and deleted_at masking."
+    },
+    {
+      "check_id": "CLOUD-DEPLOY-DAY3",
+      "category": "Supabase Staging Cloud Deployment & Runtime Check",
+      "description": "Deploy 20261220150000 and 20261221120000 together to odfnltinkpjwsafvjbon after fresh Cloud backup.",
+      "status": "BLOCKED",
+      "evidence": "Unauthorized in local-only verification stage; odfnltinkpjwsafvjbon remains untouched at 30 migrations."
+    }
+  ],
+  "approved_regression_scripts": [
+    {
+      "file": "supabase/tests/verify_stage4_3_f_cld_03_blocked_pair.sql",
+      "type": "sql",
+      "duration_ms": 459,
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "supabase/tests/verify_stage4_13_a_fixtures.sql",
+      "type": "sql",
+      "duration_ms": 625,
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "supabase/tests/verify_stage4_13_a_http_and_aal2.ps1",
+      "type": "powershell_http_aal2",
+      "duration_ms": 6612,
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "supabase/tests/verify_stage4_39_batch2_disputes.sql",
+      "type": "sql",
+      "duration_ms": 486,
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "supabase/tests/verify_stage4_45_m1_moderator_hardening.sql",
+      "type": "sql",
+      "duration_ms": 555,
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "supabase/tests/verify_stage4_45_m6_a_authorization_remediation.sql",
+      "type": "sql",
+      "duration_ms": 657,
+      "exit_code": 0,
+      "status": "PASS"
+    }
+  ],
+  "flutter_verification": {
+    "dart_format_files_checked": 131,
+    "dart_format_changed": 0,
+    "dart_format_exit_code": 0,
+    "flutter_analyze_issues": 0,
+    "flutter_analyze_exit_code": 0,
+    "flutter_test_passed": 177,
+    "flutter_test_failed": 0,
+    "flutter_test_skipped": 0,
+    "flutter_test_exit_code": 0
+  },
+  "cleanup_and_preservation": {
+    "disposable_containers_removed": true,
+    "disposable_network_removed": true,
+    "supabase_db_local_exchange_preserved": true,
+    "supabase_db_local_exchange_migrations": 29,
+    "supabase_db_local_exchange_auth_users": 37,
+    "cloud_untouched": true,
+    "git_diff_check_exit_code": 0
+  }
+}

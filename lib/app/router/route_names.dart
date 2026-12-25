@@ -72,6 +72,12 @@ class RouteNames {
   static const String settings = 'settings';
   static const String settingsPath = '/settings';
 
+  static const String blockedUsers = 'blockedUsers';
+  static const String blockedUsersPath = '/settings/blocked-users';
+
+  static const String deleteAccount = 'deleteAccount';
+  static const String deleteAccountPath = '/settings/delete-account';
+
   static const String moderation = 'moderation';
   static const String moderationPath = '/moderation';
 

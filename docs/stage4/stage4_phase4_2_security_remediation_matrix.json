@@ -1,0 +1,157 @@
+{
+  "phase": "Stage 4 Phase 4.2 Security Remediation",
+  "scope": "DEF-01 through DEF-07",
+  "date_utc": "2026-12-24",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+  "verdict": "PASS — ALL DEFECTS CLOSED",
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "local_protected_supabase_db_local_exchange": {
+      "status": "untouched",
+      "observed_schema_migrations_count": 29
+    },
+    "native_windows_postgresql_18_4": "untouched"
+  },
+  "defects": {
+    "DEF-01": {
+      "title": "Server-verified fresh OTP reauthentication requirement",
+      "status": "CLOSED",
+      "changes": [
+        "Added public.account_deletion_reauth_challenges & public.start_account_deletion_reauth()",
+        "Removed last_sign_in_at fallback; verified JWT sub, session_id, OTP amr, auth.sessions, auth.mfa_amr_claims, and new post-challenge session invariant",
+        "Wired Flutter sendReauthOtp -> startReauthChallenge() before requesting OTP and enforced registered phone/user continuity"
+      ],
+      "verified_scenarios": [
+        "recent_ordinary_login_rejected_without_challenge",
+        "initial_session_rejected_even_after_challenge",
+        "invalid_missing_spoofed_claims_rejected",
+        "expired_reauth_rejected",
+        "fresh_post_challenge_otp_accepted_against_real_gotrue"
+      ]
+    },
+    "DEF-02": {
+      "title": "Checked Auth cleanup finalization in Edge Function",
+      "status": "CLOSED",
+      "changes": [
+        "request-account-deletion checks complete_account_deletion_auth_cleanup() error/data explicitly",
+        "Returns HTTP 503 code auth_cleanup_finalization_pending (auth_deleted: true, retry_pending: true) instead of completed",
+        "Flutter AccountDeletionNotifier clears local session cleanly without refreshing against deleted Auth JWT"
+      ],
+      "verified_scenarios": [
+        "deno_unit_test_cleanup_rpc_failure_never_returns_completed",
+        "live_fault_injected_postgrest_500_post_auth_delete",
+        "flutter_widget_provider_def02_signout_no_refresh"
+      ]
+    },
+    "DEF-03": {
+      "title": "JWT-independent server-side recovery worker",
+      "status": "CLOSED",
+      "changes": [
+        "Added service_role-only RPC public.list_account_deletions_pending_auth(INT)",
+        "Created supabase/functions/reconcile-account-deletions Edge Function (service_role bearer auth only)"
+      ],
+      "verified_scenarios": [
+        "1_auth_delete_failed_before_deleting_user_recovered_by_worker",
+        "2_auth_delete_succeeded_timeout_detected_404_and_finalized",
+        "3_auth_delete_succeeded_cleanup_rpc_failed_finalized_by_worker",
+        "4_repeat_retry_when_auth_missing_or_completed_idempotent_noop"
+      ]
+    },
+    "DEF-04": {
+      "title": "Cancellation consistency & non-restored artifact disclosure",
+      "status": "CLOSED",
+      "changes": [
+        "Preserved user_profiles intact during pending_retention; cancellation restores previous_account_status without broken profile",
+        "Returned profile_preserved & non_restored_artifacts from cancel_my_account_deletion_request()",
+        "Added explicit consequences disclosure and AlertDialog confirmation in DeleteAccountScreen"
+      ],
+      "verified_scenarios": [
+        "sql_pending_retention_preserves_profile_and_cancel_restores_status_preserving_suspended",
+        "flutter_cancel_confirmation_dialog_and_clear_disclosure"
+      ]
+    },
+    "DEF-05": {
+      "title": "Real GoTrue Admin API E2E integration",
+      "status": "CLOSED",
+      "changes": [
+        "Tested actual request-account-deletion & reconcile-account-deletions in edge-runtime:v1.80.0 against live GoTrue v2.199.0 + Kong + PostgREST"
+      ],
+      "verified_scenarios": [
+        "real_gotrue_admin_get_404_post_delete",
+        "fault_injected_live_gotrue_and_postgrest_recovery_flows"
+      ]
+    },
+    "DEF-06": {
+      "title": "Audit event privacy & 4-tier identifier accuracy",
+      "status": "CLOSED",
+      "changes": [
+        "Documented Direct PII vs Auth UIDs vs Internally Joinable Pseudonymous IDs vs Accountability Ledger Refs",
+        "Updated design doc, Flutter disclosure text, and SQL audit assertions"
+      ],
+      "verified_scenarios": [
+        "sql_zero_direct_pii_auth_uid_old_public_id_in_audit_metadata",
+        "sql_verified_internal_pseudonymous_join_between_audit_and_requests"
+      ]
+    },
+    "DEF-07": {
+      "title": "Complete allocation blocker state coverage including disputed",
+      "status": "CLOSED",
+      "changes": [
+        "Added 'disputed' to unresolved match_allocations statuses in private._deletion_blocker_summary()"
+      ],
+      "verified_scenarios": [
+        "sql_all_5_unresolved_states_block_deletion",
+        "sql_disputed_allocation_blocks_even_when_dispute_closed",
+        "sql_all_7_terminal_states_do_not_block"
+      ]
+    }
+  },
+  "artifacts": {
+    "migration_38": {
+      "path": "supabase/migrations/20261224180000_phase4_2_security_remediation.sql",
+      "sha256": "42E5BBC8DCF5127499FD75E37497404B1B4CC35668171D39DEF6436AF8978A14"
+    },
+    "sql_suite": {
+      "path": "supabase/tests/verify_stage4_phase4_2_account_deletion.sql",
+      "sha256": "819277DDE548C7A250DFC69B5C994CB8B2451CA16ACDD5A3130DA9B0F4F536B0"
+    },
+    "request_account_deletion_handler": {
+      "path": "supabase/functions/request-account-deletion/handler.ts",
+      "sha256": "22185CEADE11F159523ACF0706A8383E2DBABF986FA41DAAC2B1513C3A2215DE"
+    },
+    "request_account_deletion_handler_test": {
+      "path": "supabase/functions/request-account-deletion/handler_test.ts",
+      "sha256": "8E7A88CE563F07580133724E78721FBE5936BB19CFB9C7F6EBDF9F1AB0D996D0"
+    },
+    "reconcile_account_deletions_index": {
+      "path": "supabase/functions/reconcile-account-deletions/index.ts",
+      "sha256": "9B939DD4691FB587AE9D0F197A7E4E31F398A4C0AB304DB0614337F649973D5E"
+    },
+    "reconcile_account_deletions_handler": {
+      "path": "supabase/functions/reconcile-account-deletions/handler.ts",
+      "sha256": "279963E20AF774BC27D0864B61334292D4F5F004318ECEE13F47DCBD21D890E2"
+    },
+    "reconcile_account_deletions_handler_test": {
+      "path": "supabase/functions/reconcile-account-deletions/handler_test.ts",
+      "sha256": "9D5F0A4CBA070FFE011240941D29A077521651146323928208A063DE691A37C9"
+    }
+  },
+  "checks": {
+    "migrations": { "passed": 38, "total": 38, "status": "PASS" },
+    "unpinned_security_definer": 0,
+    "rls_disabled_public_tables": 0,
+    "sql_suites": { "passed": 26, "total": 26, "status": "PASS" },
+    "concurrency_race_rows": 1,
+    "deno_edge_unit_tests": { "passed": 7, "total": 7, "runtime": "edge-runtime:v1.80.0", "status": "PASS" },
+    "real_gotrue_edge_e2e": {
+      "status": "PASS",
+      "intercept_events": ["blocked_delete_503", "real_delete_then_504_timeout", "blocked_cleanup_rpc_500"]
+    },
+    "temp_docker_resources_remaining": 0,
+    "flutter_format": "148 files (0 changed)",
+    "flutter_analyze": "No issues found",
+    "flutter_test_sequential": { "passed": 212, "total": 212, "status": "PASS" },
+    "git_diff_check_lib_supabase": "exit_code_0"
+  }
+}

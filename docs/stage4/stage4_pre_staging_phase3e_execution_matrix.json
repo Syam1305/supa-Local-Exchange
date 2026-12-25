@@ -1,0 +1,105 @@
+{
+  "phase": "Stage 4 Pre-Staging Verification - Phase 3E: Remaining Live Integration Gap Closure",
+  "date_utc": "2026-12-24",
+  "workspace": {
+    "path": "C:\\Projects\\LocalExchange",
+    "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+    "source_files_modified_in_phase3e": false,
+    "migrations_modified_in_phase3e": false,
+    "migration_files_count": 35,
+    "staging_env_file": "env.staging.local.json",
+    "staging_env_gitignored": true,
+    "staging_url": "http://127.0.0.1:54421",
+    "staging_app_env": "development",
+    "staging_role": "anon",
+    "service_role_key_in_flutter_config": false
+  },
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "UNTOUCHED",
+    "protected_local_db_supabase_db_local_exchange": "UNTOUCHED",
+    "native_windows_postgresql_18_4": "UNTOUCHED"
+  },
+  "scenarios": [
+    {
+      "id": "P3E-ENV-01",
+      "scenario": "Staging environment preflight (Docker Desktop, lex_stg_p3_* API containers, Kong 127.0.0.1:54421 health, gitignore, anon JWT, 35 migrations, Git HEAD)",
+      "identity": "System / Staging stack",
+      "environment": "Docker Desktop + lex_stg_p3_{pg17,gotrue,postgrest,realtime,kong}",
+      "evidence_type": "infrastructure_and_http_probe",
+      "actual_result": "Docker Desktop running; lex_stg_p3_{pg17,gotrue,postgrest,realtime,kong} running; GET /auth/v1/health=200 (GoTrue v2.199.0); POST /rest/v1/rpc/health_ping=200 (postgis_available=true); git check-ignore confirmed env.staging.local.json ignored by *.local.json; JWT role=anon iss=supabase-local-staging; 35 migration files on disk and Phase 3B schema verified (direct psql load, no supabase_migrations.schema_migrations table); HEAD d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495 unchanged",
+      "status": "PASS",
+      "limitation": "lex_stg_p3_node (Studio UI) left stopped after host restart to conserve host RAM for emulator; core staging APIs unaffected"
+    },
+    {
+      "id": "P3E-BLK-01",
+      "scenario": "Live BlockedUsersScreen re-verification (DEF-P3C-01 fix): empty -> block User B -> populated list render -> Unblock >=48dp touch target -> confirm unblock -> empty update",
+      "identity": "User A (LEX-STGA22) blocking/unblocking User B (LEX-STGB33)",
+      "environment": "Android Emulator (emulator-5554, Pixel_3, 1080x2160 @ 440dpi = 2.75 px/dp, AppTheme.light, APK built after Phase 3D)",
+      "evidence_type": "live_flutter_ui",
+      "actual_result": "Empty state rendered 'No Blocked Users'. After UI block of LEX-STGB33 from ExchangeChatScreen Safety Options, BlockedUsersScreen rendered 'Staging User B | LEX-STGB33' cleanly with zero blank body and zero RenderBox/unbounded exceptions. 'Unblock' button measured 280x132px (101.8x48.0 dp >= 48dp height). Tapping Unblock and confirming AlertDialog removed LEX-STGB33 and returned UI to 'No Blocked Users'",
+      "status": "PASS",
+      "limitation": null
+    },
+    {
+      "id": "P3E-TOTP-01",
+      "scenario": "GoTrue TOTP QR-code enrollment investigation for HTTP 500 ('Error generating QR Code')",
+      "identity": "Moderator M1 (LEX-STGM99, phone-only: has_email=false, has_phone=true)",
+      "environment": "Staging GoTrue v2.199.0 (lex_stg_p3_gotrue) + Staging PostgreSQL (lex_stg_p3_pg17)",
+      "evidence_type": "direct_http_probe_and_container_logs",
+      "actual_result": "Reproduced POST /auth/v1/factors returning HTTP 500 unexpected_failure ('Error generating QR Code') both with and without explicit issuer. GoTrue container log recorded exact error='AccountName must be set'. auth.users check confirmed all phone-only LEX-STG* identities have email IS NULL, whereas email-authenticated synthetic moderators in M6-D succeeded in the same container because GoTrue v2.199.0 requires AccountName (user email) to generate the TOTP otpauth URI and QR code",
+      "status": "BLOCKED",
+      "limitation": "Phone-only accounts without an attached email cannot self-enroll TOTP via GoTrue v2.199.0 POST /auth/v1/factors; moderator onboarding must provision an email for AAL2 TOTP enrollment"
+    },
+    {
+      "id": "P3E-DISC-01",
+      "scenario": "Discovery candidate visibility and blocked-counterparty UI hiding + bidirectional match denial",
+      "identity": "User A (LEX-STGA22), User B (LEX-STGB33), Outsider C (LEX-STGC44)",
+      "environment": "Android Emulator (Pixel_3) + Staging RPCs",
+      "evidence_type": "live_flutter_ui_and_rpc_probe",
+      "actual_result": "Created active ₹2,000 Cash<->UPI intents via UI (User A: 5b800225-b608-48cb-9fba-2dfc1e4b6e47) and supported create_my_liquidity_intent RPC (User B: da5c9b8e-a517-460a-b799-e68d204dccfd, User C: 866237c9-5ed3-4254-9dd4-967a8a108013). DiscoverIntentsScreen displayed 2 compatible intent(s) found (LEX-STGC44 & LEX-STGB33). Blocking LEX-STGC44 from card Safety Options immediately reduced list to 1 compatible intent(s) (LEX-STGB33 only). Direct create_match_request between User A and blocked LEX-STGC44 failed both directions with 403 USER_BLOCKED; LEX-STGC44 was then unblocked",
+      "status": "PASS",
+      "limitation": null
+    },
+    {
+      "id": "P3E-DISC-02",
+      "scenario": "Candidate match request from Flutter UI, target acceptance, allocation lifecycle reservation, duplicate/invalid-participant/self-accept/suspended denials",
+      "identity": "User A (LEX-STGA22), User B (LEX-STGB33), Outsider C (LEX-STGC44), Suspended D (LEX-STGD55)",
+      "environment": "Android Emulator (Pixel_3) + Staging PostgREST RPCs",
+      "evidence_type": "live_flutter_ui_and_rpc_probe",
+      "actual_result": "User A tapped Request Match on LEX-STGB33 in DiscoverIntentsScreen and submitted ProposeMatchSheet (match_request eac6947a-2fae-4018-9870-1897ce286bba -> Pending). Duplicate create_match_request returned 409/23505 DUPLICATE_PENDING_REQUEST; Outsider C respond_to_match_request returned 500/P0002 REQUEST_NOT_FOUND; Suspended D discover/create/respond returned 403/42501 ACCOUNT_SUSPENDED; User A self-accept returned 403/42501 UNAUTHORIZED_ACTION; Target User B accept returned 200 converted_to_allocation (allocation e5d29f0e-e83a-4830-937a-a32f598157bf status=reserved). Refreshing MatchRequestDetailScreen updated UI to 'Match reserved'",
+      "status": "PASS",
+      "limitation": null
+    },
+    {
+      "id": "P3E-DISP-01",
+      "scenario": "Live Dispute-Freeze UI verification (meeting confirm -> dispute initiation -> read-only chat freeze -> send/delete restriction -> unrelated conversation unaffected)",
+      "identity": "User A (LEX-STGA22), User B (LEX-STGB33), Outsider C (LEX-STGC44)",
+      "environment": "Android Emulator (Pixel_3) + Staging PostgREST RPCs",
+      "evidence_type": "live_flutter_ui_and_rpc_probe",
+      "actual_result": "User A sent 'Pre-dispute test message' in new chat 2e4c7823-4a69-4611-8f6d-7fba8d26d453 and proposed public venue Indiranagar Metro Station Main Gate; User B approved via respond_to_meeting_proposal (alloc_status=meeting_confirmed). Unauthorized Outsider C open_exchange_dispute returned 500/P0002 ALLOCATION_NOT_FOUND. User A submitted OpenDisputeSheet in UI -> Hold Disputed, Chat locked Read-only, pre-dispute message preserved readable with no delete trash icon and no composer ('This conversation is read-only...'). Backend probes returned 403 CONVERSATION_UNAVAILABLE on send_exchange_message (A & B) and delete_my_exchange_message (A). Unrelated ₹5,000 conversation cfa00938-fb8b-4d07-a3c9-1570cd211c14 stayed Active, writable (200 send + UI display), and unaffected",
+      "status": "PASS",
+      "limitation": null
+    },
+    {
+      "id": "P3E-2DEV-01",
+      "scenario": "Concurrent two-device Flutter Android emulator integration",
+      "identity": "Host resource check (Pixel_3 + Pixel_3a)",
+      "environment": "Windows 11 host (15,801 MB Total Physical Memory)",
+      "evidence_type": "host_telemetry_and_policy_guard",
+      "actual_result": "With both Pixel_3 (3,430.1 MB) and Pixel_3a (3,065.1 MB) running simultaneously alongside host processes, Available Physical Memory dropped to 331 MB and Docker Desktop WSL2 (docker-desktop) failed to start/maintain containers. Per Section 7 guardrails, Pixel_3a was stopped cleanly (restoring 1,073 MB free with Docker staging running) so single-device Flutter UI + independent peer HTTP/RPC checks could run without destabilizing the host",
+      "status": "BLOCKED",
+      "limitation": "Simultaneous two-emulator Flutter UI rendering requires >16 GB host RAM when co-resident with Docker Desktop WSL2; Peer B synchronization relied on authenticated PostgREST/GoTrue API calls alongside Pixel_3 Flutter UI"
+    },
+    {
+      "id": "P3E-AUTO-01",
+      "scenario": "Static analysis, format check, git diff hygiene, HEAD & source preservation",
+      "identity": "Repository workspace",
+      "environment": "C:\\Projects\\LocalExchange",
+      "evidence_type": "automated_cli",
+      "actual_result": "dart format --output=none --set-exit-if-changed lib test: 142 files (0 changed); flutter analyze --no-pub: No issues found (95.5s); git diff --check: exit 0; HEAD unchanged at d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495; zero app/test/migration edits in Phase 3E; full 203/203 Flutter test baseline verified after Phase 3D",
+      "status": "PASS",
+      "limitation": "Full flutter test suite was not re-run in Phase 3E because zero Dart source/test files changed since Phase 3D (203/203 PASS)"
+    }
+  ],
+  "verdict": "READY WITH CONDITIONS"
+}

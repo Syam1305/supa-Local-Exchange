@@ -416,6 +416,7 @@ class MatchRequestRecord {
     required this.counterpartyPreferredCity,
     required this.counterpartyReliabilityTier,
     required this.counterpartyCompletedExchanges,
+    this.isCounterpartyBlockedByMe = false,
     this.respondedAt,
     this.allocation,
     this.events = const [],
@@ -475,6 +476,7 @@ class MatchRequestRecord {
       ),
       counterpartyCompletedExchanges:
           (json['counterparty_completed_exchanges'] as num?)?.toInt() ?? 0,
+      isCounterpartyBlockedByMe: json['is_counterparty_blocked_by_me'] == true,
       allocation: allocation,
       events: events,
     );
@@ -501,6 +503,7 @@ class MatchRequestRecord {
   final String counterpartyPreferredCity;
   final ReliabilityTier counterpartyReliabilityTier;
   final int counterpartyCompletedExchanges;
+  final bool isCounterpartyBlockedByMe;
   final MatchAllocationSummary? allocation;
   final List<MatchEventEntry> events;
 

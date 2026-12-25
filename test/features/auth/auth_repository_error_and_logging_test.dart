@@ -498,7 +498,7 @@ void main() {
         final authLeakRepo = _repoWithStubs(
           requestOtpCaller: (_) async => throw const AuthException(
             'SMS delivery failed for $sensitivePhone otp=$sensitiveOtp '
-            'Account SID=$sensitiveSid Bearer $sensitiveJwt key=$sensitiveSecret',
+            'Account SID=$testAccountSid Bearer $sensitiveJwt key=$sensitiveSecret',
             statusCode: '422',
             code: 'sms_send_failed_+919849320413',
           ),
@@ -543,7 +543,7 @@ void main() {
           sensitiveLocalDigits,
           sensitiveOtp,
           sensitiveJwt,
-          sensitiveSid,
+          testAccountSid,
           sensitiveSecret,
         ]) {
           for (final output in allOutputs) {

@@ -111,6 +111,7 @@ DECLARE
     v_u3_blocked UUID;
     v_u1_pu UUID;
     v_u3_pu UUID;
+    v_pub_u3 TEXT;
     v_res JSONB;
     v_page1 JSONB;
     v_page2 JSONB;
@@ -199,7 +200,9 @@ BEGIN
 
     -- User 3: nearby active UPI->Cash (to test block exclusion)
     PERFORM set_config('request.jwt.claim.sub', '77777777-7777-4777-8777-777777777777', true);
-    v_u3_pu := (public.provision_user()->>'platform_user_id')::uuid;
+    v_res := public.provision_user();
+    v_u3_pu := (v_res->>'platform_user_id')::uuid;
+    v_pub_u3 := v_res->>'public_id';
     PERFORM public.update_my_profile('User Three', 'Bengaluru', 'en', NULL, true, true);
     v_u3_blocked := (
         public.create_my_liquidity_intent(
@@ -290,9 +293,15 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Block User 3 -> must exclude v_u3_blocked immediately
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_u1_pu, v_u3_pu, 'Test block');
+    -- Block User 3 via RPC (direct table INSERT denied) -> must exclude v_u3_blocked immediately
+    BEGIN
+        INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
+        VALUES (v_u1_pu, v_u3_pu, 'Direct table insert must fail');
+        RAISE EXCEPTION 'Direct INSERT into public.user_blocks unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    PERFORM public.block_counterparty(v_pub_u3, 'Test block', gen_random_uuid());
 
     v_res := public.discover_compatible_intents(v_u1_cash_id, NULL, NULL, NULL, 5000, NULL, NULL, 20);
     IF jsonb_array_length(v_res->'items') <> 2 THEN

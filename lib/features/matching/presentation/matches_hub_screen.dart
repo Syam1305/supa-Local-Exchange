@@ -248,6 +248,16 @@ class _MatchRequestCard extends ConsumerWidget {
                 '${record.counterpartyArea} • ${record.counterpartyReliabilityTier.label} (${record.counterpartyCompletedExchanges} completed)',
                 style: textTheme.bodySmall,
               ),
+              if (record.isCounterpartyBlockedByMe) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Blocked by you',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               if (record.isActionablePending) ...[
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
@@ -323,14 +333,16 @@ class _MatchRequestCard extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
-                    Expanded(
-                      child: LexPrimaryButton(
-                        label: 'Accept',
-                        isLoading: isSubmitting,
-                        onPressed: () => _confirmAccept(context, ref),
+                    if (!record.isCounterpartyBlockedByMe) ...[
+                      Expanded(
+                        child: LexPrimaryButton(
+                          label: 'Accept',
+                          isLoading: isSubmitting,
+                          onPressed: () => _confirmAccept(context, ref),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     Expanded(
                       child: LexSecondaryButton(
                         label: 'Decline',

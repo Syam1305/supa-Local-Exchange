@@ -1,0 +1,306 @@
+{
+  "audit": "Stage 4 Complete Closure Audit",
+  "date_utc": "2026-12-24",
+  "workspace": {
+    "path": "C:\\Projects\\LocalExchange",
+    "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+    "mode": "READ_ONLY_AUDIT",
+    "source_files_modified": false,
+    "migrations_modified": false,
+    "tests_modified": false,
+    "config_modified": false
+  },
+  "verdict": "STAGE 4 NOT COMPLETE — REMEDIATION REQUIRED",
+  "scope_note": "Original Stage 0 DEVELOPMENT_ROADMAP.md defined Stage 4 narrowly as Profiles & Verification (including DPDP deletion), while project execution expanded Stage 4 to cover Stages 4-10 foundations (Phases 1-7, 4.1-4.47, M1-M6-D, Day 3 Chat, and Day 6-7 Trust/Block/Report) ahead of Production Release (Stage 11).",
+  "original_requirements_sources": [
+    "docs/development/DEVELOPMENT_ROADMAP.md",
+    "docs/development/ACCEPTANCE_CRITERIA.md",
+    "docs/product/MVP_SCOPE.md",
+    "docs/product/PRD.md",
+    "docs/security/LOCATION_PRIVACY.md",
+    "docs/audit/ISSUE_REGISTER.md",
+    "docs/audit/STAGE_3_COMPLETION_REPORT.md",
+    "docs/sprint/jan10_day1_project_status_audit.md",
+    "docs/sprint/jan10_day2_implementation_backlog.md",
+    "docs/stage4/stage4_remaining_work_plan.md",
+    "docs/stage4/stage4_day6_7_block_report_gap_audit.md",
+    "docs/stage4/stage4_day6_7_block_report_implementation_plan.md",
+    "docs/stage4/moderator_provisioning_and_revocation_runbook.md"
+  ],
+  "requirement_traceability": [
+    {
+      "req_id": "S4-REQ-01",
+      "original_requirement": "Phone OTP Authentication, Session Persistence & Transport Hardening (Stage 3 / FR-01 / M7.1 / REL-01 / ONB-01/02)",
+      "implementation_artifacts": [
+        "lib/features/auth/data/auth_repository.dart",
+        "lib/features/auth/presentation/auth_provider.dart",
+        "lib/features/auth/presentation/phone_entry_screen.dart",
+        "lib/features/auth/presentation/otp_verification_screen.dart",
+        "lib/app/config/env_config.dart",
+        "lib/services/supabase_bootstrap.dart"
+      ],
+      "implementation_status": "Implemented",
+      "automated_test_evidence": "test/features/auth/* (21/21 PASS in Phase 3C), test/core/app_logger_and_env_test.dart (203/203 full Flutter PASS in Phase 3D)",
+      "live_integration_evidence": "PASS on staging emulator (Pixel_7/Pixel_3) with GOTRUE_SMS_TEST_OTP (OTP verify, error 000000 mapping, cold restart, sign-out). Live carrier SMS (+91 via Twilio) remains UNVERIFIED (Phase 3 / Stage 4.47 -> Production Release gate).",
+      "remaining_work": "Verify live carrier SMS delivery (TRAI DLT / Twilio) during Production Release.",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-02",
+      "original_requirement": "User Provisioning, Permanent Public ID (LEX-XXXXXX), Basic Profile & Terms/Privacy Consent (Original Stage 4 / FR-02 / Phase 1)",
+      "implementation_artifacts": [
+        "supabase/migrations/202611300001_identity_provisioning_and_profile_rpcs.sql",
+        "supabase/migrations/202611300002_revoke_authenticated_identity_writes.sql",
+        "lib/features/identity/data/identity_repository.dart",
+        "lib/features/identity/domain/platform_identity.dart",
+        "lib/features/identity/presentation/identity_setup_screen.dart",
+        "lib/features/identity/presentation/profile_form_screen.dart"
+      ],
+      "implementation_status": "Implemented",
+      "automated_test_evidence": "verify_stage4_phase1_identity.sql PASS (24/24 PG17); Flutter identity tests PASS (203/203)",
+      "live_integration_evidence": "PASS on Pixel_7/Pixel_3 (LEX-STGA22 profile hydration, zero internal UUIDs/phones exposed, Suspended User D LEX-STGD55 gated).",
+      "remaining_work": "None for identity/profile setup.",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-03",
+      "original_requirement": "DPDP Self-Service Account Deletion, Data Export & PII Anonymization Workflow (Original Stage 4 / MVP_SCOPE #20 / FR-10 / ACCEPTANCE_CRITERIA #5 / request-account-deletion)",
+      "implementation_artifacts": [
+        "supabase/migrations/202611270002_identity_and_liquidity_tables.sql (account_status CHECK includes pending_deletion, deleted)"
+      ],
+      "implementation_status": "Not implemented (status enum exists only; supabase/functions/ has no request-account-deletion Edge Function; zero deletion RPC or Flutter UI)",
+      "automated_test_evidence": "None",
+      "live_integration_evidence": "None",
+      "remaining_work": "Implement request-account-deletion Edge Function + PII anonymization RPC + Settings UI/Legal links OR obtain explicit owner sign-off deferring/mapping it to a specific pre-launch legal milestone.",
+      "classification": "NOT IMPLEMENTED"
+    },
+    {
+      "req_id": "S4-REQ-04",
+      "original_requirement": "Cash<->UPI Liquidity Intent Management, Paise Bounds, Edit/Pause/Cancel & Idempotency (Stage 5 / FR-03 / Phase 2 / 4.40 / 4.42)",
+      "implementation_artifacts": [
+        "supabase/migrations/202611300003_liquidity_intent_rpcs.sql",
+        "supabase/migrations/20261205072725_fix_overdue_liquidity_intent_validation.sql",
+        "supabase/migrations/20261210150000_stage_4_40_intent_lifecycle_idempotency.sql",
+        "lib/features/intents/*"
+      ],
+      "implementation_status": "Implemented",
+      "automated_test_evidence": "verify_stage4_phase2_intents.sql, overdue_intent_fix.sql, 40_intent_idempotency.sql PASS; Flutter intent tests PASS",
+      "live_integration_evidence": "PASS in Phase 3E (User A created INR 2,000 intent via CreateIntentScreen UI -> PostgreSQL bigint paise).",
+      "remaining_work": "None.",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-05",
+      "original_requirement": "Privacy-Preserving Nearby Discovery, Snapped Coarse Zones, Distance Bands & Foreground Opt-In GPS (Stage 6 / FR-04 / Phase 3)",
+      "implementation_artifacts": [
+        "supabase/migrations/202612020001_intent_discovery_rpc.sql",
+        "supabase/migrations/202612020005_discovery_coarse_zone_coords.sql",
+        "lib/features/discovery/*"
+      ],
+      "implementation_status": "Implemented",
+      "automated_test_evidence": "verify_stage4_phase3_discovery.sql PASS; Flutter discovery/location tests PASS",
+      "live_integration_evidence": "PASS on Pixel_7/Pixel_3 (coarse zones & bands only, ACCESS_FINE/COARSE_LOCATION not auto-prompted, blocked peer hidden cleanly in Phase 3E).",
+      "remaining_work": "None.",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-06",
+      "original_requirement": "Mutual Match Requests, Partial Liquidity Matching, Atomic Allocations, Cancel & Expiry (Stage 7 / FR-05 / FR-08 / Phase 4-5)",
+      "implementation_artifacts": [
+        "supabase/migrations/202612020002_match_requests_and_allocations.sql",
+        "supabase/migrations/202612020003_lifecycle_expiry_and_cancel_allocation.sql",
+        "supabase/functions/expire-stale-allocations/index.ts",
+        "lib/features/matching/*"
+      ],
+      "implementation_status": "Implemented",
+      "automated_test_evidence": "verify_stage4_phase4_matching.sql, phase5_lifecycle.sql, 42_idempotency_retention.sql PASS; Flutter matching tests (30/30) PASS",
+      "live_integration_evidence": "PASS in Phase 3E (ProposeMatchSheet UI request, Target B accept -> reserved allocation synced in UI, duplicate/self-accept/suspended/outsider denials).",
+      "remaining_work": "None.",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-07",
+      "original_requirement": "Public Meeting-Point Proposals, Dual Completion Confirmation & Dispute Freeze (Stage 9 / FR-07 / FR-08 / Phase 7 / Batch 2)",
+      "implementation_artifacts": [
+        "supabase/migrations/20261206033449_exchange_session_lifecycle_rpcs.sql",
+        "supabase/migrations/20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+        "lib/features/matching/presentation/match_request_detail_screen.dart",
+        "lib/features/matching/presentation/widgets/propose_meeting_sheet.dart",
+        "lib/features/matching/presentation/widgets/open_dispute_sheet.dart"
+      ],
+      "implementation_status": "Core meeting proposals, dual completion, and dispute freeze implemented; GAP-05 interactive GoogleMap center-pin picker inside ProposeMeetingSheet is NOT implemented (still uses hardcoded PublicVenuePresets).",
+      "automated_test_evidence": "verify_stage4_phase7_exchange_session.sql, 39_batch2_disputes.sql PASS; Flutter matching/dispute tests PASS",
+      "live_integration_evidence": "PASS in Phase 3E (public venue proposal/approval, OpenDisputeSheet freeze & audit log) and Stage 4.44.1 dual completion. Map-pin upgrade (GAP-05) scheduled for Jan 10 Day 8.",
+      "remaining_work": "Implement GAP-05 interactive map-pin picker & map preview before Production Release (Jan 10 Day 8 backlog).",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-08",
+      "original_requirement": "Exchange Conversations, RPC-Only Text Messaging & Safe Realtime Updates (Stage 8 / FR-06 / GAP-01 / Day 3 + Remediation)",
+      "implementation_artifacts": [
+        "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql",
+        "supabase/migrations/20261221120000_day3_messages_security_remediation.sql",
+        "lib/features/chat/*"
+      ],
+      "implementation_status": "Implemented",
+      "automated_test_evidence": "verify_day3_conversations_and_chat.sql (20/20 repeated + 24/24 PG17), SEC-03 concurrency, SEC-07 Realtime WS, Flutter chat tests PASS",
+      "live_integration_evidence": "PASS in Phase 3C & 3E (send, live Realtime conversations update, soft-delete, direct /messages 403, outsider 403, dispute read-only freeze).",
+      "remaining_work": "None (code/DB); promote #31-#32 during authorized Cloud deployment.",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-09",
+      "original_requirement": "User Blocking, Unblocking & Confidential Safety Reporting (Stage 10 / FR-09 / GAP-03 & GAP-04 / Day 6-7 + SEC-DB-01/02/03 + SEC-APP-01 + DEF-P3C-01)",
+      "implementation_artifacts": [
+        "supabase/migrations/20261222120000_day6_7_trust_block_report_foundation.sql",
+        "supabase/migrations/20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql",
+        "supabase/migrations/20261222200000_day6_7_sec_db_02_enumeration_remediation.sql",
+        "lib/features/trust/*"
+      ],
+      "implementation_status": "Participant Block/Unblock/Report workflows fully implemented (5 RPCs, SEC-DB-01/02/03, SEC-APP-01, DEF-P3C-01). Pre-allocation match_request reporting intentionally omitted in MVP; Admin user_reports queue/detail/resolve RPCs & UI (Day 6-7 Phase 5) NOT implemented.",
+      "automated_test_evidence": "verify_stage4_day6_7_block_and_report.sql, 35_hardening, 39_batch1 PASS; Trust tests 26/26 & full suite 203/203 PASS",
+      "live_integration_evidence": "PASS in Phase 3C & 3E (SubmitReportSheet 6 categories + context + 23505, SEC-DB-02a/c parity, block composer/match lock, populated BlockedUsersScreen 48dp Unblock on Pixel_3).",
+      "remaining_work": "Confirm admin SQL runbook triage vs adding get_admin_user_reports_* / resolve_user_report RPCs (note Day 3 removed direct SELECT on public.messages).",
+      "classification": "COMPLETE AND VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-10",
+      "original_requirement": "Temporary Live Meetup Location Sharing (Stage 9 / FR-07 / LOCATION_PRIVACY / GAP-02)",
+      "implementation_artifacts": [
+        "supabase/migrations/202611270003_matching_and_coordination_tables.sql",
+        "supabase/migrations/202611270005_security_helpers_and_rls.sql",
+        "supabase/migrations/20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+        "supabase/migrations/20261222120000_day6_7_trust_block_report_foundation.sql (trg_user_blocks_revoke_location_shares)"
+      ],
+      "implementation_status": "Backend table, 60m max TTL constraint, recipient-only active RLS, dispute revocation, and block-triggered bidirectional revocation implemented; client start/ping/stop RPCs and Flutter UI NOT implemented (zero matches in lib/).",
+      "automated_test_evidence": "Backend schema/RLS/dispute-revoke & block-revoke triggers verified in PG17 SQL tests.",
+      "live_integration_evidence": "None for client workflow (RLS-08-TLS had 0 rows on Cloud; live sharing is absent from Flutter).",
+      "remaining_work": "None for Stage 4 / MVP v1.0; implement client RPCs and map UI in v1.1.",
+      "classification": "DEFERRED WITH APPROVAL"
+    },
+    {
+      "req_id": "S4-REQ-11",
+      "original_requirement": "Objective Transparent Reputation System & History UI (Stage 10 / FR-09)",
+      "implementation_artifacts": [
+        "supabase/migrations/202611270004_communication_trust_and_ops_tables.sql",
+        "supabase/migrations/202612020004_phase6_security_and_reputation_fixes.sql",
+        "lib/features/identity/domain/platform_identity.dart",
+        "lib/features/profile/presentation/profile_placeholder_screen.dart"
+      ],
+      "implementation_status": "Server reputation_events accumulation and Profile/Match summary badges implemented; detailed reputation_events timeline UI deferred to v1.1 (jan10_day2_implementation_backlog.md).",
+      "automated_test_evidence": "SQL reputation updates PASS (24/24); Flutter profile/matching badge rendering PASS",
+      "live_integration_evidence": "PASS on Pixel_7/Pixel_3 profile & match cards ('New Member • 0 completed exchanges').",
+      "remaining_work": "Detailed reputation_events timeline UI deferred to v1.1.",
+      "classification": "PARTIALLY IMPLEMENTED"
+    },
+    {
+      "req_id": "S4-REQ-12",
+      "original_requirement": "Moderator Dispute Queue, Assignment Scoping, AAL2 Enforcement, Stale Recovery & Admin Email Onboarding (Stage 10 / M1-M6-D / RSK-P3-01)",
+      "implementation_artifacts": [
+        "supabase/migrations/20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "supabase/migrations/20261211130000_stage_4_45_m2_moderator_rpcs.sql",
+        "supabase/migrations/20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+        "supabase/migrations/20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+        "supabase/migrations/20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql",
+        "lib/features/moderation/*",
+        "docs/stage4/moderator_provisioning_and_revocation_runbook.md"
+      ],
+      "implementation_status": "Database AAL2 & assignment RBAC + Flutter queue/detail/resolve/MFA gate implemented. HOWEVER, moderator_provisioning_and_revocation_runbook.md omits mandatory auth.users.email binding & SQL email guard, M6-B admin_* recovery has no Flutter UI (M-02), and Flutter Phone-OTP UI has no staff email flow.",
+      "automated_test_evidence": "m1, m2, m6_a, m6_b, m6_c SQL + 3/3 concurrency + m6_c/d GoTrue HTTP AAL2 scripts PASS (with email moderators); Flutter moderation tests 27/27 PASS",
+      "live_integration_evidence": "AAL1 gate UI (ModeratorMfaGateView) & server 403 MFA_REQUIRED PASS on Pixel_7. Live Flutter AAL2 TOTP step-up FAILED on phone-only M1 (GoTrue AccountName must be set -> HTTP 500) and remains UNVERIFIED live in UI.",
+      "remaining_work": "Update moderator_provisioning_and_revocation_runbook.md to mandate auth.users.email IS NOT NULL + SQL guard, and execute live Flutter UI AAL2 verification using an email-bound moderator.",
+      "classification": "IMPLEMENTED BUT NOT FULLY VERIFIED"
+    },
+    {
+      "req_id": "S4-REQ-13",
+      "original_requirement": "Placeholder Screen Cleanup & Terms/Privacy Links (GAP-07 / Day 9 of Jan 10 Sprint Backlog)",
+      "implementation_artifacts": [
+        "lib/features/home/presentation/home_placeholder_screen.dart",
+        "lib/features/profile/presentation/profile_placeholder_screen.dart",
+        "lib/features/settings/presentation/settings_placeholder_screen.dart"
+      ],
+      "implementation_status": "Functional logic works, but screens retain Placeholder class/file names and Settings lacks Terms/Privacy links.",
+      "automated_test_evidence": "Covered under routing/UI tests",
+      "live_integration_evidence": "Functional in live UI",
+      "remaining_work": "Rename placeholder classes/files and add legal links before Production Release (Jan 10 Day 9 backlog).",
+      "classification": "NOT IMPLEMENTED"
+    },
+    {
+      "req_id": "S4-REQ-14",
+      "original_requirement": "In-App Voice Calling (LiveKit), Self-Service Appeals & FCM Push Notifications (Stages 8, 10, 11 / FR-06, FR-10)",
+      "implementation_artifacts": [
+        "supabase/migrations/202611270004_communication_trust_and_ops_tables.sql (call_sessions, appeals, device_push_tokens, notification_events)"
+      ],
+      "implementation_status": "Baseline tables exist only; LiveKit & Appeals deferred to v1.1; FCM deferred to Stage 11 / optional MVP Days 12-13.",
+      "automated_test_evidence": "Table/RLS schema checks in verify_stage2_schema.sql",
+      "live_integration_evidence": "None",
+      "remaining_work": "Implement FCM if elected in Stage 11; LiveKit and Appeals scheduled for v1.1.",
+      "classification": "DEFERRED WITH APPROVAL"
+    },
+    {
+      "req_id": "S4-REQ-15",
+      "original_requirement": "Protected DB Migration Promotion (#31-#35), Production Project, Android Upload Signing & Legal Sign-Off (Stage 11 / RSK-P3-04 / RSK-P3-05)",
+      "implementation_artifacts": [
+        "android/app/build.gradle.kts",
+        "android/key.properties.example",
+        "supabase/migrations/20261220150000..20261222200000"
+      ],
+      "implementation_status": "Android R8 & HTTPS release guards implemented; upload signing keystore/MAPS_API_KEY_RELEASE/env.prod.local.json/.aab/DLT SMS/Cloud promotion belong to Deployment & Production Release.",
+      "automated_test_evidence": "EnvConfig & Gradle fail-closed checks PASS (M7.1 / 203/203)",
+      "live_integration_evidence": "Disposable PG17 35/35 + lex_stg_p3 verified; protected Cloud (30) & local DB (29) intentionally untouched.",
+      "remaining_work": "Authorized Cloud #31-#35 promotion, git commit baseline, production signing & carrier SMS verification.",
+      "classification": "OUTSIDE STAGE 4 SCOPE"
+    }
+  ],
+  "closure_bucket_summary": {
+    "must_complete_before_stage_4_closure": [
+      {
+        "id": "CLS-01",
+        "item": "Update moderator_provisioning_and_revocation_runbook.md (mandate auth.users.email binding & SQL pre-check) and run 1 live Flutter UI AAL2 step-up test with an email-bound moderator (RSK-P3-01)",
+        "justification": "Runbook does not enforce the email prerequisite proved mandatory by GoTrue v2.199.0, and live Flutter UI AAL2 step-up remains unverified."
+      },
+      {
+        "id": "CLS-02",
+        "item": "Resolve DPDP Account Deletion/Anonymization (request-account-deletion) & Admin user_reports triage disposition",
+        "justification": "Account deletion (original Stage 4 / MVP #20 / FR-10) is unimplemented and never formally deferred; admin report triage (Day 6-7 Phase 5) has no post-Day-3 message read RPC or UI."
+      },
+      {
+        "id": "CLS-03",
+        "item": "Commit and reconcile reviewed Stage 4 working-tree files on main after owner approval (stage4_remaining_work_plan Phase 5)",
+        "justification": "Migrations #32-#35, lib/features/trust/, and 25 modified tracked files currently sit uncommitted in the working tree."
+      }
+    ],
+    "accepted_as_documented_limitation": [
+      {
+        "id": "LIM-01",
+        "item": "RSK-P3-02: Single-device Android UI + live Peer API/Realtime testing in place of simultaneous dual-emulator UI on 15.8 GB host",
+        "justification": "Dual-AVD RAM contention (331 MB free) destabilizes Docker WSL2; peer sync/blocking/Realtime were independently proved over live APIs and dual-AVD auth/RLS already passed in Stage 4.11."
+      },
+      {
+        "id": "LIM-02",
+        "item": "RSK-P3-06: SEC-DB-03 cross-device 23h block idempotency optimistic toast UX",
+        "justification": "Intentional strict retry deduplication protects against stale replays resurrecting unblocked users; refresh reconciles UI."
+      }
+    ],
+    "belongs_to_production_release_not_stage_4": [
+      {
+        "id": "REL-01",
+        "item": "RSK-P3-04: Authorized promotion of migrations #31-#35 to protected Cloud (odfnltinkpjwsafvjbon) and local dev DB after fresh pg_dump"
+      },
+      {
+        "id": "REL-02",
+        "item": "RSK-P3-05 & Jan 10 Days 8-9: MAPS_API_KEY_RELEASE, signed .aab, env.prod.local.json, live Twilio/DLT +91 SMS OTP test, GAP-05 map-pin picker, GAP-07 placeholder renames/legal links, optional FCM (Stage 11), and external legal counsel sign-off"
+      }
+    ],
+    "belongs_to_future_post_mvp_phase": [
+      {
+        "id": "V11-01",
+        "item": "GAP-02: temporary_location_shares client RPCs & Flutter live tracking UI (deferred to v1.1 in jan10_day2_implementation_backlog.md)"
+      },
+      {
+        "id": "V11-02",
+        "item": "LiveKit Voice Calling, Self-Service Appeals UI, Detailed Reputation Timeline UI, and M6-B admin_* recovery Flutter UI"
+      }
+    ]
+  }
+}

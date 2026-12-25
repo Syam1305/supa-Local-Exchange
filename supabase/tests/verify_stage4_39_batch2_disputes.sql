@@ -244,11 +244,10 @@ BEGIN
         15, now() + interval '15 minutes', 'active'
     );
 
-    -- Verify pre-dispute chat message insert works cleanly as U1
+    -- Verify pre-dispute chat message send works cleanly as U1 via RPC
     SET LOCAL ROLE authenticated;
     PERFORM set_config('request.jwt.claim.sub', 'dddd1111-1111-4111-8111-111111111111', true);
-    INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-    VALUES (v_conv_inprog, v_u1, 'Arrived at Metro Gate 1', gen_random_uuid());
+    PERFORM public.send_exchange_message(v_conv_inprog, 'Arrived at Metro Gate 1', gen_random_uuid());
 
     -- ========================================================================
     -- 3. Negative Tests Before Opening Dispute
@@ -418,9 +417,25 @@ BEGIN
     BEGIN
         INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
         VALUES (v_conv_inprog, v_u2, 'Trying to send after disputed', gen_random_uuid());
-        RAISE EXCEPTION 'F-08 failed: message INSERT succeeded in read_only disputed conversation';
+        RAISE EXCEPTION 'F-08 failed: direct message INSERT succeeded in read_only disputed conversation';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
+
+    BEGIN
+        PERFORM public.send_exchange_message(v_conv_inprog, 'Trying RPC send after disputed', gen_random_uuid());
+        RAISE EXCEPTION 'F-08 failed: send_exchange_message succeeded in read_only disputed conversation';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    PERFORM set_config('request.jwt.claim.sub', 'dddd1111-1111-4111-8111-111111111111', true);
+    BEGIN
+        PERFORM public.delete_my_exchange_message(
+            (SELECT (public.get_conversation_messages(v_conv_inprog, NULL, 10)->'messages'->0->>'id')::uuid)
+        );
+        RAISE EXCEPTION 'F-08 failed: delete_my_exchange_message succeeded in read_only disputed conversation';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    PERFORM set_config('request.jwt.claim.sub', 'dddd2222-2222-4222-8222-222222222222', true);
 
     -- 4f. Completion & cancellation BLOCKED while disputed
     BEGIN

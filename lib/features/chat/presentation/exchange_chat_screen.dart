@@ -9,6 +9,9 @@ import '../../../core/widgets/lex_state_views.dart';
 import '../../../core/widgets/non_custodial_banner.dart';
 import '../../intents/presentation/widgets/intent_status_badge.dart';
 import '../../matching/presentation/matches_provider.dart';
+import '../../trust/presentation/trust_provider.dart';
+import '../../trust/presentation/widgets/block_counterparty_dialog.dart';
+import '../../trust/presentation/widgets/submit_report_sheet.dart';
 import '../domain/chat_message.dart';
 import '../domain/chat_state.dart';
 import '../domain/exchange_conversation.dart';
@@ -137,6 +140,62 @@ class _ExchangeChatScreenState extends ConsumerState<ExchangeChatScreen> {
     }
   }
 
+  Future<void> _handleBlockToggle(ExchangeConversationSummary conv) async {
+    if (conv.isCounterpartyBlockedByMe) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Unblock User?'),
+          content: Text(
+            'Unblock ${conv.counterpartyDisplayName} (${conv.counterpartyPublicId}) to allow matching and messaging again?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Unblock'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final res = await ref
+          .read(blockedUsersProvider.notifier)
+          .unblockCounterparty(counterpartyPublicId: conv.counterpartyPublicId);
+      if (!mounted) return;
+      final msg = res != null
+          ? 'Unblocked ${conv.counterpartyPublicId}.'
+          : (ref.read(blockedUsersProvider).actionErrorMessage ??
+                'Could not unblock user right now.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      return;
+    }
+
+    final blocked = await showBlockCounterpartyDialog(
+      context: context,
+      counterpartyPublicId: conv.counterpartyPublicId,
+      counterpartyDisplayName: conv.counterpartyDisplayName,
+    );
+    if (blocked != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Blocked ${blocked.blockedPublicId}.')),
+      );
+    }
+  }
+
+  Future<void> _openReportSheet(ExchangeConversationSummary conv) async {
+    await showSubmitReportSheet(
+      context: context,
+      reportedPublicId: conv.counterpartyPublicId,
+      counterpartyDisplayName: conv.counterpartyDisplayName,
+      allocationId: conv.allocationId,
+      conversationId: conv.id,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(chatThreadProvider);
@@ -165,6 +224,47 @@ class _ExchangeChatScreenState extends ConsumerState<ExchangeChatScreen> {
                 : () => ref.read(chatThreadProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh_rounded),
           ),
+          if (conv != null)
+            PopupMenuButton<String>(
+              tooltip: 'Safety Options',
+              onSelected: (value) {
+                if (value == 'toggle_block') {
+                  _handleBlockToggle(conv);
+                } else if (value == 'report') {
+                  _openReportSheet(conv);
+                }
+              },
+              itemBuilder: (ctx) => [
+                PopupMenuItem<String>(
+                  value: 'toggle_block',
+                  child: Row(
+                    children: [
+                      Icon(
+                        conv.isCounterpartyBlockedByMe
+                            ? Icons.lock_open_rounded
+                            : Icons.block_outlined,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        conv.isCounterpartyBlockedByMe
+                            ? 'Unblock User'
+                            : 'Block User',
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag_outlined),
+                      SizedBox(width: AppSpacing.sm),
+                      Text('Report User'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
       body: SafeArea(child: _buildBody(context, state, conv)),
@@ -324,7 +424,31 @@ class _ExchangeChatScreenState extends ConsumerState<ExchangeChatScreen> {
               ),
             ),
           ),
-        if (conv != null && conv.isReadOnly)
+        if (conv != null && conv.isCounterpartyBlockedByMe)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'You blocked this user. Messaging is paused while this block is active. Unblock from the menu or Settings → Blocked Users to resume coordination.',
+                  style: textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                TextButton(
+                  onPressed: () => _handleBlockToggle(conv),
+                  child: const Text('Unblock User'),
+                ),
+              ],
+            ),
+          )
+        else if (conv != null && conv.isReadOnly)
           Container(
             width: double.infinity,
             margin: const EdgeInsets.all(AppSpacing.md),

@@ -114,7 +114,7 @@ async function enrollTotp(u) {
   console.log(`CATB_PASS|GOTRUE-TOTP|aal1+aal2|5 synthetic GoTrue identities provisioned & M1/M2 TOTP verified (A=${A.pubId} B=${B.pubId} C=${C.pubId} M1=${M1.pubId} M2=${M2.pubId})`);
 
   // Emit ONLY non-secret public/UUID metadata via stdout JSON so PowerShell can elevate M1/M2 & seed privileged conversation/shares
-  console.log('META_JSON=' + JSON.stringify({ A: { pId: A.pId, tok1: A.tok1 }, B: { pId: B.pId, tok1: B.tok1 }, C: { pId: C.pId, tok1: C.tok1 }, M1: { pId: M1.pId, tok1: M1.tok1, tok2: M1.tok2 }, M2: { pId: M2.pId, tok1: M2.tok1, tok2: M2.tok2 } }));
+  console.log('META_JSON=' + JSON.stringify({ A: { pId: A.pId, pubId: A.pubId, tok1: A.tok1 }, B: { pId: B.pId, pubId: B.pubId, tok1: B.tok1 }, C: { pId: C.pId, pubId: C.pubId, tok1: C.tok1 }, M1: { pId: M1.pId, tok1: M1.tok1, tok2: M1.tok2 }, M2: { pId: M2.pId, tok1: M2.tok1, tok2: M2.tok2 } }));
 })().catch(e => { console.error(e); process.exit(1); });
 '@
 
@@ -283,53 +283,85 @@ function h(tok, extra = {}) { return { Authorization: `Bearer ${tok}`, 'Content-
   if (shB.json.length !== 1 || shA.json.length !== 3 || shC.json.length !== 0) throw new Error(`HTTP share vis mismatch B=${shB.json.length} A=${shA.json.length} C=${shC.json.length}`);
   console.log(`CATB_PASS|HTTP-SCN-D-SHARES|200|B=1 A=3 C=0 temporary_location_shares visibility`);
 
-  // Scenario E Negative HTTP message tests
-  const e1 = await req(`${PG}/messages`, { method: 'POST', headers: h(M.C.tok1), body: { conversation_id: C2, sender_user_id: M.C.pId, body_text: 'outsider', client_message_id: crypto.randomUUID() } });
-  const e2 = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1), body: { conversation_id: C2, sender_user_id: M.B.pId, body_text: 'spoof', client_message_id: crypto.randomUUID() } });
-  const e5 = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1), body: { conversation_id: C2, sender_user_id: M.A.pId, body_text: '', client_message_id: crypto.randomUUID() } });
-  const e6 = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1), body: { conversation_id: C2, sender_user_id: M.A.pId, body_text: 'x'.repeat(2001), client_message_id: crypto.randomUUID() } });
-  if (e1.status !== 403 || e2.status !== 403 || e5.status !== 400 || e6.status !== 400) throw new Error(`HTTP msg neg mismatch e1=${e1.status} e2=${e2.status} e5=${e5.status} e6=${e6.status}`);
-  console.log(`CATB_PASS|HTTP-SCN-E-NEG|outsider=${e1.status}/${e1.json?.code},spoof=${e2.status}/${e2.json?.code},empty=${e5.status}/${e5.json?.code},len2001=${e6.status}/${e6.json?.code}|All negative inserts rejected`);
+  // Scenario E Negative HTTP message tests (Direct PostgREST table denied + RPC negative cases)
+  const dirSel = await req(`${PG}/messages?conversation_id=eq.${C2}`, { headers: h(M.A.tok1) });
+  const dirIns = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1), body: { conversation_id: C2, sender_user_id: M.A.pId, body_text: 'direct bypass', client_message_id: crypto.randomUUID() } });
+  const dirPatch = await req(`${PG}/messages?conversation_id=eq.${C2}`, { method: 'PATCH', headers: h(M.A.tok1), body: { deleted_at: new Date().toISOString() } });
+  if (dirSel.status !== 403 || dirIns.status !== 403 || dirPatch.status !== 403) {
+    throw new Error(`Expected direct /messages 403 across SELECT/INSERT/PATCH, got sel=${dirSel.status} ins=${dirIns.status} patch=${dirPatch.status}`);
+  }
+  const e1 = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.C.tok1), body: { p_conversation_id: C2, p_body_text: 'outsider', p_client_message_id: crypto.randomUUID() } });
+  const e5 = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C2, p_body_text: '   ', p_client_message_id: crypto.randomUUID() } });
+  const e6 = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C2, p_body_text: 'x'.repeat(2001), p_client_message_id: crypto.randomUUID() } });
+  if (e1.status !== 403 || e5.status !== 400 || e6.status !== 400) throw new Error(`HTTP msg neg mismatch e1=${e1.status} e5=${e5.status} e6=${e6.status}`);
+  console.log(`CATB_PASS|HTTP-SCN-E-NEG|direct=${dirSel.status}/${dirIns.status}/${dirPatch.status},outsider=${e1.status}/${e1.json?.code},empty=${e5.status}/${e5.json?.code},len2001=${e6.status}/${e6.json?.code}|Direct table access & negative RPC calls rejected`);
 
-  // Scenario C HTTP: user_blocks + F-CLD-03 + blocked message denial + unblock
-  const blkCreate = await req(`${PG}/user_blocks`, { method: 'POST', headers: h(M.A.tok1, { Prefer: 'return=representation' }), body: { blocker_user_id: M.A.pId, blocked_user_id: M.B.pId, reason: '[STG-FIX] HTTP block' } });
-  if (blkCreate.status !== 201) throw new Error(`HTTP block create failed ${blkCreate.status}`);
-  const blkId = blkCreate.json[0].id;
-  const blkA = await req(`${PG}/user_blocks?id=eq.${blkId}`, { headers: h(M.A.tok1) });
-  const blkB = await req(`${PG}/user_blocks?id=eq.${blkId}`, { headers: h(M.B.tok1) });
-  const blkC = await req(`${PG}/user_blocks?id=eq.${blkId}`, { headers: h(M.C.tok1) });
-  if (blkA.json.length !== 1 || blkB.json.length !== 0 || blkC.json.length !== 0) throw new Error(`HTTP block vis failed`);
+  // Scenario C HTTP: Direct user_blocks & legacy submit_user_report denied -> RPC block_counterparty + F-CLD-03 + blocked message denial + unblock_counterparty
+  const dirBlkIns = await req(`${PG}/user_blocks`, { method: 'POST', headers: h(M.A.tok1, { Prefer: 'return=representation' }), body: { blocker_user_id: M.A.pId, blocked_user_id: M.B.pId, reason: '[STG-FIX] Direct HTTP block denied' } });
+  const dirLegRep = await req(`${PG}/rpc/submit_user_report`, { method: 'POST', headers: h(M.A.tok1), body: { p_reported_user_id: M.B.pId, p_category: 'other', p_description: 'Legacy direct RPC call must fail.', p_allocation_id: AL1, p_conversation_id: null, p_evidence_refs: {} } });
+  if ((dirBlkIns.status !== 401 && dirBlkIns.status !== 403) || (dirLegRep.status !== 401 && dirLegRep.status !== 403)) {
+    throw new Error(`Expected direct user_blocks/legacy report denial, got dirBlkIns=${dirBlkIns.status} dirLegRep=${dirLegRep.status}`);
+  }
+
+  const blkCreate = await req(`${PG}/rpc/block_counterparty`, { method: 'POST', headers: h(M.A.tok1), body: { p_counterparty_public_id: M.B.pubId, p_reason: '[STG-FIX] HTTP block', p_idempotency_key: crypto.randomUUID() } });
+  if (blkCreate.status !== 200 || !blkCreate.json?.block_id) throw new Error(`HTTP block_counterparty failed ${blkCreate.status} ${blkCreate.text}`);
+  const blkId = blkCreate.json.block_id;
+  const dirBlkSelA = await req(`${PG}/user_blocks?id=eq.${blkId}`, { headers: h(M.A.tok1) });
+  const dirBlkSelB = await req(`${PG}/user_blocks?id=eq.${blkId}`, { headers: h(M.B.tok1) });
+  const dirBlkSelC = await req(`${PG}/user_blocks?id=eq.${blkId}`, { headers: h(M.C.tok1) });
+  if ((dirBlkSelA.status !== 401 && dirBlkSelA.status !== 403) || (dirBlkSelB.status !== 401 && dirBlkSelB.status !== 403) || (dirBlkSelC.status !== 401 && dirBlkSelC.status !== 403)) {
+    throw new Error(`Expected direct user_blocks SELECT denial, got A=${dirBlkSelA.status} B=${dirBlkSelB.status} C=${dirBlkSelC.status}`);
+  }
+  const blkA = await req(`${PG}/rpc/get_my_blocked_users`, { method: 'POST', headers: h(M.A.tok1), body: {} });
+  const blkB = await req(`${PG}/rpc/get_my_blocked_users`, { method: 'POST', headers: h(M.B.tok1), body: {} });
+  const blkC = await req(`${PG}/rpc/get_my_blocked_users`, { method: 'POST', headers: h(M.C.tok1), body: {} });
+  if (blkA.status !== 200 || blkA.json.length !== 1 || blkA.json[0].blocked_public_id !== M.B.pubId || blkB.json.length !== 0 || blkC.json.length !== 0) {
+    throw new Error(`HTTP get_my_blocked_users vis failed A=${blkA.status}/${blkA.json?.length} B=${blkB.json?.length} C=${blkC.json?.length}`);
+  }
 
   const f1 = await req(`${PG}/rpc/is_blocked_pair`, { method: 'POST', headers: h(M.B.tok1), body: { p_user_a: M.A.pId, p_user_b: M.B.pId } });
   const f2 = await req(`${PG}/rpc/is_blocked_pair`, { method: 'POST', headers: h(M.B.tok1, { 'Accept-Profile': 'private', 'Content-Profile': 'private' }), body: { p_user_a: M.A.pId, p_user_b: M.B.pId } });
   const f3Blocked = await req(`${PG}/rpc/is_conversation_pair_unblocked`, { method: 'POST', headers: h(M.B.tok1), body: { p_conversation_id: C2 } });
-  const e3Blocked = await req(`${PG}/messages`, { method: 'POST', headers: h(M.B.tok1), body: { conversation_id: C2, sender_user_id: M.B.pId, body_text: 'blocked msg', client_message_id: crypto.randomUUID() } });
+  const e3Blocked = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.B.tok1), body: { p_conversation_id: C2, p_body_text: 'blocked msg', p_client_message_id: crypto.randomUUID() } });
   if (f1.status !== 403 || f2.status !== 406 || f3Blocked.json !== false || e3Blocked.status !== 403) {
     throw new Error(`HTTP FCLD03/block failed f1=${f1.status} f2=${f2.status} f3=${f3Blocked.json} e3=${e3Blocked.status}`);
   }
-  console.log(`CATB_PASS|HTTP-SCN-C-FCLD03|is_blocked_pair=${f1.status}/${f1.json?.code},private=${f2.status}/${f2.json?.code},unblocked=${f3Blocked.json},msg=${e3Blocked.status}/${e3Blocked.json?.code}|HTTP F-CLD-03 & block gate verified`);
+  console.log(`CATB_PASS|HTTP-SCN-C-FCLD03|dirBlk=${dirBlkIns.status}/${dirBlkSelA.status},legRep=${dirLegRep.status},is_blocked_pair=${f1.status},private=${f2.status},unblocked=${f3Blocked.json},msg=${e3Blocked.status}|HTTP SEC-DB-01 denials, F-CLD-03 & block gate verified`);
 
-  // Client unblock A -> DELETE /user_blocks
-  const unblk = await req(`${PG}/user_blocks?id=eq.${blkId}`, { method: 'DELETE', headers: h(M.A.tok1) });
+  // Direct DELETE /user_blocks denied -> Client unblock A via RPC /rpc/unblock_counterparty
+  const dirBlkDel = await req(`${PG}/user_blocks?id=eq.${blkId}`, { method: 'DELETE', headers: h(M.A.tok1) });
+  if (dirBlkDel.status !== 401 && dirBlkDel.status !== 403) throw new Error(`Expected direct DELETE denial, got ${dirBlkDel.status}`);
+  const unblk = await req(`${PG}/rpc/unblock_counterparty`, { method: 'POST', headers: h(M.A.tok1), body: { p_counterparty_public_id: M.B.pubId } });
   const f3After = await req(`${PG}/rpc/is_conversation_pair_unblocked`, { method: 'POST', headers: h(M.B.tok1), body: { p_conversation_id: C2 } });
-  if ((unblk.status !== 204 && unblk.status !== 200) || f3After.json !== true) throw new Error(`HTTP unblock failed ${unblk.status} f3After=${f3After.json}`);
-  console.log(`CATB_PASS|HTTP-SCN-C-UNBLOCK|${unblk.status}|Client unblock restored is_conversation_pair_unblocked=true`);
+  if (unblk.status !== 200 || unblk.json?.unblocked !== true || f3After.json !== true) throw new Error(`HTTP unblock failed ${unblk.status} unblk=${unblk.text} f3After=${f3After.json}`);
+  console.log(`CATB_PASS|HTTP-SCN-C-UNBLOCK|dirDel=${dirBlkDel.status},rpc=${unblk.status}|Client unblock RPC restored is_conversation_pair_unblocked=true`);
 
-  // Scenario B & E Positive HTTP messages + duplicate + soft-delete
+  // Scenario B & E Positive HTTP RPC messages + idempotent replay/conflict + notification privacy + soft-delete
   const msgIdem = crypto.randomUUID();
-  const mPos = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1, { Prefer: 'return=representation' }), body: { conversation_id: C2, sender_user_id: M.A.pId, body_text: '[STG-FIX] ping', client_message_id: msgIdem } });
-  if (mPos.status !== 201) throw new Error(`HTTP msg insert failed ${mPos.status}`);
-  const msgId = mPos.json[0].id;
-  const mDup = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1), body: { conversation_id: C2, sender_user_id: M.A.pId, body_text: '[STG-FIX] ping', client_message_id: msgIdem } });
-  const mReadB = await req(`${PG}/messages?id=eq.${msgId}`, { headers: h(M.B.tok1) });
-  const mReadC = await req(`${PG}/messages?id=eq.${msgId}`, { headers: h(M.C.tok1) });
-  const mReadMod2 = await req(`${PG}/messages?id=eq.${msgId}`, { headers: h(M.M2.tok2) });
-  const mDel = await req(`${PG}/messages?id=eq.${msgId}`, { method: 'PATCH', headers: h(M.A.tok1), body: { deleted_at: new Date().toISOString() } });
-  const mReadDelB = await req(`${PG}/messages?id=eq.${msgId}&select=id,deleted_at`, { headers: h(M.B.tok1) });
-  if (mDup.status !== 409 || mReadB.json.length !== 1 || mReadC.json.length !== 0 || mReadMod2.json.length !== 0 || (mDel.status !== 204 && mDel.status !== 200) || !mReadDelB.json[0].deleted_at) {
-    throw new Error(`HTTP msg pos/dup/del mismatch dup=${mDup.status} B=${mReadB.json.length} C=${mReadC.json.length} M2=${mReadMod2.json.length}`);
+  const mPos = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C2, p_body_text: '[STG-FIX] ping', p_client_message_id: msgIdem } });
+  if (mPos.status !== 200 || !mPos.json?.id) throw new Error(`HTTP msg RPC send failed ${mPos.status} ${mPos.text}`);
+  const msgId = mPos.json.id;
+  const mReplay = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C2, p_body_text: '[STG-FIX] ping', p_client_message_id: msgIdem } });
+  const mDup = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C2, p_body_text: '[STG-FIX] ping conflict', p_client_message_id: msgIdem } });
+  const notifB = await req(`${PG}/notification_events?recipient_user_id=eq.${M.B.pId}&event_type=eq.new_message&select=body`, { headers: h(M.B.tok1) });
+  const mReadB = await req(`${PG}/rpc/get_conversation_messages`, { method: 'POST', headers: h(M.B.tok1), body: { p_conversation_id: C2, p_limit: 50 } });
+  const mReadC = await req(`${PG}/rpc/get_conversation_messages`, { method: 'POST', headers: h(M.C.tok1), body: { p_conversation_id: C2, p_limit: 50 } });
+  const mDirMod2 = await req(`${PG}/messages?id=eq.${msgId}`, { headers: h(M.M2.tok2) });
+  const mDelOther = await req(`${PG}/rpc/delete_my_exchange_message`, { method: 'POST', headers: h(M.B.tok1), body: { p_message_id: msgId } });
+  const mDel = await req(`${PG}/rpc/delete_my_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_message_id: msgId } });
+  const mReadDelB = await req(`${PG}/rpc/get_conversation_messages`, { method: 'POST', headers: h(M.B.tok1), body: { p_conversation_id: C2, p_limit: 50 } });
+  const delMsgRow = (mReadDelB.json?.messages || []).find(x => x.id === msgId);
+  const notifHasGeneric = (notifB.json || []).some(n => n.body === 'You received a new message');
+  const notifLeaks = (notifB.json || []).some(n => String(n.body || '').includes('ping'));
+  if (mReplay.status !== 200 || mReplay.json?.id !== msgId || mDup.status !== 409 || !notifHasGeneric || notifLeaks || mReadB.status !== 200 || (mReadB.json?.messages || []).length !== 1 || mReadC.status !== 403 || mDirMod2.status !== 403 || mDelOther.status !== 403 || mDel.status !== 200 || mDel.json?.body_text !== null || !delMsgRow?.deleted_at || delMsgRow?.body_text !== null) {
+    throw new Error(`HTTP msg pos/dup/del mismatch replay=${mReplay.status} dup=${mDup.status} notifGeneric=${notifHasGeneric} notifLeaks=${notifLeaks} B=${mReadB.status} C=${mReadC.status} M2dir=${mDirMod2.status} delOther=${mDelOther.status} del=${mDel.status}`);
   }
-  console.log(`CATB_PASS|HTTP-SCN-B-E-POS|insert=201,dup=${mDup.status}/${mDup.json?.code},del=${mDel.status}|Message lifecycle & C/Mod2 isolation verified over HTTP`);
+  console.log(`CATB_PASS|HTTP-SCN-B-E-POS|send=200,replay=200,conflict=${mDup.status}/${mDup.json?.code},del=200,notif=generic|RPC message lifecycle, notification privacy & C/Mod2 isolation verified over HTTP`);
+
+  // Also seed one pre-dispute message in C1 so post-dispute freeze can test both send & delete rejection + moderator detail evidence
+  const preDispMsg = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C1, p_body_text: '[STG-FIX] Pre-dispute HTTP evidence', p_client_message_id: crypto.randomUUID() } });
+  if (preDispMsg.status !== 200 || !preDispMsg.json?.id) throw new Error(`HTTP pre-dispute send on C1 failed ${preDispMsg.status}`);
+  const preDispMsgId = preDispMsg.json.id;
 
   // Reversible client cancellation of Allocation #2 (reserved state)
   const canAl2 = await req(`${PG}/rpc/cancel_allocation`, { method: 'POST', headers: h(M.A.tok1), body: { p_allocation_id: AL2, p_reason: '[STG-FIX] Cleanup al2', p_idempotency_key: crypto.randomUUID() } });
@@ -343,11 +375,13 @@ function h(tok, extra = {}) { return { Authorization: `Bearer ${tok}`, 'Content-
   const dA = await req(`${PG}/disputes?id=eq.${dispId}`, { headers: h(M.A.tok1) });
   const dC = await req(`${PG}/disputes?id=eq.${dispId}`, { headers: h(M.C.tok1) });
   const shBAfter = await req(`${PG}/temporary_location_shares?exchange_session_id=eq.${ES1}&select=id`, { headers: h(M.B.tok1) });
-  const c1Post = await req(`${PG}/messages`, { method: 'POST', headers: h(M.A.tok1), body: { conversation_id: C1, sender_user_id: M.A.pId, body_text: 'after dispute', client_message_id: crypto.randomUUID() } });
-  if (dA.json.length !== 1 || dC.json.length !== 0 || shBAfter.json.length !== 0 || c1Post.status !== 403) {
-    throw new Error(`HTTP post-dispute check failed dA=${dA.json.length} dC=${dC.json.length} shB=${shBAfter.json.length} c1Post=${c1Post.status}`);
+  const c1Post = await req(`${PG}/rpc/send_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_conversation_id: C1, p_body_text: 'after dispute', p_client_message_id: crypto.randomUUID() } });
+  const c1Del = await req(`${PG}/rpc/delete_my_exchange_message`, { method: 'POST', headers: h(M.A.tok1), body: { p_message_id: preDispMsgId } });
+  const c1DirPatch = await req(`${PG}/messages?id=eq.${preDispMsgId}`, { method: 'PATCH', headers: h(M.A.tok1), body: { deleted_at: new Date().toISOString() } });
+  if (dA.json.length !== 1 || dC.json.length !== 0 || shBAfter.json.length !== 0 || c1Post.status !== 403 || c1Del.status !== 403 || c1DirPatch.status !== 403) {
+    throw new Error(`HTTP post-dispute check failed dA=${dA.json.length} dC=${dC.json.length} shB=${shBAfter.json.length} c1Post=${c1Post.status} c1Del=${c1Del.status} c1DirPatch=${c1DirPatch.status}`);
   }
-  console.log(`CATB_PASS|HTTP-SCN-A-DISPUTE|200/403|Dispute opened, C=0, active share auto-revoked, read_only conv rejected HTTP insert (${c1Post.status})`);
+  console.log(`CATB_PASS|HTTP-SCN-A-DISPUTE|200/403|Dispute opened, C=0, active share auto-revoked, read_only conv rejected send/delete/direct PATCH (${c1Post.status}/${c1Del.status}/${c1DirPatch.status})`);
 
   // AAL1 MOD-1 rejected -> AAL2 MOD-1 claim -> MOD-2 AAL2 unassigned denied -> MOD-1 AAL2 resolve
   const clAal1 = await req(`${PG}/rpc/claim_exchange_dispute`, { method: 'POST', headers: h(M.M1.tok1), body: { p_dispute_id: dispId, p_idempotency_key: crypto.randomUUID() } });

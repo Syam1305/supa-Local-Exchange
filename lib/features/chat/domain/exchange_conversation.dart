@@ -110,6 +110,7 @@ class ExchangeConversationSummary {
     required this.counterpartyDisplayName,
     required this.counterpartyPreferredCity,
     required this.counterpartyReliabilityTier,
+    this.isCounterpartyBlockedByMe = false,
     this.lastReadAt,
     this.isMuted = false,
     this.unreadCount = 0,
@@ -141,6 +142,7 @@ class ExchangeConversationSummary {
       counterpartyReliabilityTier: ReliabilityTier.fromString(
         json['counterparty_reliability_tier']?.toString(),
       ),
+      isCounterpartyBlockedByMe: json['is_counterparty_blocked_by_me'] == true,
       lastReadAt: _tryParseDateTime(json['last_read_at']),
       isMuted: json['is_muted'] == true,
       unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
@@ -170,6 +172,7 @@ class ExchangeConversationSummary {
   final String counterpartyDisplayName;
   final String counterpartyPreferredCity;
   final ReliabilityTier counterpartyReliabilityTier;
+  final bool isCounterpartyBlockedByMe;
   final DateTime? lastReadAt;
   final bool isMuted;
   final int unreadCount;
@@ -190,6 +193,8 @@ class ExchangeConversationSummary {
 
   bool get isReadOnly => !isActive;
 
+  bool get canSendMessage => isActive && !isCounterpartyBlockedByMe;
+
   bool get hasUnread => unreadCount > 0;
 
   String get swapRoleLabel =>
@@ -198,6 +203,7 @@ class ExchangeConversationSummary {
   ExchangeConversationSummary copyWith({
     ConversationStatus? status,
     String? allocationStatus,
+    bool? isCounterpartyBlockedByMe,
     DateTime? lastReadAt,
     int? unreadCount,
     String? lastMessagePreview,
@@ -218,6 +224,8 @@ class ExchangeConversationSummary {
       counterpartyDisplayName: counterpartyDisplayName,
       counterpartyPreferredCity: counterpartyPreferredCity,
       counterpartyReliabilityTier: counterpartyReliabilityTier,
+      isCounterpartyBlockedByMe:
+          isCounterpartyBlockedByMe ?? this.isCounterpartyBlockedByMe,
       lastReadAt: lastReadAt ?? this.lastReadAt,
       isMuted: isMuted,
       unreadCount: unreadCount ?? this.unreadCount,

@@ -1,0 +1,172 @@
+{
+  "review": "Stage 4 Final Integration Acceptance Review",
+  "date_utc": "2026-12-24",
+  "workspace": {
+    "path": "C:\\Projects\\LocalExchange",
+    "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+    "mode": "READ_ONLY_INDEPENDENT_ACCEPTANCE_REVIEW",
+    "source_files_modified": false,
+    "migrations_modified": false,
+    "tests_modified": false,
+    "git_diff_check_exit": 0
+  },
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": {
+      "status": "UNTOUCHED",
+      "postgresql_version": "17.12",
+      "applied_migrations_count": 30,
+      "pending_migrations": [
+        "20261220150000_day3_conversations_and_chat_rpcs.sql",
+        "20261221120000_day3_messages_security_remediation.sql",
+        "20261222120000_day6_7_trust_block_report_foundation.sql",
+        "20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql",
+        "20261222200000_day6_7_sec_db_02_enumeration_remediation.sql"
+      ]
+    },
+    "protected_local_db_supabase_db_local_exchange": {
+      "status": "UNTOUCHED_HEALTHY",
+      "postgresql_version": "15.20",
+      "applied_migrations_count": 29
+    },
+    "native_windows_postgresql_18_4": {
+      "status": "UNTOUCHED"
+    }
+  },
+  "decisions": {
+    "overall_verdict": "ACCEPTED WITH CONDITIONS",
+    "stage4_implementation_readiness": "ACCEPTED WITH CONDITIONS",
+    "security_acceptance": "ACCEPTED",
+    "staging_integration_readiness": "READY WITH CONDITIONS",
+    "production_release_readiness": "NOT READY / GATED"
+  },
+  "unresolved_findings_count": {
+    "critical": 0,
+    "high": 0,
+    "medium": 2,
+    "low": 3
+  },
+  "architecture_verification": [
+    {
+      "domain": "Authentication and Session Handling",
+      "status": "PASS",
+      "notes": "Phone OTP only via SupabaseAuthRepository; EnvConfig enforces HTTPS and non-local hosts in staging/production/release builds and blocks service_role/sb_secret_ keys."
+    },
+    {
+      "domain": "Permanent Public LocalExchange IDs",
+      "status": "PASS",
+      "notes": "provision_user() assigns LEX-[A-Z2-9]{6}; UI, notifications, moderation, and trust projections avoid exposing internal UUIDs or phone/UPI data."
+    },
+    {
+      "domain": "Liquidity Intent Creation and Discovery",
+      "status": "PASS",
+      "notes": "IntentRepository and DiscoveryRepository enforce Cash<->UPI compatibility, bigint paise arithmetic, and coarse zone coordinates without prompting GPS permissions."
+    },
+    {
+      "domain": "Partial Liquidity Matching and Allocation Lifecycle",
+      "status": "PASS",
+      "notes": "Supports partial allocations, remaining_amount_paise accounting, reserved->meeting_proposed->meeting_confirmed->in_progress->completed/cancelled/expired/disputed states, and pg_cron expiry."
+    },
+    {
+      "domain": "Chat and Realtime Behavior",
+      "status": "PASS",
+      "notes": "Strict RPC-only messaging; direct SELECT/INSERT/UPDATE on public.messages revoked; public.messages removed from supabase_realtime; Flutter subscribes solely to public.conversations UPDATE events."
+    },
+    {
+      "domain": "Block and Report Workflows",
+      "status": "PASS",
+      "notes": "Uses strictly the 5 Day 6-7 trust RPCs; SEC-DB-01/02/03 & SEC-APP-01 verified; DEF-P3C-01 fixed in Phase 3D and live-verified on Pixel_3 in Phase 3E."
+    },
+    {
+      "domain": "Dispute Lifecycle and Frozen Conversations",
+      "status": "PASS",
+      "notes": "Disputes freeze chat via server RPC and trg_messages_before_update_guard while preserving history and leaving unrelated conversations writable; live-verified in Phase 3E."
+    },
+    {
+      "domain": "Temporary Location-Sharing Restrictions",
+      "status": "PASS_WITH_SCOPE_NOTE",
+      "notes": "DB defines temporary_location_shares, strict recipient RLS, dispute revocation, and bidirectional block revocation trigger; Flutter currently exposes public venue proposals and local foreground map centering without live GPS share RPC/UI."
+    },
+    {
+      "domain": "Moderator Permissions and MFA/AAL2 Enforcement",
+      "status": "PASS_WITH_CONDITION",
+      "notes": "Server enforces AAL2 and dispute assignment scoping; Flutter enforces ModeratorMfaGateView. Live staging Flutter AAL2 TOTP step-up blocked on phone-only M1 due to GoTrue v2.199.0 requiring email AccountName; runbook does not yet enforce email binding."
+    }
+  ],
+  "authentication_and_mfa_policy": {
+    "ordinary_users": "Phone OTP only",
+    "moderator_email_policy": "Authorized staff email bound during administrative onboarding",
+    "moderator_mfa_policy": "TOTP/AAL2 strictly required; zero bypass permitted",
+    "gotrue_v2_199_0_limitation": "POST /auth/v1/factors fails with AccountName must be set (HTTP 500) when auth.users.email IS NULL",
+    "onboarding_process_enforces_email": false,
+    "onboarding_gap_classification": "OPEN_CONDITION",
+    "onboarding_gap_evidence": "docs/stage4/moderator_provisioning_and_revocation_runbook.md uses generic <operator_identifier> without requiring email binding on auth.users or checking email IS NOT NULL in its promotion SQL guard; Flutter UI offers Phone OTP login only."
+  },
+  "verified_test_evidence": {
+    "disposable_pg17_migrations": "35/35 PASS (Phase 2 & Phase 3B, CHECKSUM_MISMATCHES=0)",
+    "sql_regression_suites": "24/24 PASS (Phase 2 & Phase 3B)",
+    "concurrency_races": "3/3 PASS (verify_stage4_45_m6_b_concurrency.ps1 in Phase 2 & Phase 3B)",
+    "http_and_aal2_scripts": "4/4 PASS in Phase 3B (verify_stage4_13_a_http_and_aal2, m6_b, m6_c, m6_d with email moderators) + PostgREST SEC-DB-01/02/03 probes",
+    "flutter_automated_tests": "203/203 PASS (latest post-Phase-3D full suite; supersedes Day 3 177/177 and Day 6-7 201/201)",
+    "flutter_static_and_hygiene": "flutter analyze: 0 issues; dart format (142 files): 0 changes; git diff --check: exit 0",
+    "live_single_emulator_flutter_ui": "PASS for auth, persistence, sign-out, profile/UUID protection, suspended gating, location privacy, chat/Realtime auto-delivery, soft-delete, report submission, block/unblock, populated BlockedUsersScreen (DEF-P3C-01), discovery candidate acceptance, dispute freeze, and AAL1 moderator gate",
+    "live_peer_api_realtime_tests": "PASS via authenticated GoTrue/PostgREST/Realtime client calls (distinct from dual-device UI)",
+    "simultaneous_two_device_ui": "UNVERIFIED (hardware RAM limitation 15,801 MB alongside Docker WSL2)",
+    "live_flutter_moderator_aal2_stepup": "UNVERIFIED on staging UI (blocked by phone-only LEX-STGM99 GoTrue email requirement; verified via backend email-moderator M6-D script + 27/27 Flutter moderation tests)"
+  },
+  "outstanding_risks": [
+    {
+      "risk_id": "RSK-P3-01",
+      "title": "Phone-only moderator TOTP enrollment & onboarding policy gap",
+      "severity": "MEDIUM",
+      "status": "OPEN_CONDITION",
+      "blocks_stage4_acceptance": false,
+      "blocks_production_release": true,
+      "required_followup": "Update moderator_provisioning_and_revocation_runbook.md to mandate staff email binding on auth.users (and add SQL email check), then execute a live Flutter AAL2 TOTP smoke test with an email-bound moderator."
+    },
+    {
+      "risk_id": "RSK-P3-02",
+      "title": "Two-device simultaneous emulator hardware limitation",
+      "severity": "LOW",
+      "status": "ACCEPTED_LIMITATION",
+      "blocks_stage4_acceptance": false,
+      "blocks_production_release": false,
+      "required_followup": "Accepted via single-emulator UI + live API/Realtime peer testing; optionally verify simultaneous two-screen UI using a physical Android phone + emulator prior to release."
+    },
+    {
+      "risk_id": "RSK-P3-03",
+      "title": "DEF-P3C-01: BlockedUsersScreen blank body under AppTheme.light",
+      "severity": "HIGH",
+      "status": "CLOSED",
+      "blocks_stage4_acceptance": false,
+      "blocks_production_release": false,
+      "required_followup": "None — remediated in Phase 3D and live-verified on Pixel_3 in Phase 3E."
+    },
+    {
+      "risk_id": "RSK-P3-04",
+      "title": "Protected local DB (29/35) and Cloud DB (30/35) behind verified 35-migration chain",
+      "severity": "MEDIUM",
+      "status": "OPEN_PROMOTION_GATE",
+      "blocks_stage4_acceptance": false,
+      "blocks_production_release": true,
+      "required_followup": "Obtain explicit owner authorization, run fresh pg_dump Cloud backup, apply #31-#35 atomically via tracked Supabase CLI/migration history, and verify Cloud post-push gates."
+    },
+    {
+      "risk_id": "RSK-P3-05",
+      "title": "Release packaging, Android upload keystore, Maps release key, and live SMS OTP verification",
+      "severity": "LOW",
+      "status": "OPEN_RELEASE_GATE",
+      "blocks_stage4_acceptance": false,
+      "blocks_production_release": true,
+      "required_followup": "Provision upload keystore outside repo, verify MAPS_API_KEY_RELEASE restrictions, sign release .aab/.apk with env.prod.local.json, and verify production SMS OTP delivery."
+    },
+    {
+      "risk_id": "RSK-P3-06",
+      "title": "Cross-device 23h block idempotency replay optimistic toast UX",
+      "severity": "LOW",
+      "status": "ACCEPTED_BY_DESIGN",
+      "blocks_stage4_acceptance": false,
+      "blocks_production_release": false,
+      "required_followup": "None — intentional strict retry deduplication preserves server safety and _refreshAfterTrustMutation() reconciles state."
+    }
+  ]
+}

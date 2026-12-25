@@ -26,6 +26,7 @@ DECLARE
     v_uid_adm1 CONSTANT UUID := 'a4130006-0006-4000-8000-000000000006';
 
     v_pa UUID; v_pb UUID; v_pc UUID;
+    v_pub_b TEXT;
     v_pm1 UUID; v_pm2 UUID; v_padm UUID;
 
     v_ia1 UUID; v_ib1 UUID;
@@ -66,7 +67,9 @@ BEGIN
     PERFORM public.update_my_profile('[STG-FIX] SynthA', 'StagingTestCity', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
-    v_pb := (public.provision_user()->>'platform_user_id')::uuid;
+    v_json := public.provision_user();
+    v_pb := (v_json->>'platform_user_id')::uuid;
+    v_pub_b := v_json->>'public_id';
     PERFORM public.update_my_profile('[STG-FIX] SynthB', 'StagingTestCity', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_c::text, true);
@@ -248,38 +251,50 @@ BEGIN
     -- SCENARIO B, C & E on Conversation #2 (BEFORE Dispute #1)
     -- ========================================================================
 
-    -- Scenario E Negative Tests FIRST (verify 0 rows persisted)
+    -- Scenario E Negative Tests FIRST (verify direct messages table denied + RPC validation rejects)
+    PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
+    BEGIN
+        SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv2;
+        RAISE EXCEPTION 'Scenario E-NEG-0 failed: participant A retained direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-DIRECT-SEL|%|Direct SELECT on public.messages denied', SQLSTATE;
+    END;
+
     PERFORM set_config('request.jwt.claim.sub', v_uid_c::text, true);
     BEGIN
         INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
         VALUES (v_conv2, v_pc, '[STG-FIX] outsider attempt', gen_random_uuid());
         RAISE EXCEPTION 'Scenario E-NEG-1 failed: outsider C inserted message';
     EXCEPTION WHEN insufficient_privilege THEN
-        RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-OUTSIDER|%|Non-participant C message insert denied', SQLSTATE;
+        RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-OUTSIDER|%|Non-participant C direct message insert denied', SQLSTATE;
+    END;
+
+    BEGIN
+        PERFORM public.send_exchange_message(v_conv2, '[STG-FIX] outsider rpc attempt', gen_random_uuid());
+        RAISE EXCEPTION 'Scenario E-NEG-1B failed: outsider C sent message via RPC';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
     BEGIN
         INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv2, v_pb, '[STG-FIX] spoof attempt', gen_random_uuid());
-        RAISE EXCEPTION 'Scenario E-NEG-2 failed: sender spoofing succeeded';
+        VALUES (v_conv2, v_pa, '[STG-FIX] direct insert attempt', gen_random_uuid());
+        RAISE EXCEPTION 'Scenario E-NEG-2 failed: direct message INSERT succeeded for participant A';
     EXCEPTION WHEN insufficient_privilege THEN
-        RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-SPOOF|%|Spoofed sender_user_id denied', SQLSTATE;
+        RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-DIRECT-INS|%|Direct INSERT on public.messages denied', SQLSTATE;
     END;
 
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv2, v_pa, '', gen_random_uuid());
+        PERFORM public.send_exchange_message(v_conv2, '   ', gen_random_uuid());
         RAISE EXCEPTION 'Scenario E-NEG-5 failed: empty message succeeded';
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN invalid_parameter_value THEN
         RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-EMPTY|%|Empty body_text rejected', SQLSTATE;
     END;
 
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv2, v_pa, repeat('x', 2001), gen_random_uuid());
+        PERFORM public.send_exchange_message(v_conv2, repeat('x', 2001), gen_random_uuid());
         RAISE EXCEPTION 'Scenario E-NEG-6 failed: >2000 char message succeeded';
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN invalid_parameter_value THEN
         RAISE NOTICE 'STAGE413A_PASS|SCN-E-NEG-2001|%|>2000 char body_text rejected', SQLSTATE;
     END;
 
@@ -287,36 +302,59 @@ BEGIN
     SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv2;
     IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario E failed: % leaked rows after negative tests', v_cnt; END IF;
 
-    -- Scenario C: Blocking & Unblocking
+    -- Scenario C: Blocking & Unblocking (RPC-only; direct user_blocks DML denied)
     SET LOCAL ROLE authenticated;
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_pa, v_pb, '[STG-FIX] Stage 4.13A block test')
-    RETURNING id INTO v_blk_id;
+    BEGIN
+        INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
+        VALUES (v_pa, v_pb, '[STG-FIX] Direct block must fail');
+        RAISE EXCEPTION 'Scenario C failed: authenticated inserted directly into user_blocks';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
 
-    SELECT count(*) INTO v_cnt FROM public.user_blocks WHERE id = v_blk_id;
-    IF v_cnt <> 1 THEN RAISE EXCEPTION 'Scenario C failed: blocker A cannot read own block'; END IF;
+    v_json := public.block_counterparty(v_pub_b, '[STG-FIX] Stage 4.13A block test', gen_random_uuid());
+    v_blk_id := (v_json->>'block_id')::uuid;
 
-    -- Blocked user B & outsider C see 0 user_blocks rows
+    BEGIN
+        PERFORM count(*) FROM public.user_blocks WHERE id = v_blk_id;
+        RAISE EXCEPTION 'Scenario C failed: blocker A read user_blocks table directly';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    IF jsonb_array_length(public.get_my_blocked_users()) <> 1 THEN
+        RAISE EXCEPTION 'Scenario C failed: blocker A cannot read own block via get_my_blocked_users()';
+    END IF;
+
+    -- Blocked user B & outsider C see 0 blocked rows via RPC and cannot read user_blocks directly
     PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
-    SELECT count(*) INTO v_cnt FROM public.user_blocks WHERE id = v_blk_id;
-    IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario C failed: blocked B saw block row'; END IF;
+    IF public.get_my_blocked_users() <> '[]'::jsonb THEN
+        RAISE EXCEPTION 'Scenario C failed: blocked B saw block row';
+    END IF;
+    BEGIN
+        PERFORM count(*) FROM public.user_blocks WHERE id = v_blk_id;
+        RAISE EXCEPTION 'Scenario C failed: blocked B read user_blocks directly';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     PERFORM set_config('request.jwt.claim.sub', v_uid_c::text, true);
-    SELECT count(*) INTO v_cnt FROM public.user_blocks WHERE id = v_blk_id;
-    IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario C failed: outsider C saw block row'; END IF;
+    IF public.get_my_blocked_users() <> '[]'::jsonb THEN
+        RAISE EXCEPTION 'Scenario C failed: outsider C saw block row';
+    END IF;
+    BEGIN
+        PERFORM count(*) FROM public.user_blocks WHERE id = v_blk_id;
+        RAISE EXCEPTION 'Scenario C failed: outsider C read user_blocks directly';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
 
     -- is_conversation_pair_unblocked returns false when blocked
     PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
     SELECT public.is_conversation_pair_unblocked(v_conv2) INTO v_bool;
     IF v_bool IS DISTINCT FROM false THEN RAISE EXCEPTION 'Scenario C failed: is_conversation_pair_unblocked returned % when blocked', v_bool; END IF;
 
-    -- Blocked participant message insert fails (Scenario E-NEG-3 & C)
+    -- Blocked participant message send fails via RPC & direct table (Scenario E-NEG-3 & C)
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv2, v_pb, '[STG-FIX] blocked attempt', gen_random_uuid());
-        RAISE EXCEPTION 'Scenario E-NEG-3 failed: blocked participant inserted message';
+        PERFORM public.send_exchange_message(v_conv2, '[STG-FIX] blocked attempt', gen_random_uuid());
+        RAISE EXCEPTION 'Scenario E-NEG-3 failed: blocked participant sent message via RPC';
     EXCEPTION WHEN insufficient_privilege THEN
-        RAISE NOTICE 'STAGE413A_PASS|SCN-C-E-BLOCKED-MSG|%|Blocked participant message insert denied', SQLSTATE;
+        RAISE NOTICE 'STAGE413A_PASS|SCN-C-E-BLOCKED-MSG|%|Blocked participant message send denied', SQLSTATE;
     END;
 
     -- Direct public.is_blocked_pair & private.is_blocked_pair denied to authenticated
@@ -359,11 +397,17 @@ BEGIN
         RAISE NOTICE 'STAGE413A_PASS|SCN-C-MATCH-DISC|%|Discovery excluded blocked peer & create_match_request denied', SQLSTATE;
     END;
 
-    -- Unblock B via A's client DELETE and verify restoration
+    -- Unblock B via RPC (direct DELETE denied) and verify restoration
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
-    DELETE FROM public.user_blocks WHERE id = v_blk_id;
-    SELECT count(*) INTO v_cnt FROM public.user_blocks WHERE id = v_blk_id;
-    IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario C failed: unblock DELETE did not remove row'; END IF;
+    BEGIN
+        DELETE FROM public.user_blocks WHERE id = v_blk_id;
+        RAISE EXCEPTION 'Scenario C failed: authenticated deleted directly from user_blocks';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    v_json := public.unblock_counterparty(v_pub_b);
+    IF (v_json->>'unblocked')::boolean IS DISTINCT FROM true OR public.get_my_blocked_users() <> '[]'::jsonb THEN
+        RAISE EXCEPTION 'Scenario C failed: unblock RPC did not remove block: %', v_json;
+    END IF;
 
     SELECT public.is_conversation_pair_unblocked(v_conv2) INTO v_bool;
     IF v_bool IS DISTINCT FROM true THEN RAISE EXCEPTION 'Scenario C failed: is_conversation_pair_unblocked still false after unblock'; END IF;
@@ -372,54 +416,99 @@ BEGIN
     IF jsonb_array_length(v_json->'items') < 1 THEN RAISE EXCEPTION 'Scenario C failed: discovery not restored after unblock'; END IF;
     RAISE NOTICE 'STAGE413A_PASS|SCN-C-UNBLOCK|OK|Client unblock restored is_conversation_pair_unblocked=true & discovery';
 
-    -- Scenario B & E Positive Tests + Read-Only Freeze
+    -- Scenario B & E Positive Tests (RPC-only) + Read-Only Freeze
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
-    INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-    VALUES (v_conv2, v_pa, '[STG-FIX] ping', v_msg_idem)
-    RETURNING id INTO v_msg_id;
+    v_json := public.send_exchange_message(v_conv2, '[STG-FIX] ping', v_msg_idem);
+    v_msg_id := (v_json->>'id')::uuid;
 
-    -- Duplicate client_message_id rejected (23505)
+    -- Same client_message_id + different body rejected (23505), identical replay returns same ID
+    v_json2 := public.send_exchange_message(v_conv2, '[STG-FIX] ping', v_msg_idem);
+    IF (v_json2->>'id')::uuid <> v_msg_id THEN
+        RAISE EXCEPTION 'Scenario E failed: idempotent send_exchange_message returned new ID';
+    END IF;
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv2, v_pa, '[STG-FIX] ping', v_msg_idem);
-        RAISE EXCEPTION 'Scenario E failed: duplicate client_message_id succeeded';
+        PERFORM public.send_exchange_message(v_conv2, '[STG-FIX] ping modified', v_msg_idem);
+        RAISE EXCEPTION 'Scenario E failed: conflicting client_message_id succeeded';
     EXCEPTION WHEN unique_violation THEN
-        RAISE NOTICE 'STAGE413A_PASS|SCN-E-IDEMPOTENT|%|Duplicate client_message_id rejected', SQLSTATE;
+        RAISE NOTICE 'STAGE413A_PASS|SCN-E-IDEMPOTENT|%|Idempotent send & conflicting client_message_id verified', SQLSTATE;
     END;
 
-    -- B reads ping; C & unassigned MOD-2 see 0 rows
+    -- Notification body must be generic (no message text copy)
     PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE id = v_msg_id;
-    IF v_cnt <> 1 THEN RAISE EXCEPTION 'Scenario B failed: participant B could not read ping'; END IF;
+    SELECT count(*) INTO v_cnt
+    FROM public.notification_events
+    WHERE recipient_user_id = v_pb
+      AND event_type = 'new_message'
+      AND body = 'You received a new message';
+    IF v_cnt < 1 THEN
+        RAISE EXCEPTION 'Scenario E failed: generic new_message notification body missing';
+    END IF;
+    SELECT count(*) INTO v_cnt
+    FROM public.notification_events
+    WHERE recipient_user_id = v_pb
+      AND event_type = 'new_message'
+      AND body ILIKE '%ping%';
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'Scenario E failed: notification_events leaked message body';
+    END IF;
+
+    -- B reads ping via RPC (direct SELECT denied); C & unassigned MOD-2 denied both direct & RPC
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE id = v_msg_id;
+        RAISE EXCEPTION 'Scenario B failed: participant B retained direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    v_json := public.get_conversation_messages(v_conv2, NULL, 50);
+    IF jsonb_array_length(v_json->'messages') <> 1 OR (v_json->'messages'->0->>'body_text') <> '[STG-FIX] ping' THEN
+        RAISE EXCEPTION 'Scenario B failed: participant B could not read ping via RPC';
+    END IF;
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_c::text, true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE id = v_msg_id;
-    IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario B failed: outsider C read message'; END IF;
+    BEGIN
+        PERFORM public.get_conversation_messages(v_conv2, NULL, 50);
+        RAISE EXCEPTION 'Scenario B failed: outsider C read message via RPC';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_mod2::text, true);
     PERFORM set_config('request.jwt.claim.aal', 'aal2', true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE id = v_msg_id;
-    IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario B failed: unassigned mod read message'; END IF;
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE id = v_msg_id;
+        RAISE EXCEPTION 'Scenario B failed: unassigned mod had direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
 
-    -- A soft-deletes own message; B observes deleted_at IS NOT NULL
+    -- Direct UPDATE on messages denied; A soft-deletes own message via RPC; B observes masked body_text = NULL
     PERFORM set_config('request.jwt.claim.aal', 'aal1', true);
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
-    UPDATE public.messages SET deleted_at = now() WHERE id = v_msg_id;
-    PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE id = v_msg_id AND deleted_at IS NOT NULL;
-    IF v_cnt <> 1 THEN RAISE EXCEPTION 'Scenario E failed: soft delete state missing for B'; END IF;
+    BEGIN
+        UPDATE public.messages SET deleted_at = now() WHERE id = v_msg_id;
+        RAISE EXCEPTION 'Scenario E failed: participant A directly updated public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    v_json := public.delete_my_exchange_message(v_msg_id);
+    IF (v_json->>'deleted_at') IS NULL OR (v_json->>'body_text') IS NOT NULL THEN
+        RAISE EXCEPTION 'Scenario E failed: delete_my_exchange_message did not mask body_text';
+    END IF;
 
-    -- Read-only conversation rejects further inserts (Scenario B & E-NEG-4)
+    PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
+    v_json := public.get_conversation_messages(v_conv2, NULL, 50);
+    IF jsonb_array_length(v_json->'messages') <> 1
+       OR (v_json->'messages'->0->>'deleted_at') IS NULL
+       OR (v_json->'messages'->0->>'body_text') IS NOT NULL THEN
+        RAISE EXCEPTION 'Scenario E failed: soft delete masking missing for B via RPC';
+    END IF;
+
+    -- Read-only conversation rejects further sends & deletes (Scenario B & E-NEG-4)
     RESET ROLE;
     UPDATE public.conversations SET status = 'read_only' WHERE id = v_conv2;
     SET LOCAL ROLE authenticated;
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv2, v_pa, '[STG-FIX] post-readonly', gen_random_uuid());
-        RAISE EXCEPTION 'Scenario B/E-NEG-4 failed: insert succeeded on read_only conversation';
+        PERFORM public.send_exchange_message(v_conv2, '[STG-FIX] post-readonly', gen_random_uuid());
+        RAISE EXCEPTION 'Scenario B/E-NEG-4 failed: RPC send succeeded on read_only conversation';
     EXCEPTION WHEN insufficient_privilege THEN
-        RAISE NOTICE 'STAGE413A_PASS|SCN-B-E-READONLY|%|read_only conversation blocked insert & B/C/mod scoping passed', SQLSTATE;
+        RAISE NOTICE 'STAGE413A_PASS|SCN-B-E-READONLY|%|read_only conversation blocked RPC send & direct table access denied', SQLSTATE;
     END;
 
     -- Verify cascading cleanup of disposable Conversation #2
@@ -484,15 +573,19 @@ BEGIN
     v_json2 := public.claim_exchange_dispute(v_disp1, v_claim_idem);
     IF v_json IS DISTINCT FROM v_json2 THEN RAISE EXCEPTION 'Scenario F failed: claim idempotency mismatch'; END IF;
 
-    -- Verify MOD-1 (assigned aal2) sees dispute detail, profiles, proposals, messages, audit_logs
+    -- Verify MOD-1 (assigned aal2) sees dispute detail, profiles, proposals, messages (via detail RPC), audit_logs; direct SELECT on messages denied
     v_json := public.get_moderator_dispute_detail(v_disp1);
     IF (v_json->>'status') <> 'under_review' THEN RAISE EXCEPTION 'Scenario F failed: detail status not under_review'; END IF;
+    IF jsonb_array_length(v_json->'messages') <> 1 THEN RAISE EXCEPTION 'Scenario F failed: assigned MOD-1 missing dispute message in detail RPC'; END IF;
     SELECT count(*) INTO v_cnt FROM public.user_profiles WHERE user_id IN (v_pa, v_pb);
     IF v_cnt <> 2 THEN RAISE EXCEPTION 'Scenario F failed: assigned MOD-1 expected 2 participant profiles, got %', v_cnt; END IF;
     SELECT count(*) INTO v_cnt FROM public.location_proposals WHERE id = v_prop1;
     IF v_cnt <> 1 THEN RAISE EXCEPTION 'Scenario F failed: assigned MOD-1 missing proposal'; END IF;
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv1;
-    IF v_cnt <> 1 THEN RAISE EXCEPTION 'Scenario F failed: assigned MOD-1 missing dispute conversation message'; END IF;
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id = v_conv1;
+        RAISE EXCEPTION 'Scenario F failed: assigned MOD-1 retained direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     SELECT count(*) INTO v_cnt FROM public.audit_logs WHERE target_table = 'disputes' AND target_id = v_disp1;
     IF v_cnt < 2 THEN RAISE EXCEPTION 'Scenario F failed: assigned MOD-1 expected >=2 dispute audit_logs, got %', v_cnt; END IF;
 
@@ -504,8 +597,11 @@ BEGIN
     IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario F failed: unassigned MOD-2 saw participant profiles'; END IF;
     SELECT count(*) INTO v_cnt FROM public.location_proposals WHERE id = v_prop1;
     IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario F failed: unassigned MOD-2 saw proposal'; END IF;
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv1;
-    IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario F failed: unassigned MOD-2 saw messages'; END IF;
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id = v_conv1;
+        RAISE EXCEPTION 'Scenario F failed: unassigned MOD-2 had direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     SELECT count(*) INTO v_cnt FROM public.audit_logs WHERE target_id = v_disp1;
     IF v_cnt <> 0 THEN RAISE EXCEPTION 'Scenario F failed: unassigned MOD-2 saw audit_logs'; END IF;
 

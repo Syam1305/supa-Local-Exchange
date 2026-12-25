@@ -136,6 +136,8 @@ DECLARE
     v_u2 UUID;
     v_u3 UUID;
     v_u4 UUID;
+    v_pub_u2 TEXT;
+    v_prov JSONB;
     v_i1_shrink UUID;
     v_i1_paused_shrink UUID;
     v_i1_with_reserve UUID;
@@ -178,7 +180,9 @@ BEGIN
     PERFORM public.update_my_profile('BatchOneU1', 'Bengaluru', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', 'bbbb2222-2222-4222-8222-222222222222', true);
-    v_u2 := (public.provision_user()->>'platform_user_id')::uuid;
+    v_prov := public.provision_user();
+    v_u2 := (v_prov->>'platform_user_id')::uuid;
+    v_pub_u2 := v_prov->>'public_id';
     PERFORM public.update_my_profile('BatchOneU2', 'Bengaluru', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', 'bbbb3333-3333-4333-8333-333333333333', true);
@@ -330,10 +334,20 @@ BEGIN
     PERFORM set_config('request.jwt.claim.sub', 'bbbb1111-1111-4111-8111-111111111111', true);
     v_alloc_6 := ((public.respond_to_match_request(v_mr_6, 'accept')->'allocation')->>'id')::uuid;
 
-    -- C1. Missing interaction context (stranger/no allocation or conversation) rejected
+    -- C0. Direct authenticated call to legacy submit_user_report denied (SEC-DB-01)
     BEGIN
         PERFORM public.submit_user_report(
-            v_u2, 'other', 'Report without allocation or conversation reference.',
+            v_u2, 'other', 'Direct legacy RPC call must fail.',
+            v_alloc_1, NULL, '{}'::jsonb
+        );
+        RAISE EXCEPTION 'F-01 failed: authenticated directly executed legacy submit_user_report';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    -- C1. Missing interaction context (stranger/no allocation or conversation) rejected
+    BEGIN
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2, 'other', 'Report without allocation or conversation reference.',
             NULL, NULL, '{"note":"test"}'::jsonb
         );
         RAISE EXCEPTION 'F-01 failed: report without interaction context was allowed';
@@ -345,8 +359,8 @@ BEGIN
 
     -- C2. Oversized evidence JSONB (> 4096 bytes) rejected
     BEGIN
-        PERFORM public.submit_user_report(
-            v_u2, 'no_show', 'Oversized evidence payload test.',
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2, 'no_show', 'Oversized evidence payload test.',
             v_alloc_1, NULL,
             jsonb_build_object(
                 'k1', repeat('a', 250), 'k2', repeat('b', 250), 'k3', repeat('c', 250),
@@ -366,8 +380,8 @@ BEGIN
 
     -- C3. Nested object in evidence rejected
     BEGIN
-        PERFORM public.submit_user_report(
-            v_u2, 'no_show', 'Nested object evidence test.',
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2, 'no_show', 'Nested object evidence test.',
             v_alloc_1, NULL, '{"nested":{"a":1}}'::jsonb
         );
         RAISE EXCEPTION 'F-01 failed: nested object evidence was allowed';
@@ -376,8 +390,8 @@ BEGIN
 
     -- C4. Oversized string value (> 256 chars) rejected
     BEGIN
-        PERFORM public.submit_user_report(
-            v_u2, 'no_show', 'Long string evidence test.',
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2, 'no_show', 'Long string evidence test.',
             v_alloc_1, NULL, jsonb_build_object('note', repeat('x', 257))
         );
         RAISE EXCEPTION 'F-01 failed: >256 char evidence string was allowed';
@@ -386,8 +400,8 @@ BEGIN
 
     -- C5. Array with nested object rejected
     BEGIN
-        PERFORM public.submit_user_report(
-            v_u2, 'no_show', 'Nested object in array evidence test.',
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2, 'no_show', 'Nested object in array evidence test.',
             v_alloc_1, NULL, '{"refs":[{"id":"1"}]}'::jsonb
         );
         RAISE EXCEPTION 'F-01 failed: array with nested object was allowed';
@@ -395,8 +409,8 @@ BEGIN
     END;
 
     -- C6. Valid report #1 succeeds and logs evidence_bytes in audit_logs
-    v_res := public.submit_user_report(
-        v_u2, 'no_show', 'Valid report submission with bounded evidence.',
+    v_res := public.submit_counterparty_report(
+        v_pub_u2, 'no_show', 'Valid report submission with bounded evidence.',
         v_alloc_1, NULL, '{"note":"no show at gate","refs":["m1"]}'::jsonb
     );
     IF (v_res->>'status') <> 'submitted' THEN
@@ -429,8 +443,8 @@ BEGIN
 
     -- C7. Duplicate open report on same interaction (v_alloc_1) rejected
     BEGIN
-        PERFORM public.submit_user_report(
-            v_u2, 'harassment', 'Duplicate open report on same allocation.',
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2, 'harassment', 'Duplicate open report on same allocation.',
             v_alloc_1, NULL, '{"note":"dup"}'::jsonb
         );
         RAISE EXCEPTION 'F-01 failed: duplicate open report was allowed';
@@ -441,13 +455,13 @@ BEGIN
     END;
 
     -- C8. Submit 4 more reports across distinct allocations (reaching 5/hour cap), 6th MUST fail
-    PERFORM public.submit_user_report(v_u2, 'no_show', 'Rate test report two.', v_alloc_2, NULL, '{}'::jsonb);
-    PERFORM public.submit_user_report(v_u2, 'no_show', 'Rate test report three.', v_alloc_3, NULL, '{}'::jsonb);
-    PERFORM public.submit_user_report(v_u2, 'no_show', 'Rate test report four.', v_alloc_4, NULL, '{}'::jsonb);
-    PERFORM public.submit_user_report(v_u2, 'no_show', 'Rate test report five.', v_alloc_5, NULL, '{}'::jsonb);
+    PERFORM public.submit_counterparty_report(v_pub_u2, 'no_show', 'Rate test report two.', v_alloc_2, NULL, '{}'::jsonb);
+    PERFORM public.submit_counterparty_report(v_pub_u2, 'no_show', 'Rate test report three.', v_alloc_3, NULL, '{}'::jsonb);
+    PERFORM public.submit_counterparty_report(v_pub_u2, 'no_show', 'Rate test report four.', v_alloc_4, NULL, '{}'::jsonb);
+    PERFORM public.submit_counterparty_report(v_pub_u2, 'no_show', 'Rate test report five.', v_alloc_5, NULL, '{}'::jsonb);
 
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'no_show', 'Rate test report six should fail.', v_alloc_6, NULL, '{}'::jsonb);
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'no_show', 'Rate test report six should fail.', v_alloc_6, NULL, '{}'::jsonb);
         RAISE EXCEPTION 'F-01 failed: 6th report within 1 hour bypassed rate limit';
     EXCEPTION WHEN program_limit_exceeded THEN
         IF SQLERRM NOT LIKE '%REPORT_RATE_LIMITED%' THEN
@@ -455,7 +469,7 @@ BEGIN
         END IF;
     END;
 
-    -- C9. Suspended user cannot insert into public.user_blocks
+    -- C9. Suspended user cannot insert directly into public.user_blocks OR execute block_counterparty
     RESET ROLE;
     UPDATE public.platform_users SET account_status = 'suspended' WHERE id = v_u3;
     SET LOCAL ROLE authenticated;
@@ -464,6 +478,11 @@ BEGIN
         INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
         VALUES (v_u3, v_u2, 'Suspended user attempt');
         RAISE EXCEPTION 'F-01 failed: suspended user inserted into user_blocks';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.block_counterparty(v_pub_u2, 'Suspended user RPC attempt', gen_random_uuid());
+        RAISE EXCEPTION 'F-01 failed: suspended user blocked counterparty via RPC';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     RESET ROLE;

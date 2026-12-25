@@ -457,9 +457,16 @@ BEGIN
   IF (SELECT count(*) FROM public.conversations WHERE id IN (ctx.conv_ab, ctx.conv_cd)) <> 0 THEN
     RAISE EXCEPTION 'H-01 FAIL: Mod B read unrelated conversations via direct SELECT';
   END IF;
-  IF (SELECT count(*) FROM public.messages WHERE conversation_id IN (ctx.conv_ab, ctx.conv_cd)) <> 0 THEN
-    RAISE EXCEPTION 'H-01 FAIL: Mod B read unrelated messages via direct SELECT';
-  END IF;
+  BEGIN
+    PERFORM count(*) FROM public.messages WHERE conversation_id IN (ctx.conv_ab, ctx.conv_cd);
+    RAISE EXCEPTION 'H-01 FAIL: Mod B retained direct SELECT on public.messages';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.get_moderator_dispute_detail(ctx.dispute_ab);
+    RAISE EXCEPTION 'H-01 FAIL: Unassigned Mod B accessed dispute_ab via detail RPC';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   IF (SELECT count(*) FROM public.reputation_events WHERE allocation_id IN (ctx.alloc_ab, ctx.alloc_cd)) <> 0 THEN
     RAISE EXCEPTION 'H-01 FAIL: Mod B read unrelated reputation_events via direct SELECT';
   END IF;

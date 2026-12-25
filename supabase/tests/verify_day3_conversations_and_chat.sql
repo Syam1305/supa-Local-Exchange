@@ -26,6 +26,7 @@ DECLARE
     v_pb UUID;
     v_pc UUID;
     v_pmod UUID;
+    v_pub_b TEXT;
     v_ia UUID;
     v_ib UUID;
     v_mr_id UUID;
@@ -55,7 +56,9 @@ BEGIN
     PERFORM public.update_my_profile('[DAY3-TEST] UserA', 'Bengaluru', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
-    v_pb := (public.provision_user()->>'platform_user_id')::uuid;
+    v_payload := public.provision_user();
+    v_pb := (v_payload->>'platform_user_id')::uuid;
+    v_pub_b := v_payload->>'public_id';
     PERFORM public.update_my_profile('[DAY3-TEST] UserB', 'Bengaluru', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_c::text, true);
@@ -153,12 +156,18 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
     END;
 
-    -- Direct table INSERT spoofing sender_user_id must fail F-CLD-03 RLS
+    -- Direct table SELECT/INSERT/UPDATE on messages must be denied for all authenticated callers
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id = v_conv_id;
+        RAISE EXCEPTION 'Direct SELECT on public.messages unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
     BEGIN
         INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
         VALUES (v_conv_id, v_pb, 'spoof attempt', gen_random_uuid());
-        RAISE EXCEPTION 'Spoofed sender_user_id INSERT succeeded';
-    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+        RAISE EXCEPTION 'Direct INSERT on public.messages succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
     v_payload := public.send_exchange_message(v_conv_id, 'Meet at Metro Gate?', v_msg_idem);
@@ -166,6 +175,20 @@ BEGIN
     IF (v_payload->>'is_mine')::boolean IS NOT TRUE THEN
         RAISE EXCEPTION 'Expected is_mine=true for caller A';
     END IF;
+
+    -- Notification body must be generic (never leak message text)
+    RESET ROLE;
+    IF EXISTS (
+        SELECT 1
+        FROM public.notification_events
+        WHERE recipient_user_id = v_pb
+          AND event_type = 'new_message'
+          AND (body <> 'You received a new message' OR body ILIKE '%Metro Gate%')
+    ) THEN
+        RAISE EXCEPTION 'Notification privacy failed: new_message leaked body or was not generic';
+    END IF;
+    SET LOCAL ROLE authenticated;
+    PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
 
     v_payload_2 := public.send_exchange_message(v_conv_id, 'Meet at Metro Gate?', v_msg_idem);
     IF (v_payload_2->>'id')::uuid <> v_msg_id THEN
@@ -210,14 +233,47 @@ BEGIN
     END;
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
+    BEGIN
+        UPDATE public.messages SET deleted_at = now() WHERE id = v_msg_id;
+        RAISE EXCEPTION 'Direct UPDATE on public.messages succeeded for sender A';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
     v_payload := public.delete_my_exchange_message(v_msg_id);
     IF (v_payload->>'deleted_at') IS NULL OR (v_payload->>'body_text') IS NOT NULL THEN
         RAISE EXCEPTION 'Soft delete did not mask deleted message';
     END IF;
 
-    -- 5. Blocking pair blocks send_exchange_message; unblocking restores sending
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_pa, v_pb, 'Test block') RETURNING id INTO v_blk_id;
+    -- Trigger must block undeleting or mutating body_text even as privileged postgres
+    RESET ROLE;
+    BEGIN
+        UPDATE public.messages SET deleted_at = NULL WHERE id = v_msg_id;
+        RAISE EXCEPTION 'Trigger failed: allowed clearing deleted_at';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        UPDATE public.messages SET body_text = 'tampered' WHERE id = v_msg_id;
+        RAISE EXCEPTION 'Trigger failed: allowed altering body_text';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    SET LOCAL ROLE authenticated;
+    PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
+
+    -- 5. Blocking pair via RPC blocks send_exchange_message; direct user_blocks DML denied; unblocking restores sending
+    BEGIN
+        INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
+        VALUES (v_pa, v_pb, 'Direct table insert must fail');
+        RAISE EXCEPTION 'Direct INSERT into public.user_blocks unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM count(*) FROM public.user_blocks;
+        RAISE EXCEPTION 'Direct SELECT on public.user_blocks unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    PERFORM public.block_counterparty(v_pub_b, 'Test block', gen_random_uuid());
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_b::text, true);
     BEGIN
@@ -227,7 +283,13 @@ BEGIN
     END;
 
     PERFORM set_config('request.jwt.claim.sub', v_uid_a::text, true);
-    DELETE FROM public.user_blocks WHERE id = v_blk_id;
+    BEGIN
+        DELETE FROM public.user_blocks WHERE blocker_user_id = v_pa AND blocked_user_id = v_pb;
+        RAISE EXCEPTION 'Direct DELETE on public.user_blocks unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    PERFORM public.unblock_counterparty(v_pub_b);
 
     v_msg_id_2 := (public.send_exchange_message(v_conv_id, 'Confirming 4pm', gen_random_uuid())->>'id')::uuid;
 
@@ -263,6 +325,54 @@ BEGIN
         RAISE EXCEPTION 'Post-dispute message soft-delete succeeded';
     EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
     END;
+
+    -- Trigger also blocks frozen-conversation delete at storage layer & Realtime excludes public.messages
+    RESET ROLE;
+    BEGIN
+        UPDATE public.messages SET deleted_at = now() WHERE id = v_msg_id_2;
+        RAISE EXCEPTION 'Trigger failed: allowed deleting message in read_only conversation';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'messages'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'conversations'
+    ) THEN
+        RAISE EXCEPTION 'Realtime publication check failed: expected conversations only (no messages)';
+    END IF;
+
+    -- Assigned AAL2 moderator accesses evidence via get_moderator_dispute_detail (deleted message stays masked)
+    SET LOCAL ROLE authenticated;
+    PERFORM set_config('request.jwt.claim.sub', v_uid_mod::text, true);
+    PERFORM set_config('request.jwt.claim.aal', 'aal2', true);
+    PERFORM public.claim_exchange_dispute(v_disp_id, gen_random_uuid());
+    v_payload := public.get_moderator_dispute_detail(v_disp_id);
+    IF jsonb_array_length(v_payload->'messages') <> 2
+       OR NOT EXISTS (
+           SELECT 1
+           FROM jsonb_array_elements(v_payload->'messages') AS elem
+           WHERE (elem->>'id')::uuid = v_msg_id
+             AND (elem->>'body_text') IS NULL
+             AND (elem->>'is_deleted')::boolean IS TRUE
+       )
+       OR NOT EXISTS (
+           SELECT 1
+           FROM jsonb_array_elements(v_payload->'messages') AS elem
+           WHERE (elem->>'id')::uuid = v_msg_id_2
+             AND (elem->>'body_text') = 'Confirming 4pm'
+             AND (elem->>'is_deleted')::boolean IS FALSE
+       )
+       OR (v_payload->'messages'->0->>'created_at') IS NULL
+       OR (v_payload->'messages'->1->>'created_at') IS NULL
+       OR (
+           ((v_payload->'messages'->0->>'created_at')::timestamptz, (v_payload->'messages'->0->>'id')::uuid)
+           < ((v_payload->'messages'->1->>'created_at')::timestamptz, (v_payload->'messages'->1->>'id')::uuid)
+       ) IS NOT TRUE THEN
+        RAISE EXCEPTION 'Moderator dispute detail message evidence mismatch: %', v_payload->'messages';
+    END IF;
 
     RAISE NOTICE 'DAY3_CHAT_SQL_PASS|alloc=%|conv=%|dispute=%', v_alloc_id, v_conv_id, v_disp_id;
 END;

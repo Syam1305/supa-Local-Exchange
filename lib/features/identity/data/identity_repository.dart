@@ -172,6 +172,18 @@ class SupabaseIdentityRepository implements IdentityRepository {
     required bool isProvisioning,
   }) {
     final msg = err.message;
+    if (msg.contains('ACCOUNT_DELETED')) {
+      return const AuthFailureException(
+        'This LocalExchange account has been deleted and anonymized.',
+        code: 'account_deleted',
+      );
+    }
+    if (msg.contains('ACCOUNT_PENDING_DELETION')) {
+      return const AuthFailureException(
+        'Your account deletion request is pending resolution of active items.',
+        code: 'account_pending_deletion',
+      );
+    }
     if (msg.contains('ACCOUNT_SUSPENDED')) {
       return const AuthFailureException(
         'Your LocalExchange account is currently suspended or inactive.',

@@ -1,0 +1,190 @@
+{
+  "audit_date": "2026-12-21",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "repository": "https://github.com/Syam1305/supa-Local-Exchange.git",
+  "branch": "main",
+  "baseline_migration": "supabase/migrations/20261220150000_day3_conversations_and_chat_rpcs.sql",
+  "proposed_migration": "supabase/migrations/20261221120000_day3_messages_security_remediation.sql",
+  "cloud_project_ref": "odfnltinkpjwsafvjbon",
+  "cloud_migrations_applied": 30,
+  "design_verdict": "READY WITH DESIGN CONDITIONS",
+  "implementation_status": "NOT VERIFIED",
+  "deployment_status": "BLOCKED",
+  "summary_counts": {
+    "PASS": 0,
+    "BLOCKED": 4,
+    "NOT VERIFIED": 5
+  },
+  "findings": [
+    {
+      "finding_id": "DAY3-REM-01",
+      "category": "Direct Table Writes",
+      "severity": "WARNING",
+      "finding": "authenticated role holds direct INSERT and column-level UPDATE(deleted_at) privileges on public.messages, bypassing Day 3 RPC sanitization, idempotent replay, allocation status validation, updated_at/last_read_at updates, and notification_events.",
+      "root_cause": "Legacy Stage 2/Phase 6 grants (202611270005, 202612020004) remained active after 20261220150000 added RPC-based chat workflows.",
+      "proposed_fix": "Revoke INSERT and UPDATE on public.messages from authenticated and drop policies messages_insert_active_non_blocked and messages_update_soft_delete_own; enforce all writes through postgres-owned SECURITY DEFINER RPCs (send_exchange_message, delete_my_exchange_message).",
+      "sql_privilege_and_policy_changes": [
+        "REVOKE INSERT, UPDATE ON TABLE public.messages FROM authenticated;",
+        "DROP POLICY IF EXISTS messages_insert_active_non_blocked ON public.messages;",
+        "DROP POLICY IF EXISTS messages_update_soft_delete_own ON public.messages;"
+      ],
+      "rpc_compatibility": "PASS — All Flutter chat operations use SECURITY DEFINER RPCs owned by postgres; 0 .from('messages') calls exist in lib/.",
+      "realtime_changes": "None required for write revocation alone; paired with DAY3-REM-04.",
+      "regression_test_cases": [
+        "REM-SQL-01: Direct INSERT and UPDATE(deleted_at) on public.messages denied (42501) for anon, participants, outsider, and moderators.",
+        "REM-HTTP-01: POST /rest/v1/messages and PATCH /rest/v1/messages return HTTP 403 while /rpc/send_exchange_message and /rpc/delete_my_exchange_message succeed (200)."
+      ],
+      "rollback_and_recovery": "Pre-push Cloud pg_dump restore or compensating SQL re-grant only if paired with hardened RLS; never re-enable unprotected Stage 2 policies.",
+      "risk_assessment": "Low runtime risk for Flutter (already 100% RPC); medium test-suite impact (6 existing SQL/HTTP test files directly insert/select/update public.messages and require updates).",
+      "status": "BLOCKED",
+      "blocking_reason": "Design complete; awaiting owner approval to author remediation migration and update 6 existing SQL/HTTP tests."
+    },
+    {
+      "finding_id": "DAY3-REM-02",
+      "category": "Frozen Conversation Deletion & Evidence Integrity",
+      "severity": "BLOCKER",
+      "finding": "messages_update_soft_delete_own checks only sender_user_id = current_platform_user_id(), permitting post-dispute deleted_at tampering on read_only conversations and clearing deleted_at = NULL to undelete messages; delete_my_exchange_message also lacks FOR UPDATE locking on conversations.",
+      "root_cause": "Missing conversation status, participant/allocation state, and deleted_at monotonicity checks in UPDATE RLS and missing BEFORE UPDATE trigger on public.messages.",
+      "proposed_fix": "Revoke direct UPDATE from authenticated, add BEFORE UPDATE immutability and freeze-guard trigger on public.messages, and harden delete_my_exchange_message to lock conversations FOR UPDATE, validate allocation active status and participant membership, and bump conversations.updated_at.",
+      "sql_privilege_and_policy_changes": [
+        "REVOKE UPDATE ON TABLE public.messages FROM authenticated;",
+        "DROP POLICY IF EXISTS messages_update_soft_delete_own ON public.messages;",
+        "CREATE FUNCTION private._messages_before_update_guard() + CREATE TRIGGER trg_messages_before_update_guard BEFORE UPDATE ON public.messages",
+        "CREATE OR REPLACE FUNCTION public.delete_my_exchange_message(UUID)"
+      ],
+      "rpc_compatibility": "PASS — Preserves delete_my_exchange_message idempotency on active conversations, preserves get_moderator_dispute_detail AAL2 + assigned_moderator_id evidence access, and closes race condition with open_exchange_dispute.",
+      "realtime_changes": "Hardened delete_my_exchange_message updates conversations.updated_at = v_now on new soft-delete so Realtime invalidation fires without publishing public.messages.",
+      "regression_test_cases": [
+        "REM-SQL-02: delete_my_exchange_message rejected (42501) after open_exchange_dispute, confirm_exchange_completion, cancel_allocation, or expiry sets conversations.status = 'read_only'.",
+        "REM-SQL-03: Clearing deleted_at or mutating body_text/sender_user_id blocked by trg_messages_before_update_guard; idempotent active delete succeeds."
+      ],
+      "rollback_and_recovery": "Drop trigger trg_messages_before_update_guard and private._messages_before_update_guard(), restore Day 3 delete_my_exchange_message, or restore pre-push pg_dump.",
+      "risk_assessment": "High security risk if unaddressed (dispute evidence tampering); low compatibility risk once remediated.",
+      "status": "BLOCKED",
+      "blocking_reason": "Design complete; awaiting owner authorization to implement remediation migration."
+    },
+    {
+      "finding_id": "DAY3-REM-03",
+      "category": "Deleted Message Privacy",
+      "severity": "WARNING",
+      "finding": "Soft-deleted body_text remains physically stored (NOT NULL) and is exposed via direct GET /rest/v1/messages (plus raw sender_user_id UUID) and via notification_events.body (first 100 chars) despite redaction in chat and moderation RPCs.",
+      "root_cause": "authenticated holds direct SELECT on public.messages with policy messages_select_participant; PostgreSQL RLS cannot mask individual columns; send_exchange_message copies left(v_body, 100) into notification_events.body.",
+      "proposed_fix": "Recommended minimal design (Alternative 1 + Alternative 3a): Revoke SELECT on public.messages from authenticated, drop messages_select_participant, rely exclusively on RPC projections (get_conversation_messages, get_my_conversations, get_moderator_dispute_detail), and handle notification_events.body per Owner Decision #1.",
+      "alternatives_evaluated": [
+        "Alt 1 (Revoke SELECT + RPC projections): Recommended; closes PostgREST leaks with zero Flutter breakage.",
+        "Alt 2 (Sanitized SQL view): Rejected; incompatible with security_invoker when base SELECT is revoked, duplicates M6-A RLS, and cannot be published to Realtime.",
+        "Alt 3 (Remove messages from supabase_realtime + safe refetch signal): Recommended alongside Alt 1 (Sub-option 3a using conversations UPDATE).",
+        "Alt 4 (Scrub body_text = '[deleted]' on delete): Rejected as primary fix; breaks send_exchange_message idempotent replay check (v_existing.body_text <> v_body) and still leaks sender_user_id."
+      ],
+      "sql_privilege_and_policy_changes": [
+        "REVOKE SELECT ON TABLE public.messages FROM authenticated;",
+        "DROP POLICY IF EXISTS messages_select_participant ON public.messages;",
+        "Retain public.is_assigned_dispute_moderator_for_conversation(UUID) for conversations RLS.",
+        "Optional per Owner Decision #1: redact notification_events.body on delete or use generic new_message body."
+      ],
+      "rpc_compatibility": "PASS — All Flutter chat and moderation screens read strictly via get_conversation_messages, get_my_conversations, and get_moderator_dispute_detail.",
+      "realtime_changes": "Paired with DAY3-REM-04 so Supabase Realtime cannot emit deleted body_text.",
+      "regression_test_cases": [
+        "REM-SQL-01 / REM-HTTP-01: GET /rest/v1/messages returns 403/42501 for participants, outsiders, and moderators.",
+        "REM-SQL-05: Deleted body_text returns NULL / 'Message deleted' in all chat and moderation RPCs and notification_events satisfies Owner Decision #1."
+      ],
+      "rollback_and_recovery": "Compensating SQL can re-grant SELECT with messages_select_participant only if emergency direct read is required; pre-push pg_dump preferred.",
+      "risk_assessment": "Low compatibility risk; requires owner decision on notification_events.body and updating SQL/HTTP tests that directly SELECT from public.messages.",
+      "status": "BLOCKED",
+      "blocking_reason": "Awaiting Owner Decision #1 (notification_events.body) and migration implementation approval."
+    },
+    {
+      "finding_id": "DAY3-REM-04",
+      "category": "Realtime Privacy",
+      "severity": "WARNING",
+      "finding": "20261220150000 adds public.messages to supabase_realtime, broadcasting full WAL row payloads (unmasked body_text and internal sender_user_id UUIDs) on INSERT and soft-delete UPDATE to subscribed participants and assigned moderators.",
+      "root_cause": "Realtime Postgres Changes broadcasts raw table columns and cannot invoke RPC projections; Flutter uses Realtime solely as an invalidation signal ((_) => onChanged()).",
+      "proposed_fix": "Remove public.messages from supabase_realtime and retain only public.conversations (which carries only id, allocation_id, status, created_at, updated_at under M6-A RLS); ensure delete_my_exchange_message bumps conversations.updated_at; optionally remove the dead messages listener from chat_repository.dart.",
+      "sql_privilege_and_policy_changes": [
+        "ALTER PUBLICATION supabase_realtime DROP TABLE public.messages; (guarded)",
+        "Keep public.conversations in supabase_realtime under conversations_select_participant_or_reported_mod"
+      ],
+      "rpc_compatibility": "PASS — send_exchange_message and lifecycle freeze RPCs already update public.conversations; hardened delete_my_exchange_message adds updated_at bump.",
+      "realtime_changes": "supabase_realtime publishes only public.conversations; zero public.messages events emitted.",
+      "regression_test_cases": [
+        "REM-SQL-06: pg_publication_tables shows conversations present and messages absent; delete_my_exchange_message advances conversations.updated_at.",
+        "REM-RT-01: Live Realtime listener receives conversations UPDATE on send/delete/freeze with zero body_text or sender_user_id in payload, and zero messages events."
+      ],
+      "rollback_and_recovery": "ALTER PUBLICATION supabase_realtime ADD TABLE public.messages; (not recommended without body/UUID protection).",
+      "risk_assessment": "Low risk; preserves existing Flutter refetch behavior even before Dart listener cleanup.",
+      "status": "BLOCKED",
+      "blocking_reason": "Awaiting Owner Decision #2 (coordinated Dart cleanup) and Cloud/local Realtime verification after migration implementation."
+    }
+  ],
+  "regression_test_plan": [
+    {
+      "test_id": "REM-SQL-01",
+      "description": "Direct INSERT, UPDATE(deleted_at), DELETE, and SELECT on public.messages denied (42501) for anon, participants, outsider, and moderators.",
+      "environment": "Local isolated PG 17.12",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-SQL-02",
+      "description": "Sender cannot delete messages via delete_my_exchange_message once conversation is read_only (dispute, completion, cancel, expiry).",
+      "environment": "Local isolated PG 17.12",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-SQL-03",
+      "description": "Sender cannot clear deleted_at (undelete) or mutate immutable columns; idempotent delete while active returns masked payload.",
+      "environment": "Local isolated PG 17.12",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-SQL-04",
+      "description": "Non-participant and blocked-pair (F-CLD-03) restrictions remain enforced across all chat RPCs.",
+      "environment": "Local isolated PG 17.12",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-SQL-05",
+      "description": "Deleted bodies masked in get_conversation_messages, get_my_conversations, send_exchange_message replay, delete_my_exchange_message, get_moderator_dispute_detail, and notification_events per Owner Decision #1.",
+      "environment": "Local isolated PG 17.12",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-SQL-06",
+      "description": "supabase_realtime excludes public.messages and retains public.conversations; delete_my_exchange_message updates conversations.updated_at.",
+      "environment": "Local isolated PG 17.12",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-HTTP-01",
+      "description": "GoTrue + PostgREST HTTP verification: direct GET/POST/PATCH /messages return 403; chat RPCs and AAL2 moderator dispute detail return 200.",
+      "environment": "Local isolated PG 17.12 + GoTrue + PostgREST",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-RT-01",
+      "description": "Live Realtime subscription receives conversations UPDATE on send/delete/freeze with zero body_text or sender_user_id exposure, and zero messages events.",
+      "environment": "Local full Supabase stack or Cloud staging (explicit owner approval + fixtures)",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "test_id": "REM-FL-01",
+      "description": "Flutter static analysis and chat/moderation unit & widget test suites pass cleanly.",
+      "environment": "Local Flutter SDK",
+      "status": "NOT VERIFIED"
+    }
+  ],
+  "impacted_existing_tests": [
+    "supabase/tests/verify_stage4_3_f_cld_03_blocked_pair.sql",
+    "supabase/tests/verify_stage4_13_a_fixtures.sql",
+    "supabase/tests/verify_stage4_13_a_http_and_aal2.ps1",
+    "supabase/tests/verify_stage4_45_m1_moderator_hardening.sql",
+    "supabase/tests/verify_stage4_45_m6_a_authorization_remediation.sql",
+    "supabase/tests/verify_stage4_39_batch2_disputes.sql",
+    "supabase/tests/verify_day3_conversations_and_chat.sql"
+  ],
+  "owner_decisions_required": [
+    "Decision #1: Redact notification_events.body on soft-delete vs switch new_message notifications to generic non-body text.",
+    "Decision #2: Approve coordinated removal of the unused public.messages onPostgresChanges listener in lib/features/chat/data/chat_repository.dart.",
+    "Decision #3: Approve updating the 6 existing SQL/HTTP test scripts to assert 42501/403 on direct public.messages access and use Day 3 RPCs.",
+    "Decision #4: Approve deploying 20261220150000 and 20261221120000 together after fresh pre-push Cloud backup and local PG 17.12 verification."
+  ]
+}

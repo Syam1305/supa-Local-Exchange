@@ -291,20 +291,8 @@ class SupabaseChatRepository implements ChatRepository {
       return () {};
     }
     final client = bootstrapResult.client!;
-    final filter = PostgresChangeFilter(
-      type: PostgresChangeFilterType.eq,
-      column: 'conversation_id',
-      value: conversationId,
-    );
     final channel = client
         .channel('exchange_chat:$conversationId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'messages',
-          filter: filter,
-          callback: (_) => onChanged(),
-        )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',

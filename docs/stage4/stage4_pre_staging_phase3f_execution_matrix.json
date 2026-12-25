@@ -1,0 +1,98 @@
+{
+  "phase": "Stage 4 Pre-Staging Verification - Phase 3F: Final Technical Gap Review",
+  "date_utc": "2026-12-24",
+  "workspace": {
+    "path": "C:\\Projects\\LocalExchange",
+    "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+    "mode": "READ_ONLY_INVESTIGATION",
+    "source_files_modified": false,
+    "migrations_modified": false,
+    "tests_modified": false
+  },
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "UNTOUCHED",
+    "protected_local_db_supabase_db_local_exchange": "UNTOUCHED",
+    "native_windows_postgresql_18_4": "UNTOUCHED"
+  },
+  "investigations": {
+    "totp_qr_enrollment": {
+      "conclusion": "UPSTREAM GOTRUE LIMITATION",
+      "gotrue_version": "v2.199.0",
+      "tested_identity": "Moderator M1 (LEX-STGM99, phone-only: has_email=false, has_phone=true, auth.mfa_factors=0)",
+      "observed_error": "HTTP 500 unexpected_failure ('Error generating QR Code'); server log error='AccountName must be set'",
+      "root_cause": "GoTrue v2.199.0 POST /auth/v1/factors generates TOTP secrets/URIs/QR SVGs via github.com/pquerna/otp/totp.Generate using user.GetEmail() as AccountName. When auth.users.email IS NULL (phone-only accounts), AccountName is empty, failing both QR and otpauth URI generation. Explicit issuer/friendly_name does not populate AccountName; email-authenticated moderators (M6-D) succeeded in the same container.",
+      "flutter_compatibility": "Flutter ModeratorMfaGateView and SupabaseModerationRepository do not call client-side mfa.enroll(); they expect administrative onboarding enrollment and only invoke listFactors() + challengeAndVerify(). Phone-only moderators cannot be administratively enrolled via GoTrue POST /auth/v1/factors unless an email is present on auth.users.",
+      "recommended_action": "Attach an administrative/staff email identity to moderator accounts during onboarding (without weakening AAL2 or forcing fake emails on ordinary users), and verify live AAL2 Flutter UI step-up using an email-provisioned moderator account."
+    },
+    "two_device_testing_feasibility": {
+      "conclusion": "HARDWARE LIMITED — ACCEPT AS DOCUMENTED TEST LIMITATION",
+      "host_total_ram_mb": 15801,
+      "host_free_ram_single_avd_with_docker_mb": 588,
+      "host_free_ram_dual_avd_observed_mb": 331,
+      "wsl_config_present": false,
+      "process_footprint_snapshot_mb": {
+        "qemu_pixel_3_single": 1130.1,
+        "vmmemWSL": 1028.0,
+        "docker_backend_and_build": 253.8,
+        "dual_avd_combined_observed_earlier": 6495.2
+      },
+      "safe_alternatives": [
+        "Verified single Android emulator UI (Pixel_3) paired with independently authenticated PostgREST/GoTrue/Realtime API peer client (already completed cleanly in Phases 3C and 3E).",
+        "Physical Android device for User B connected over USB/ADB alongside one host emulator (zero additional host RAM overhead).",
+        "Run second emulator concurrently only on a >=32 GB RAM host or with staging backend offloaded off-host."
+      ]
+    }
+  },
+  "outstanding_risk_count": 6,
+  "risks": [
+    {
+      "risk_id": "RSK-P3-01",
+      "severity": "MEDIUM",
+      "status": "OPEN_CONDITION",
+      "blocks_stage4_acceptance": false,
+      "description": "Phone-only moderator accounts without email fail GoTrue v2.199.0 TOTP enrollment (AccountName must be set)",
+      "required_action": "Require email attachment during administrative moderator onboarding; verify live Flutter AAL2 step-up with an email-enabled moderator before production rollout."
+    },
+    {
+      "risk_id": "RSK-P3-02",
+      "severity": "LOW",
+      "status": "ACCEPTED_LIMITATION",
+      "blocks_stage4_acceptance": false,
+      "description": "Concurrent two-emulator UI execution exceeds 15.8 GB host physical RAM alongside Docker WSL2",
+      "required_action": "Accept single-emulator UI + live API peer verification on current hardware; optionally test dual-device UI using a physical Android phone before release."
+    },
+    {
+      "risk_id": "RSK-P3-03",
+      "severity": "HIGH",
+      "status": "CLOSED",
+      "blocks_stage4_acceptance": false,
+      "description": "DEF-P3C-01: BlockedUsersScreen blank screen when populated under AppTheme.light",
+      "required_action": "Fixed in Phase 3D and live-verified on Pixel_3 in Phase 3E (P3E-BLK-01 PASS)."
+    },
+    {
+      "risk_id": "RSK-P3-04",
+      "severity": "MEDIUM",
+      "status": "OPEN_RELEASE_GATE",
+      "blocks_stage4_acceptance": false,
+      "description": "Protected local DB (29 migrations) and protected Supabase Cloud odfnltinkpjwsafvjbon (30 migrations) are behind the verified 35-migration chain",
+      "required_action": "Obtain explicit owner approval, take fresh Cloud pg_dump backup, and promote migrations #31-#35 cleanly after Stage 4 final acceptance."
+    },
+    {
+      "risk_id": "RSK-P3-05",
+      "severity": "LOW",
+      "status": "OPEN_RELEASE_GATE",
+      "blocks_stage4_acceptance": false,
+      "description": "Release-only production packaging config (MAPS_API_KEY_RELEASE, signed .aab/.apk, production SMS OTP provider, env.prod.local.json) not yet verified",
+      "required_action": "Verify signed release build and production HTTPS/Maps configuration during pre-release Cloud promotion."
+    },
+    {
+      "risk_id": "RSK-P3-06",
+      "severity": "LOW",
+      "status": "ACCEPTED_BY_DESIGN",
+      "blocks_stage4_acceptance": false,
+      "description": "SEC-DB-03 cross-device 23h block idempotency replay toast edge case",
+      "required_action": "No code change needed; strict retry deduplication preserves safety and _refreshAfterTrustMutation() reconciles authoritative state."
+    }
+  ],
+  "verdict": "READY WITH CONDITIONS"
+}

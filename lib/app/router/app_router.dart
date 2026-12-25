@@ -12,6 +12,7 @@ import '../../features/diagnostics/presentation/backend_diagnostics_screen.dart'
 import '../../features/discovery/presentation/discover_intents_screen.dart';
 import '../../features/home/presentation/home_placeholder_screen.dart';
 import '../../features/identity/domain/identity_state.dart';
+import '../../features/identity/presentation/delete_account_screen.dart';
 import '../../features/identity/presentation/identity_provider.dart';
 import '../../features/identity/presentation/identity_setup_screen.dart';
 import '../../features/identity/presentation/profile_form_screen.dart';
@@ -29,6 +30,7 @@ import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/profile/presentation/profile_placeholder_screen.dart';
 import '../../features/settings/presentation/settings_placeholder_screen.dart';
 import '../../features/shell/presentation/main_shell_screen.dart';
+import '../../features/trust/presentation/blocked_users_screen.dart';
 import '../config/env_config.dart';
 import 'route_names.dart';
 
@@ -94,6 +96,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
         final identityState = ref.read(identityProvider);
         if (identityState.status != IdentityProvisioningStatus.ready) {
+          if (location == RouteNames.deleteAccountPath &&
+              identityState.errorCode == 'account_pending_deletion') {
+            return null;
+          }
           return location == RouteNames.identitySetupPath
               ? null
               : RouteNames.identitySetupPath;
@@ -231,6 +237,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final requestId = state.pathParameters['requestId'] ?? '';
           return ExchangeChatScreen(matchRequestId: requestId);
         },
+      ),
+      GoRoute(
+        name: RouteNames.blockedUsers,
+        path: RouteNames.blockedUsersPath,
+        builder: (context, state) => const BlockedUsersScreen(),
+      ),
+      GoRoute(
+        name: RouteNames.deleteAccount,
+        path: RouteNames.deleteAccountPath,
+        builder: (context, state) => const DeleteAccountScreen(),
       ),
       GoRoute(
         name: RouteNames.moderation,

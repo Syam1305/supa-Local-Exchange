@@ -202,6 +202,16 @@ class _ConversationCard extends StatelessWidget {
                   color: colorScheme.primary,
                 ),
               ),
+              if (conversation.isCounterpartyBlockedByMe) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Blocked by you',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xs),
               Text(
                 subtitleText,

@@ -1,0 +1,1423 @@
+﻿{
+    "phase":  "Stage 4 Pre-Staging Verification - Phase 2: Fresh Disposable PostgreSQL 17.12 Migration Verification",
+    "generated_at_utc":  "2026-12-23T15:22:37.3897983Z",
+    "workspace":  {
+                      "path":  "C:\\Projects\\LocalExchange",
+                      "git_head":  "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+                      "manifest_path":  "docs/stage4/stage4_pre_staging_phase1_migration_manifest.json",
+                      "manifest_count":  35,
+                      "checksum_mismatches":  0
+                  },
+    "environment":  {
+                        "kind":  "disposable_docker_postgres_17_12",
+                        "docker_version":  "29.9.3",
+                        "postgres_image":  "public.ecr.aws/supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92",
+                        "gotrue_image":  "public.ecr.aws/supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f",
+                        "postgrest_image":  "public.ecr.aws/supabase/postgrest:v16.6@sha256:5ce030c153500fe90ba157da4da8ba99ab51d3bc7b95e071bd0b544b67a632f7",
+                        "node_runner_image":  "public.ecr.aws/supabase/studio:2026.11.30-sha-2135b29",
+                        "server_version_num":  170012,
+                        "wal_level":  "logical",
+                        "pg_cron_preloaded":  true,
+                        "disposable_resources":  {
+                                                     "network":  "lex_prestg_p2_net",
+                                                     "volume":  "lex_prestg_p2_pgvol",
+                                                     "containers":  [
+                                                                        "lex_prestg_p2_pg17",
+                                                                        "lex_prestg_p2_gotrue",
+                                                                        "lex_prestg_p2_postgrest",
+                                                                        "lex_prestg_p2_node"
+                                                                    ],
+                                                     "ephemeral_host_ports_bound":  false
+                                                 },
+                        "initial_note":  "Initial bare startup overrode CMD without -D /etc/postgresql, omitting pg_cron from shared_preload_libraries and failing migration #11 (SQLSTATE 42704). Container and volume were wiped and recreated from scratch using default Supabase /etc/postgresql config before running the clean 35/35 pass."
+                    },
+    "migrations":  [
+                       {
+                           "order":  1,
+                           "version":  "202611270001",
+                           "filename":  "202611270001_extensions_and_helpers.sql",
+                           "sha256_before":  "0b8c2d25493fed26676057b6415145d1158bd92cf4f25e80ebf39c15507f7f5e",
+                           "sha256_after":  "0b8c2d25493fed26676057b6415145d1158bd92cf4f25e80ebf39c15507f7f5e",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:22.8129773Z",
+                           "finished_at_utc":  "2026-12-23T15:12:23.9884346Z",
+                           "duration_ms":  1171.45,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  2,
+                           "version":  "202611270002",
+                           "filename":  "202611270002_identity_and_liquidity_tables.sql",
+                           "sha256_before":  "f4609ae664b892941093e564b44246cb1d68531d6f5aab24e3cc7fdfcf5ab66d",
+                           "sha256_after":  "f4609ae664b892941093e564b44246cb1d68531d6f5aab24e3cc7fdfcf5ab66d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:24.0353930Z",
+                           "finished_at_utc":  "2026-12-23T15:12:24.3424483Z",
+                           "duration_ms":  307.35,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  3,
+                           "version":  "202611270003",
+                           "filename":  "202611270003_matching_and_coordination_tables.sql",
+                           "sha256_before":  "0d82610fd47e5c885eaa0956255819eb435d710b2506ccd5d10ce39f5ecd6db6",
+                           "sha256_after":  "0d82610fd47e5c885eaa0956255819eb435d710b2506ccd5d10ce39f5ecd6db6",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:24.3467973Z",
+                           "finished_at_utc":  "2026-12-23T15:12:24.5731355Z",
+                           "duration_ms":  226.06,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  4,
+                           "version":  "202611270004",
+                           "filename":  "202611270004_communication_trust_and_ops_tables.sql",
+                           "sha256_before":  "bdcecf3ee631c3f071a3f94cd71e3ff05f3ecffbcb19eba2a77a851392c12b9a",
+                           "sha256_after":  "bdcecf3ee631c3f071a3f94cd71e3ff05f3ecffbcb19eba2a77a851392c12b9a",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:24.5779469Z",
+                           "finished_at_utc":  "2026-12-23T15:12:24.9183975Z",
+                           "duration_ms":  340.32,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  5,
+                           "version":  "202611270005",
+                           "filename":  "202611270005_security_helpers_and_rls.sql",
+                           "sha256_before":  "30fd4209bdba847c2ba36075dbd159dec8412c31f1a6bc3c9fdc78dbc24ee306",
+                           "sha256_after":  "30fd4209bdba847c2ba36075dbd159dec8412c31f1a6bc3c9fdc78dbc24ee306",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:24.9244887Z",
+                           "finished_at_utc":  "2026-12-23T15:12:25.2520378Z",
+                           "duration_ms":  328.18,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  6,
+                           "version":  "202611300001",
+                           "filename":  "202611300001_identity_provisioning_and_profile_rpcs.sql",
+                           "sha256_before":  "1c397db434f0f7b082dd224eb144a482790b0bc6c9f30f5a813a1dc05987ac0d",
+                           "sha256_after":  "1c397db434f0f7b082dd224eb144a482790b0bc6c9f30f5a813a1dc05987ac0d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:25.2585650Z",
+                           "finished_at_utc":  "2026-12-23T15:12:25.4650044Z",
+                           "duration_ms":  206.86,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  7,
+                           "version":  "202611300002",
+                           "filename":  "202611300002_revoke_authenticated_identity_writes.sql",
+                           "sha256_before":  "1f1418beef13c8a177ec7977199e20229a8da88a6a7127d78ef4bfc3f33a4f94",
+                           "sha256_after":  "1f1418beef13c8a177ec7977199e20229a8da88a6a7127d78ef4bfc3f33a4f94",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:25.4712355Z",
+                           "finished_at_utc":  "2026-12-23T15:12:25.6600604Z",
+                           "duration_ms":  188.48,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  8,
+                           "version":  "202611300003",
+                           "filename":  "202611300003_liquidity_intent_rpcs.sql",
+                           "sha256_before":  "801983b047feeded357f488a67f7a2119fc8a2c1e819f046a4626211b5da9131",
+                           "sha256_after":  "801983b047feeded357f488a67f7a2119fc8a2c1e819f046a4626211b5da9131",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:25.6661661Z",
+                           "finished_at_utc":  "2026-12-23T15:12:25.9127812Z",
+                           "duration_ms":  246.8,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  9,
+                           "version":  "202612020001",
+                           "filename":  "202612020001_intent_discovery_rpc.sql",
+                           "sha256_before":  "6ac88b1e0af3af41c8ad380f3ab2e36603c5a2fbcf07f29dec383aa40d3e730f",
+                           "sha256_after":  "6ac88b1e0af3af41c8ad380f3ab2e36603c5a2fbcf07f29dec383aa40d3e730f",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:25.9177965Z",
+                           "finished_at_utc":  "2026-12-23T15:12:26.1038580Z",
+                           "duration_ms":  185.91,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  10,
+                           "version":  "202612020002",
+                           "filename":  "202612020002_match_requests_and_allocations.sql",
+                           "sha256_before":  "7e730cfee6d630141ff7b73ebfce637e2685a3613fede07a985eaf424ef61900",
+                           "sha256_after":  "7e730cfee6d630141ff7b73ebfce637e2685a3613fede07a985eaf424ef61900",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:26.1111008Z",
+                           "finished_at_utc":  "2026-12-23T15:12:26.3489209Z",
+                           "duration_ms":  237.85,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  11,
+                           "version":  "202612020003",
+                           "filename":  "202612020003_lifecycle_expiry_and_cancel_allocation.sql",
+                           "sha256_before":  "fcf567aaa772d215321a64e551d3be66ee97d4eb3b75251106a7ee63cd3824fd",
+                           "sha256_after":  "fcf567aaa772d215321a64e551d3be66ee97d4eb3b75251106a7ee63cd3824fd",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:26.3558422Z",
+                           "finished_at_utc":  "2026-12-23T15:12:26.6047362Z",
+                           "duration_ms":  248.77,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  12,
+                           "version":  "202612020004",
+                           "filename":  "202612020004_phase6_security_and_reputation_fixes.sql",
+                           "sha256_before":  "7635d0545a0e691f2bffc569fa1d8a01ef2c9ec6624636751bb389225425dca5",
+                           "sha256_after":  "7635d0545a0e691f2bffc569fa1d8a01ef2c9ec6624636751bb389225425dca5",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:26.6296525Z",
+                           "finished_at_utc":  "2026-12-23T15:12:26.8894975Z",
+                           "duration_ms":  259.19,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  13,
+                           "version":  "202612020005",
+                           "filename":  "202612020005_discovery_coarse_zone_coords.sql",
+                           "sha256_before":  "7de43af77bd99044675d8b958eab908a4f4c633c0372379b3d7c6df4b47a230b",
+                           "sha256_after":  "7de43af77bd99044675d8b958eab908a4f4c633c0372379b3d7c6df4b47a230b",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:26.8967139Z",
+                           "finished_at_utc":  "2026-12-23T15:12:27.1079046Z",
+                           "duration_ms":  210.4,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  14,
+                           "version":  "20261205072725",
+                           "filename":  "20261205072725_fix_overdue_liquidity_intent_validation.sql",
+                           "sha256_before":  "15c1ac4a935e105fb09be363d91b9049aae33b07c51f149d686f55517135e2c1",
+                           "sha256_after":  "15c1ac4a935e105fb09be363d91b9049aae33b07c51f149d686f55517135e2c1",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:27.1153771Z",
+                           "finished_at_utc":  "2026-12-23T15:12:27.3075388Z",
+                           "duration_ms":  191.48,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  15,
+                           "version":  "20261206033449",
+                           "filename":  "20261206033449_exchange_session_lifecycle_rpcs.sql",
+                           "sha256_before":  "c6b3666102c077bc309e81cf279c3dae7d63629290bd6d579f1a5b64f631b392",
+                           "sha256_after":  "c6b3666102c077bc309e81cf279c3dae7d63629290bd6d579f1a5b64f631b392",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:27.3145349Z",
+                           "finished_at_utc":  "2026-12-23T15:12:27.5834198Z",
+                           "duration_ms":  268.97,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  16,
+                           "version":  "20261206082200",
+                           "filename":  "20261206082200_fix_location_proposal_ordering.sql",
+                           "sha256_before":  "748ae2464c43f2d70e702872f82aae9d976f66a8f2f9e4ff6e7a57639b3fb905",
+                           "sha256_after":  "748ae2464c43f2d70e702872f82aae9d976f66a8f2f9e4ff6e7a57639b3fb905",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:27.5914281Z",
+                           "finished_at_utc":  "2026-12-23T15:12:27.7915004Z",
+                           "duration_ms":  199.45,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  17,
+                           "version":  "20261206102611",
+                           "filename":  "20261206102611_harden_notification_events_update_grant.sql",
+                           "sha256_before":  "af529b7221af19d7340bec190c02de26fe62fa1c429229d3970735366fac2b43",
+                           "sha256_after":  "af529b7221af19d7340bec190c02de26fe62fa1c429229d3970735366fac2b43",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:27.8046405Z",
+                           "finished_at_utc":  "2026-12-23T15:12:28.0444983Z",
+                           "duration_ms":  239.4,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  18,
+                           "version":  "20261207100825",
+                           "filename":  "20261207100825_enable_postgis_extensions_schema.sql",
+                           "sha256_before":  "5babf33c3ad4268bf4c1da9fdbc7835fb20de8e2ed61dd7d15fabdd483a3504d",
+                           "sha256_after":  "5babf33c3ad4268bf4c1da9fdbc7835fb20de8e2ed61dd7d15fabdd483a3504d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:28.0519099Z",
+                           "finished_at_utc":  "2026-12-23T15:12:28.2425102Z",
+                           "duration_ms":  190.85,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  19,
+                           "version":  "20261207100919",
+                           "filename":  "20261207100919_enable_pg_cron.sql",
+                           "sha256_before":  "334fa028c2775539aec724587167daaee1d74e4a08ce0bdcfbac561c8e40dc92",
+                           "sha256_after":  "334fa028c2775539aec724587167daaee1d74e4a08ce0bdcfbac561c8e40dc92",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:28.2495060Z",
+                           "finished_at_utc":  "2026-12-23T15:12:28.4435335Z",
+                           "duration_ms":  194.15,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  20,
+                           "version":  "20261209064322",
+                           "filename":  "20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql",
+                           "sha256_before":  "5911de3f5c629464f6d5e237bf01b7d095a02b1bb62e64280b54a3031b45e7ac",
+                           "sha256_after":  "5911de3f5c629464f6d5e237bf01b7d095a02b1bb62e64280b54a3031b45e7ac",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:28.4515211Z",
+                           "finished_at_utc":  "2026-12-23T15:12:28.6539427Z",
+                           "duration_ms":  202.29,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  21,
+                           "version":  "20261209154000",
+                           "filename":  "20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql",
+                           "sha256_before":  "929cc86e6f4cdbd24df064aac13c5b5f952fe34487f1e3393ce7427663b12e81",
+                           "sha256_after":  "929cc86e6f4cdbd24df064aac13c5b5f952fe34487f1e3393ce7427663b12e81",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:28.6655829Z",
+                           "finished_at_utc":  "2026-12-23T15:12:28.9139675Z",
+                           "duration_ms":  248.14,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  22,
+                           "version":  "20261209162000",
+                           "filename":  "20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+                           "sha256_before":  "77093c57f85cbf99fc3985b01db2e2abfaef1070e293bde95f74175af1c114f6",
+                           "sha256_after":  "77093c57f85cbf99fc3985b01db2e2abfaef1070e293bde95f74175af1c114f6",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:28.9203884Z",
+                           "finished_at_utc":  "2026-12-23T15:12:29.1367052Z",
+                           "duration_ms":  215.9,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  23,
+                           "version":  "20261210150000",
+                           "filename":  "20261210150000_stage_4_40_intent_lifecycle_idempotency.sql",
+                           "sha256_before":  "2e1e561a286531cf87dd53936f52d1521a0f1aaa818e5837a2f22fd58bec72d0",
+                           "sha256_after":  "2e1e561a286531cf87dd53936f52d1521a0f1aaa818e5837a2f22fd58bec72d0",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:29.1432174Z",
+                           "finished_at_utc":  "2026-12-23T15:12:29.6477539Z",
+                           "duration_ms":  504.25,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  24,
+                           "version":  "20261210160000",
+                           "filename":  "20261210160000_stage_4_42_idempotency_retention_and_sha256.sql",
+                           "sha256_before":  "b8d625353c2908e0c72f2b3e10f284da2bad1f5a80f8b9b97a22847d7f9ae46b",
+                           "sha256_after":  "b8d625353c2908e0c72f2b3e10f284da2bad1f5a80f8b9b97a22847d7f9ae46b",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:29.6568416Z",
+                           "finished_at_utc":  "2026-12-23T15:12:29.9370340Z",
+                           "duration_ms":  279.98,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  25,
+                           "version":  "20261211120000",
+                           "filename":  "20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+                           "sha256_before":  "a5ebfd552494de6d1b660730f06f7e6bb95310267e7f1c1983c7f6fd9ddd755e",
+                           "sha256_after":  "a5ebfd552494de6d1b660730f06f7e6bb95310267e7f1c1983c7f6fd9ddd755e",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:29.9446557Z",
+                           "finished_at_utc":  "2026-12-23T15:12:30.2272392Z",
+                           "duration_ms":  283.46,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  26,
+                           "version":  "20261211130000",
+                           "filename":  "20261211130000_stage_4_45_m2_moderator_rpcs.sql",
+                           "sha256_before":  "7d1839efc943867fbf2ad848556147e3118db4a7ce8f8a73f763aca2d229e426",
+                           "sha256_after":  "7d1839efc943867fbf2ad848556147e3118db4a7ce8f8a73f763aca2d229e426",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:30.2370471Z",
+                           "finished_at_utc":  "2026-12-23T15:12:30.4792751Z",
+                           "duration_ms":  242.35,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  27,
+                           "version":  "20261216150000",
+                           "filename":  "20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+                           "sha256_before":  "3521242889134a5aa6da0ac934ff3c4c1620c890d744e4955efd8547861996cd",
+                           "sha256_after":  "3521242889134a5aa6da0ac934ff3c4c1620c890d744e4955efd8547861996cd",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:30.4865334Z",
+                           "finished_at_utc":  "2026-12-23T15:12:30.9504976Z",
+                           "duration_ms":  463.89,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  28,
+                           "version":  "20261216160000",
+                           "filename":  "20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+                           "sha256_before":  "4e2a3f04d4d682a9948514cce93c7a1350d03c2f38a5631b25a99e85ed9fde75",
+                           "sha256_after":  "4e2a3f04d4d682a9948514cce93c7a1350d03c2f38a5631b25a99e85ed9fde75",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:30.9581767Z",
+                           "finished_at_utc":  "2026-12-23T15:12:31.3154757Z",
+                           "duration_ms":  356.57,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  29,
+                           "version":  "20261216170000",
+                           "filename":  "20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql",
+                           "sha256_before":  "672bdaa32f764bf80350c81e4034085f5d137d332dd19c83405aae8952aad712",
+                           "sha256_after":  "672bdaa32f764bf80350c81e4034085f5d137d332dd19c83405aae8952aad712",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:31.3232536Z",
+                           "finished_at_utc":  "2026-12-23T15:12:31.5349005Z",
+                           "duration_ms":  212.05,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  30,
+                           "version":  "20261218000000",
+                           "filename":  "20261218000000_stage_4_2_f_cld_03_option_a.sql",
+                           "sha256_before":  "ee0f74bf7999602a58506f5b3cc878ff5599590094d121f8cc816829ec84e7e0",
+                           "sha256_after":  "ee0f74bf7999602a58506f5b3cc878ff5599590094d121f8cc816829ec84e7e0",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:31.5427631Z",
+                           "finished_at_utc":  "2026-12-23T15:12:31.7984032Z",
+                           "duration_ms":  256.16,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  31,
+                           "version":  "20261220150000",
+                           "filename":  "20261220150000_day3_conversations_and_chat_rpcs.sql",
+                           "sha256_before":  "a52ac841c1f5ee0ac4119d14e3cc7853cda5352632e867d9c830229ba6b5f47f",
+                           "sha256_after":  "a52ac841c1f5ee0ac4119d14e3cc7853cda5352632e867d9c830229ba6b5f47f",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:31.8114173Z",
+                           "finished_at_utc":  "2026-12-23T15:12:32.1591644Z",
+                           "duration_ms":  347.47,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  32,
+                           "version":  "20261221120000",
+                           "filename":  "20261221120000_day3_messages_security_remediation.sql",
+                           "sha256_before":  "c7f1c8c47a10b655e018310c2c86122e6c5cc53881d0547463a5109bb503e657",
+                           "sha256_after":  "c7f1c8c47a10b655e018310c2c86122e6c5cc53881d0547463a5109bb503e657",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:32.1661526Z",
+                           "finished_at_utc":  "2026-12-23T15:12:32.7497882Z",
+                           "duration_ms":  583.07,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  33,
+                           "version":  "20261222120000",
+                           "filename":  "20261222120000_day6_7_trust_block_report_foundation.sql",
+                           "sha256_before":  "c067794b70736eb7fcd26c6e585d79024a3242e4ea477cf4ff266cb626467d45",
+                           "sha256_after":  "c067794b70736eb7fcd26c6e585d79024a3242e4ea477cf4ff266cb626467d45",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:32.7584679Z",
+                           "finished_at_utc":  "2026-12-23T15:12:33.0277236Z",
+                           "duration_ms":  269.56,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  34,
+                           "version":  "20261222180000",
+                           "filename":  "20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql",
+                           "sha256_before":  "9b26bb6fd7e2d2023c91202cec85fe1d3d16e77e9a1d8ec51f58589695c4373d",
+                           "sha256_after":  "9b26bb6fd7e2d2023c91202cec85fe1d3d16e77e9a1d8ec51f58589695c4373d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:33.0362294Z",
+                           "finished_at_utc":  "2026-12-23T15:12:33.2432762Z",
+                           "duration_ms":  206.89,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  35,
+                           "version":  "20261222200000",
+                           "filename":  "20261222200000_day6_7_sec_db_02_enumeration_remediation.sql",
+                           "sha256_before":  "fdfa15644b614b05a9a844a67af7e70cd49af90ebdf33a2b1fbb464a1c9bed97",
+                           "sha256_after":  "fdfa15644b614b05a9a844a67af7e70cd49af90ebdf33a2b1fbb464a1c9bed97",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:12:33.2503306Z",
+                           "finished_at_utc":  "2026-12-23T15:12:33.5365203Z",
+                           "duration_ms":  285.84,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       }
+                   ],
+    "migration_summary":  {
+                              "total":  35,
+                              "passed":  35,
+                              "failed":  0,
+                              "total_duration_ms":  10399.79
+                          },
+    "structural_verification":  {
+                                    "public_tables_total":  26,
+                                    "rls_enabled_count":  26,
+                                    "security_definer_pinned_count":  70,
+                                    "security_definer_total_count":  70,
+                                    "security_definer_unpinned_count":  0,
+                                    "messages_policy_count":  0,
+                                    "realtime_publication_tables":  [
+                                                                        "public.conversations"
+                                                                    ],
+                                    "extensions":  [
+                                                       {
+                                                           "extname":  "pg_cron",
+                                                           "extversion":  "1.6.4",
+                                                           "schema_name":  "pg_catalog"
+                                                       },
+                                                       {
+                                                           "extname":  "pgcrypto",
+                                                           "extversion":  "1.3",
+                                                           "schema_name":  "extensions"
+                                                       },
+                                                       {
+                                                           "extname":  "postgis",
+                                                           "extversion":  "3.3.7",
+                                                           "schema_name":  "extensions"
+                                                       },
+                                                       {
+                                                           "extname":  "uuid-ossp",
+                                                           "extversion":  "1.1",
+                                                           "schema_name":  "extensions"
+                                                       }
+                                                   ],
+                                    "cron_jobs":  [
+                                                      {
+                                                          "jobid":  1,
+                                                          "active":  true,
+                                                          "jobname":  "lex_expire_stale_lifecycle_records",
+                                                          "database":  "postgres",
+                                                          "nodename":  "localhost",
+                                                          "schedule":  "* * * * *"
+                                                      },
+                                                      {
+                                                          "jobid":  2,
+                                                          "active":  true,
+                                                          "jobname":  "lex_cleanup_expired_idempotency_keys",
+                                                          "database":  "postgres",
+                                                          "nodename":  "localhost",
+                                                          "schedule":  "0 * * * *"
+                                                      }
+                                                  ],
+                                    "table_privileges":  [
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "anon",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.audit_logs",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "authenticated",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.audit_logs",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "public",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.audit_logs",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  true,
+                                                                 "ins":  true,
+                                                                 "rol":  "service_role",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.audit_logs",
+                                                                 "upd":  true
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "anon",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.conversations",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "authenticated",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.conversations",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "public",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.conversations",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  true,
+                                                                 "ins":  true,
+                                                                 "rol":  "service_role",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.conversations",
+                                                                 "upd":  true
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "anon",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.messages",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "authenticated",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.messages",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "public",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.messages",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  true,
+                                                                 "ins":  true,
+                                                                 "rol":  "service_role",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.messages",
+                                                                 "upd":  true
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "anon",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.user_blocks",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "authenticated",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.user_blocks",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "public",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.user_blocks",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  true,
+                                                                 "ins":  true,
+                                                                 "rol":  "service_role",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.user_blocks",
+                                                                 "upd":  true
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "anon",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.user_reports",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "authenticated",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.user_reports",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  false,
+                                                                 "ins":  false,
+                                                                 "rol":  "public",
+                                                                 "sel":  false,
+                                                                 "tbl":  "public.user_reports",
+                                                                 "upd":  false
+                                                             },
+                                                             {
+                                                                 "del":  true,
+                                                                 "ins":  true,
+                                                                 "rol":  "service_role",
+                                                                 "sel":  true,
+                                                                 "tbl":  "public.user_reports",
+                                                                 "upd":  true
+                                                             }
+                                                         ],
+                                    "function_privileges":  [
+                                                                {
+                                                                    "sig":  "public.block_counterparty(p_counterparty_public_id text, p_reason text, p_idempotency_key uuid)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.cleanup_expired_idempotency_keys(p_batch_size integer)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  false
+                                                                },
+                                                                {
+                                                                    "sig":  "public.get_conversation_messages(p_conversation_id uuid, p_before_created_at timestamp with time zone, p_limit integer)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.get_moderator_dispute_detail(p_dispute_id uuid)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.get_my_blocked_users()",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.get_my_conversations()",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.get_my_submitted_reports()",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.health_ping()",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  true,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public"
+                                                                                  ],
+                                                                    "prosecdef":  false,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.submit_counterparty_report(p_reported_public_id text, p_category text, p_description text, p_allocation_id uuid, p_conversation_id uuid, p_evidence_refs jsonb)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                },
+                                                                {
+                                                                    "sig":  "public.submit_user_report(p_reported_user_id uuid, p_category text, p_description text, p_allocation_id uuid, p_conversation_id uuid, p_evidence_refs jsonb)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  false
+                                                                },
+                                                                {
+                                                                    "sig":  "public.unblock_counterparty(p_counterparty_public_id text)",
+                                                                    "owner":  "supabase_admin",
+                                                                    "exec_anon":  false,
+                                                                    "proconfig":  [
+                                                                                      "search_path=pg_catalog, public, extensions"
+                                                                                  ],
+                                                                    "prosecdef":  true,
+                                                                    "exec_public":  false,
+                                                                    "exec_service_role":  true,
+                                                                    "exec_authenticated":  true
+                                                                }
+                                                            ],
+                                    "key_triggers":  [
+                                                         {
+                                                             "tgname":  "trg_audit_logs_immutable_row",
+                                                             "fn_name":  "prevent_audit_log_mutation",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "audit_logs",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_audit_logs_immutable_truncate",
+                                                             "fn_name":  "prevent_audit_log_mutation",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "audit_logs",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_conversations_updated_at",
+                                                             "fn_name":  "set_updated_at",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "conversations",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_dispute_assignment_history_immutable_row",
+                                                             "fn_name":  "prevent_dispute_assignment_history_mutation",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "dispute_assignment_history",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_dispute_assignment_history_immutable_truncate",
+                                                             "fn_name":  "prevent_dispute_assignment_history_mutation",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "dispute_assignment_history",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_messages_before_update_guard",
+                                                             "fn_name":  "_messages_before_update_guard",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "messages",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_user_blocks_revoke_location_shares",
+                                                             "fn_name":  "_on_user_block_inserted_revoke_location",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "user_blocks",
+                                                             "schema_name":  "public"
+                                                         },
+                                                         {
+                                                             "tgname":  "trg_user_reports_updated_at",
+                                                             "fn_name":  "set_updated_at",
+                                                             "tgenabled":  "O",
+                                                             "table_name":  "user_reports",
+                                                             "schema_name":  "public"
+                                                         }
+                                                     ],
+                                    "key_indexes":  [
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX conversations_allocation_id_key ON public.conversations USING btree (allocation_id)",
+                                                            "indexname":  "conversations_allocation_id_key",
+                                                            "tablename":  "conversations",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX conversations_pkey ON public.conversations USING btree (id)",
+                                                            "indexname":  "conversations_pkey",
+                                                            "tablename":  "conversations",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX idempotency_keys_pkey ON public.idempotency_keys USING btree (user_id, operation_name, idempotency_key)",
+                                                            "indexname":  "idempotency_keys_pkey",
+                                                            "tablename":  "idempotency_keys",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_idempotency_keys_expires_at ON public.idempotency_keys USING btree (expires_at)",
+                                                            "indexname":  "idx_idempotency_keys_expires_at",
+                                                            "tablename":  "idempotency_keys",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_messages_conv_created_asc ON public.messages USING btree (conversation_id, created_at, id)",
+                                                            "indexname":  "idx_messages_conv_created_asc",
+                                                            "tablename":  "messages",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_messages_conversation_created ON public.messages USING btree (conversation_id, created_at DESC)",
+                                                            "indexname":  "idx_messages_conversation_created",
+                                                            "tablename":  "messages",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX messages_pkey ON public.messages USING btree (id)",
+                                                            "indexname":  "messages_pkey",
+                                                            "tablename":  "messages",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX uq_messages_idempotent ON public.messages USING btree (conversation_id, sender_user_id, client_message_id)",
+                                                            "indexname":  "uq_messages_idempotent",
+                                                            "tablename":  "messages",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_user_blocks_blocked_blocker ON public.user_blocks USING btree (blocked_user_id, blocker_user_id)",
+                                                            "indexname":  "idx_user_blocks_blocked_blocker",
+                                                            "tablename":  "user_blocks",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX uq_user_blocks_pair ON public.user_blocks USING btree (blocker_user_id, blocked_user_id)",
+                                                            "indexname":  "uq_user_blocks_pair",
+                                                            "tablename":  "user_blocks",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX user_blocks_pkey ON public.user_blocks USING btree (id)",
+                                                            "indexname":  "user_blocks_pkey",
+                                                            "tablename":  "user_blocks",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_user_profiles_city_completed ON public.user_profiles USING btree (preferred_city) WHERE (profile_completed = true)",
+                                                            "indexname":  "idx_user_profiles_city_completed",
+                                                            "tablename":  "user_profiles",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_user_reports_allocation ON public.user_reports USING btree (allocation_id) WHERE (allocation_id IS NOT NULL)",
+                                                            "indexname":  "idx_user_reports_allocation",
+                                                            "tablename":  "user_reports",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_user_reports_conversation ON public.user_reports USING btree (conversation_id) WHERE (conversation_id IS NOT NULL)",
+                                                            "indexname":  "idx_user_reports_conversation",
+                                                            "tablename":  "user_reports",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_user_reports_reported_created ON public.user_reports USING btree (reported_user_id, created_at DESC)",
+                                                            "indexname":  "idx_user_reports_reported_created",
+                                                            "tablename":  "user_reports",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE INDEX idx_user_reports_status_created ON public.user_reports USING btree (status, created_at)",
+                                                            "indexname":  "idx_user_reports_status_created",
+                                                            "tablename":  "user_reports",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX uq_user_reports_open_interaction ON public.user_reports USING btree (reporter_user_id, reported_user_id, COALESCE(allocation_id, \u002700000000-0000-0000-0000-000000000000\u0027::uuid), COALESCE(conversation_id, \u002700000000-0000-0000-0000-000000000000\u0027::uuid)) WHERE (status = ANY (ARRAY[\u0027submitted\u0027::text, \u0027under_review\u0027::text]))",
+                                                            "indexname":  "uq_user_reports_open_interaction",
+                                                            "tablename":  "user_reports",
+                                                            "schemaname":  "public"
+                                                        },
+                                                        {
+                                                            "indexdef":  "CREATE UNIQUE INDEX user_reports_pkey ON public.user_reports USING btree (id)",
+                                                            "indexname":  "user_reports_pkey",
+                                                            "tablename":  "user_reports",
+                                                            "schemaname":  "public"
+                                                        }
+                                                    ]
+                                },
+    "sql_regression_suites":  [
+                                  {
+                                      "suite":  "verify_day3_conversations_and_chat.sql",
+                                      "started_at_utc":  "2026-12-23T15:13:57.7832253Z",
+                                      "finished_at_utc":  "2026-12-23T15:13:58.7963672Z",
+                                      "duration_ms":  1004.75,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 4 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage2_schema.sql",
+                                      "started_at_utc":  "2026-12-23T15:13:58.8626175Z",
+                                      "finished_at_utc":  "2026-12-23T15:13:59.6479590Z",
+                                      "duration_ms":  784.91,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_13_a_fixtures.sql",
+                                      "started_at_utc":  "2026-12-23T15:13:59.6489614Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:00.5474637Z",
+                                      "duration_ms":  898.01,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | ROLLBACK | DO",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_3_f_cld_03_blocked_pair.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:00.5474637Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:01.3333532Z",
+                                      "duration_ms":  786.1,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 3 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_35_hardening.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:01.3333532Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:01.9736552Z",
+                                      "duration_ms":  639.77,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 3 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_39_batch1.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:01.9736552Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:03.0290460Z",
+                                      "duration_ms":  1055.81,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 4 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_39_batch2_disputes.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:03.0300483Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:04.7553891Z",
+                                      "duration_ms":  1725.62,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 5 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_40_intent_idempotency.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:04.7559610Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:05.2793164Z",
+                                      "duration_ms":  523.46,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 3 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_42_idempotency_retention.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:05.2793164Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:06.3148923Z",
+                                      "duration_ms":  1035.42,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | RESET | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m1_moderator_hardening.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:06.3154681Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:07.1603695Z",
+                                      "duration_ms":  845.06,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 6 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m2_moderator_rpcs.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:07.1603695Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:07.8627097Z",
+                                      "duration_ms":  702.33,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 6 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m6_a_authorization_remediation.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:07.8633264Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:09.0015240Z",
+                                      "duration_ms":  1138.7,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m6_b_moderator_reassignment_and_recovery.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:09.0020950Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:09.9996239Z",
+                                      "duration_ms":  998.06,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m6_c_detail_truncation_metadata.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:10.0006205Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:10.9081940Z",
+                                      "duration_ms":  907.69,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_day6_7_block_and_report.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:10.9081940Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:11.5609727Z",
+                                      "duration_ms":  652.9,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 5 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_notification_permissions.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:11.5615387Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:11.8852150Z",
+                                      "duration_ms":  323.97,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 2 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_overdue_intent_fix.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:11.8852150Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:12.3011623Z",
+                                      "duration_ms":  415.59,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 1 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase1_identity.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:12.3016735Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:12.6696328Z",
+                                      "duration_ms":  368.13,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase2_intents.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:12.6696328Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:13.1198200Z",
+                                      "duration_ms":  450.1,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase3_discovery.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:13.1198200Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:13.6008538Z",
+                                      "duration_ms":  480.54,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase4_matching.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:13.6008538Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:14.0583865Z",
+                                      "duration_ms":  457.16,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "DO | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase5_lifecycle.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:14.0583865Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:14.6676474Z",
+                                      "duration_ms":  609.39,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 3 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase6_final.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:14.6676474Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:15.0853528Z",
+                                      "duration_ms":  417.76,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 2 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase7_exchange_session.sql",
+                                      "started_at_utc":  "2026-12-23T15:14:15.0853528Z",
+                                      "finished_at_utc":  "2026-12-23T15:14:16.0093987Z",
+                                      "duration_ms":  923.55,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "output_tail":  "INSERT 0 2 | DO | ROLLBACK",
+                                      "error_details":  null
+                                  }
+                              ],
+    "sql_regression_summary":  {
+                                   "total":  24,
+                                   "passed":  24,
+                                   "failed":  0,
+                                   "total_duration_ms":  18144.78
+                               },
+    "concurrency_verification":  {
+                                     "script":  "supabase/tests/verify_stage4_45_m6_b_concurrency.ps1",
+                                     "status":  "PASS",
+                                     "exit_code":  0,
+                                     "duration_ms":  18127.41,
+                                     "races_passed":  3
+                                 },
+    "http_and_aal2_verification":  {
+                                       "stage4_13_a_script":  {
+                                                                  "script":  "supabase/tests/verify_stage4_13_a_http_and_aal2.ps1",
+                                                                  "status":  "PASS",
+                                                                  "exit_code":  0,
+                                                                  "duration_ms":  6126.74,
+                                                                  "checks":  [
+                                                                                 "ANON-DENY (401/401)",
+                                                                                 "GOTRUE-TOTP (aal1+aal2)",
+                                                                                 "PG17-MOD-ELEVATE",
+                                                                                 "HTTP-DISCOVERY (200)",
+                                                                                 "PG17-PRIV-SEED",
+                                                                                 "HTTP-SCN-D-SHARES (200)",
+                                                                                 "HTTP-SCN-E-NEG (403/403/403, outsider 403/42501, empty/len2001 400/22023)",
+                                                                                 "HTTP-SCN-C-FCLD03 (dirBlk 403/403, legRep 403, is_blocked_pair 403)",
+                                                                                 "HTTP-SCN-C-UNBLOCK (dirDel 403, rpc 200)",
+                                                                                 "HTTP-SCN-B-E-POS (send 200, replay 200, conflict 409/23505, del 200)",
+                                                                                 "HTTP-SCN-A-DISPUTE (200/403)",
+                                                                                 "HTTP-SCN-F-AAL2 (aal1 403/42501, m1 claim/detail/resolve 200, m2 cross-mod 403)"
+                                                                             ]
+                                                              },
+                                       "postgrest_trust_rpc_and_security_probes":  {
+                                                                                       "status":  "PASS",
+                                                                                       "sec_db_01":  {
+                                                                                                         "get_user_blocks":  {
+                                                                                                                                 "code":  "42501",
+                                                                                                                                 "status":  403
+                                                                                                                             },
+                                                                                                         "post_user_blocks":  {
+                                                                                                                                  "code":  "42501",
+                                                                                                                                  "status":  403
+                                                                                                                              },
+                                                                                                         "get_messages":  {
+                                                                                                                              "code":  "42501",
+                                                                                                                              "status":  403
+                                                                                                                          },
+                                                                                                         "legacy_submit_user_report":  {
+                                                                                                                                           "code":  "42501",
+                                                                                                                                           "status":  403
+                                                                                                                                       }
+                                                                                                     },
+                                                                                       "sec_db_02":  {
+                                                                                                         "block_nonexistent_valid_format":  {
+                                                                                                                                                "status":  500,
+                                                                                                                                                "code":  "55000",
+                                                                                                                                                "message":  "COUNTERPARTY_UNAVAILABLE: Counterparty is not available"
+                                                                                                                                            },
+                                                                                                         "block_inactive_valid_format":  {
+                                                                                                                                             "status":  500,
+                                                                                                                                             "code":  "55000",
+                                                                                                                                             "message":  "COUNTERPARTY_UNAVAILABLE: Counterparty is not available"
+                                                                                                                                         },
+                                                                                                         "report_nonexistent_valid_format":  {
+                                                                                                                                                 "status":  403,
+                                                                                                                                                 "code":  "42501",
+                                                                                                                                                 "message":  "INVALID_ALLOCATION_REF: Reporter and reported user are not participants in allocation"
+                                                                                                                                             },
+                                                                                                         "report_nonparticipant_valid_format":  {
+                                                                                                                                                    "status":  403,
+                                                                                                                                                    "code":  "42501",
+                                                                                                                                                    "message":  "INVALID_ALLOCATION_REF: Reporter and reported user are not participants in allocation"
+                                                                                                                                                }
+                                                                                                     },
+                                                                                       "sec_db_03_idempotency":  {
+                                                                                                                     "block_create_status":  200,
+                                                                                                                     "block_replay_status":  200,
+                                                                                                                     "block_id_stable":  true,
+                                                                                                                     "block_key_conflict_status":  409,
+                                                                                                                     "block_key_conflict_code":  "23505"
+                                                                                                                 },
+                                                                                       "trust_rpcs":  {
+                                                                                                          "block_counterparty_status":  200,
+                                                                                                          "get_my_blocked_users_blocker_status":  200,
+                                                                                                          "get_my_blocked_users_blocker_count":  1,
+                                                                                                          "get_my_blocked_users_blocked_peer_count":  0,
+                                                                                                          "submit_counterparty_report_status":  200,
+                                                                                                          "get_my_submitted_reports_reporter_status":  200,
+                                                                                                          "get_my_submitted_reports_reporter_count":  1,
+                                                                                                          "get_my_submitted_reports_reported_peer_count":  0,
+                                                                                                          "unblock_counterparty_status":  200,
+                                                                                                          "caller_only_flag_blocker":  true,
+                                                                                                          "caller_only_flag_peer":  false
+                                                                                                      }
+                                                                                   },
+                                       "not_verified_kong_scripts":  [
+                                                                         {
+                                                                             "script":  "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+                                                                             "status":  "NOT VERIFIED",
+                                                                             "reason":  "Requires Kong gateway (http://kong:8000) + anon key; not provisioned in Phase 2 minimal PG/GoTrue/PostgREST stack."
+                                                                         },
+                                                                         {
+                                                                             "script":  "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1",
+                                                                             "status":  "NOT VERIFIED",
+                                                                             "reason":  "Requires Kong gateway (http://kong:8000) + anon key; not provisioned in Phase 2 minimal PG/GoTrue/PostgREST stack."
+                                                                         }
+                                                                     ]
+                                   },
+    "cleanup":  {
+                    "removed_containers":  [
+                                               "lex_prestg_p2_gotrue",
+                                               "lex_prestg_p2_node",
+                                               "lex_prestg_p2_pg17",
+                                               "lex_prestg_p2_postgrest"
+                                           ],
+                    "removed_volumes":  [
+                                            "lex_prestg_p2_pgvol"
+                                        ],
+                    "removed_networks":  [
+                                             "lex_prestg_p2_net"
+                                         ],
+                    "remaining_disposable_containers":  0,
+                    "remaining_disposable_volumes":  0,
+                    "remaining_disposable_networks":  0
+                },
+    "protected_environments_untouched":  {
+                                             "local_supabase_db":  "supabase_db_local_exchange (PG 15.20, untouched)",
+                                             "supabase_cloud_project":  "odfnltinkpjwsafvjbon (untouched, no cloud commands executed)",
+                                             "native_windows_postgres":  "PostgreSQL 18.4 (untouched)",
+                                             "git_head_unchanged":  "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495"
+                                         },
+    "verdict":  "PASS — READY FOR LIVE STAGING INTEGRATION"
+}

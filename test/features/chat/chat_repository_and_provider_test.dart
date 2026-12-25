@@ -494,5 +494,96 @@ void main() {
         expect(chatRepo.unsubscribeCalls, greaterThanOrEqualTo(1));
       },
     );
+
+    test(
+      'conversation UPDATE realtime signal refetches and masks peer soft-deleted message',
+      () async {
+        final authRepo = FakeAuthRepository(
+          initialSession: createTestSession(),
+        );
+        final identityRepo = FakeIdentityRepository(
+          initialIdentity: FakeIdentityRepository.createDefaultIdentity(
+            profileCompleted: true,
+          ),
+        );
+        final chatRepo = FakeChatRepository(
+          initialConversations: [
+            FakeChatRepository.sampleConversation(
+              id: 'conv-rt-1',
+              allocationId: 'alloc-rt-1',
+              unreadCount: 0,
+            ),
+          ],
+          initialMessages: {
+            'conv-rt-1': [
+              ChatMessage(
+                id: 'msg-peer-1',
+                conversationId: 'conv-rt-1',
+                senderPublicId: 'LEX-888BBB',
+                isMine: false,
+                bodyText: 'Before delete',
+                clientMessageId: 'peer-del-1',
+                createdAt: DateTime.utc(2026, 12, 20, 10, 5),
+              ),
+            ],
+          },
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepo),
+            identityRepositoryProvider.overrideWithValue(identityRepo),
+            chatRepositoryProvider.overrideWithValue(chatRepo),
+          ],
+        );
+        addTearDown(() async {
+          container.dispose();
+          await authRepo.dispose();
+        });
+
+        final subInbox = container.listen(
+          conversationsProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        final subThread = container.listen(
+          chatThreadProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        addTearDown(() {
+          subInbox.close();
+          subThread.close();
+        });
+
+        container.read(identityProvider);
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        await container
+            .read(chatThreadProvider.notifier)
+            .openByConversationId('conv-rt-1');
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          container.read(chatThreadProvider).messages.single.bodyText,
+          'Before delete',
+        );
+
+        // Simulate server-side soft delete by peer + conversations.updated_at Realtime signal
+        chatRepo._messages['conv-rt-1']![0] = chatRepo
+            ._messages['conv-rt-1']![0]
+            .copyWith(
+              clearBodyText: true,
+              deletedAt: DateTime.utc(2026, 12, 20, 10, 6),
+            );
+        chatRepo.setConversationStatus('conv-rt-1', ConversationStatus.active);
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        final refreshed = container.read(chatThreadProvider).messages.single;
+        expect(refreshed.isDeleted, isTrue);
+        expect(refreshed.bodyText, isNull);
+      },
+    );
   });
 }

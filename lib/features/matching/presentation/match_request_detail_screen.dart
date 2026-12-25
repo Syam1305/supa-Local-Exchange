@@ -9,6 +9,9 @@ import '../../../core/widgets/lex_button.dart';
 import '../../../core/widgets/lex_state_views.dart';
 import '../../../core/widgets/non_custodial_banner.dart';
 import '../../intents/presentation/widgets/intent_status_badge.dart';
+import '../../trust/presentation/trust_provider.dart';
+import '../../trust/presentation/widgets/block_counterparty_dialog.dart';
+import '../../trust/presentation/widgets/submit_report_sheet.dart';
 import '../domain/location_proposal.dart';
 import '../domain/match_request.dart';
 import 'matches_provider.dart';
@@ -219,6 +222,72 @@ class MatchRequestDetailScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _handleBlockToggle(
+    BuildContext context,
+    WidgetRef ref,
+    MatchRequestRecord record,
+  ) async {
+    if (record.isCounterpartyBlockedByMe) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Unblock User?'),
+          content: Text(
+            'Unblock ${record.counterpartyDisplayName} (${record.counterpartyPublicId}) to allow matching and messaging again?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Unblock'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      final res = await ref
+          .read(blockedUsersProvider.notifier)
+          .unblockCounterparty(
+            counterpartyPublicId: record.counterpartyPublicId,
+          );
+      if (!context.mounted) return;
+      final msg = res != null
+          ? 'Unblocked ${record.counterpartyPublicId}.'
+          : (ref.read(blockedUsersProvider).actionErrorMessage ??
+                'Could not unblock user right now.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      return;
+    }
+
+    final blocked = await showBlockCounterpartyDialog(
+      context: context,
+      counterpartyPublicId: record.counterpartyPublicId,
+      counterpartyDisplayName: record.counterpartyDisplayName,
+    );
+    if (blocked != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Blocked ${blocked.blockedPublicId}.')),
+      );
+    }
+  }
+
+  Future<void> _openReportSheet(
+    BuildContext context,
+    MatchRequestRecord record,
+    MatchAllocationSummary allocation,
+  ) async {
+    await showSubmitReportSheet(
+      context: context,
+      reportedPublicId: record.counterpartyPublicId,
+      counterpartyDisplayName: record.counterpartyDisplayName,
+      allocationId: allocation.id,
+      conversationId: allocation.conversation?.id,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(matchesProvider);
@@ -264,6 +333,47 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                 : () => ref.read(matchesProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh_rounded),
           ),
+          PopupMenuButton<String>(
+            tooltip: 'Safety Options',
+            onSelected: (value) {
+              if (value == 'toggle_block') {
+                _handleBlockToggle(context, ref, record);
+              } else if (value == 'report' && allocation != null) {
+                _openReportSheet(context, record, allocation);
+              }
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem<String>(
+                value: 'toggle_block',
+                child: Row(
+                  children: [
+                    Icon(
+                      record.isCounterpartyBlockedByMe
+                          ? Icons.lock_open_rounded
+                          : Icons.block_outlined,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      record.isCounterpartyBlockedByMe
+                          ? 'Unblock User'
+                          : 'Block User',
+                    ),
+                  ],
+                ),
+              ),
+              if (allocation != null)
+                const PopupMenuItem<String>(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag_outlined),
+                      SizedBox(width: AppSpacing.sm),
+                      Text('Report User'),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
       body: SafeArea(
@@ -276,6 +386,31 @@ class MatchRequestDetailScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const NonCustodialBanner(compact: true),
+                if (record.isCounterpartyBlockedByMe) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'You blocked this user. Accepting matches, proposing meeting venues, and confirming completion are disabled while blocked. You can still decline, withdraw, cancel, or open a dispute.',
+                          style: textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        TextButton(
+                          onPressed: () =>
+                              _handleBlockToggle(context, ref, record),
+                          child: const Text('Unblock User'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 Card(
                   child: Padding(
@@ -469,6 +604,7 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                     allocation: allocation,
                     nowUtc: nowUtc,
                     isSubmitting: state.isSubmitting,
+                    isBlockedByMe: record.isCounterpartyBlockedByMe,
                     onProposeMeeting: () =>
                         _openProposeMeetingSheet(context, record, allocation),
                     onRespondProposal: (proposal, action) =>
@@ -486,6 +622,7 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                       allocation: allocation,
                       nowUtc: nowUtc,
                       isSubmitting: state.isSubmitting,
+                      isBlockedByMe: record.isCounterpartyBlockedByMe,
                       onConfirmCompletion: () =>
                           _confirmCompletion(context, ref, record, allocation),
                     ),
@@ -522,13 +659,15 @@ class MatchRequestDetailScreen extends ConsumerWidget {
                 ],
                 const SizedBox(height: AppSpacing.md),
                 if (record.canRespond) ...[
-                  LexPrimaryButton(
-                    label: 'Accept Match Request',
-                    icon: Icons.check_circle_outline_rounded,
-                    isLoading: state.isSubmitting,
-                    onPressed: () => _confirmAccept(context, ref, record),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
+                  if (!record.isCounterpartyBlockedByMe) ...[
+                    LexPrimaryButton(
+                      label: 'Accept Match Request',
+                      icon: Icons.check_circle_outline_rounded,
+                      isLoading: state.isSubmitting,
+                      onPressed: () => _confirmAccept(context, ref, record),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   LexSecondaryButton(
                     label: 'Decline Request',
                     icon: Icons.close_rounded,
@@ -705,6 +844,7 @@ class _ExchangeSessionSection extends StatelessWidget {
     required this.allocation,
     required this.nowUtc,
     required this.isSubmitting,
+    required this.isBlockedByMe,
     required this.onProposeMeeting,
     required this.onRespondProposal,
   });
@@ -713,6 +853,7 @@ class _ExchangeSessionSection extends StatelessWidget {
   final MatchAllocationSummary allocation;
   final DateTime nowUtc;
   final bool isSubmitting;
+  final bool isBlockedByMe;
   final VoidCallback onProposeMeeting;
   final void Function(LocationProposal proposal, MeetingProposalAction action)
   onRespondProposal;
@@ -799,34 +940,35 @@ class _ExchangeSessionSection extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 if (pendingProposal.canRespondAsReceiver) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LexPrimaryButton(
-                          label: 'Approve Venue',
-                          icon: Icons.check_rounded,
-                          isLoading: isSubmitting,
-                          onPressed: () => onRespondProposal(
-                            pendingProposal,
-                            MeetingProposalAction.approve,
+                  if (!isBlockedByMe)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: LexPrimaryButton(
+                            label: 'Approve Venue',
+                            icon: Icons.check_rounded,
+                            isLoading: isSubmitting,
+                            onPressed: () => onRespondProposal(
+                              pendingProposal,
+                              MeetingProposalAction.approve,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: LexSecondaryButton(
-                          label: 'Reject',
-                          icon: Icons.close_rounded,
-                          onPressed: isSubmitting
-                              ? null
-                              : () => onRespondProposal(
-                                  pendingProposal,
-                                  MeetingProposalAction.reject,
-                                ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: LexSecondaryButton(
+                            label: 'Reject',
+                            icon: Icons.close_rounded,
+                            onPressed: isSubmitting
+                                ? null
+                                : () => onRespondProposal(
+                                    pendingProposal,
+                                    MeetingProposalAction.reject,
+                                  ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ] else if (pendingProposal.canWithdrawAsProposer) ...[
                   Text(
                     'Waiting for ${record.counterpartyPublicId} to approve or reject this venue.',
@@ -844,7 +986,8 @@ class _ExchangeSessionSection extends StatelessWidget {
                           ),
                   ),
                 ],
-              ] else if (allocation.canProposeMeetingAt(nowUtc)) ...[
+              ] else if (allocation.canProposeMeetingAt(nowUtc) &&
+                  !isBlockedByMe) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'No public venue has been proposed yet. Propose a safe, well-lit public landmark.',
@@ -966,6 +1109,7 @@ class _DualConfirmationSection extends StatelessWidget {
     required this.allocation,
     required this.nowUtc,
     required this.isSubmitting,
+    required this.isBlockedByMe,
     required this.onConfirmCompletion,
   });
 
@@ -973,6 +1117,7 @@ class _DualConfirmationSection extends StatelessWidget {
   final MatchAllocationSummary allocation;
   final DateTime nowUtc;
   final bool isSubmitting;
+  final bool isBlockedByMe;
   final VoidCallback onConfirmCompletion;
 
   @override
@@ -1076,7 +1221,7 @@ class _DualConfirmationSection extends StatelessWidget {
                 ),
               ),
             ],
-            if (canConfirm) ...[
+            if (canConfirm && !isBlockedByMe) ...[
               const SizedBox(height: AppSpacing.md),
               LexPrimaryButton(
                 label: 'Confirm Exchange Completed',

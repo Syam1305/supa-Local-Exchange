@@ -91,7 +91,7 @@ class ChatThreadState {
   final String? errorMessage;
   final String? composerErrorMessage;
 
-  bool get canSendMessages => conversation?.isActive ?? false;
+  bool get canSendMessages => conversation?.canSendMessage ?? false;
 
   ChatThreadState copyWith({
     String? activeConversationId,

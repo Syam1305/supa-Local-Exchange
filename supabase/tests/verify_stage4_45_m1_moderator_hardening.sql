@@ -353,12 +353,18 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
-    -- Before claim, Mod A cannot read disputed conversation messages or location_proposals!
+    -- Before claim, Mod A cannot read disputed conversation messages via direct SELECT or RPC (nor location_proposals)!
     PERFORM set_config('request.jwt.claim.sub', 'eeee3333-3333-4333-8333-333333333333', true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv_disp;
-    IF v_cnt <> 0 THEN
-        RAISE EXCEPTION 'M1-C failed: unclaimed moderator saw % disputed messages', v_cnt;
-    END IF;
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id = v_conv_disp;
+        RAISE EXCEPTION 'M1-C failed: unclaimed moderator had direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.get_moderator_dispute_detail(v_dispute_id);
+        RAISE EXCEPTION 'M1-C failed: unclaimed moderator accessed get_moderator_dispute_detail';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     SELECT count(*) INTO v_cnt FROM public.location_proposals WHERE exchange_session_id = v_sess_disp;
     IF v_cnt <> 0 THEN
         RAISE EXCEPTION 'M1-D failed: unclaimed moderator saw % location_proposals', v_cnt;
@@ -402,28 +408,41 @@ BEGIN
     END;
 
     -- ========================================================================
-    -- M1-C Part 2 & M1-D: Scoped Message, Location, and Auth UID Isolation
+    -- M1-C Part 2 & M1-D: Scoped Message (RPC-Only), Location, and Auth UID Isolation
     -- ========================================================================
-    -- Unassigned Mod B (active, aal2) sees 0 messages (even disputed) and 0 location proposals
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id IN (v_conv_disp, v_conv_unrel);
-    IF v_cnt <> 0 THEN
-        RAISE EXCEPTION 'M1-C failed: unassigned Mod B saw % messages', v_cnt;
-    END IF;
+    -- Unassigned Mod B (active, aal2) is denied direct SELECT on messages, denied detail RPC, and sees 0 location proposals
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id IN (v_conv_disp, v_conv_unrel);
+        RAISE EXCEPTION 'M1-C failed: unassigned Mod B had direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.get_moderator_dispute_detail(v_dispute_id);
+        RAISE EXCEPTION 'M1-C failed: unassigned Mod B accessed detail RPC';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     SELECT count(*) INTO v_cnt FROM public.location_proposals WHERE id IN (v_prop_disp, v_prop_unrel);
     IF v_cnt <> 0 THEN
         RAISE EXCEPTION 'M1-D failed: unassigned Mod B saw % location proposals', v_cnt;
     END IF;
 
-    -- Assigned Mod A (active, aal2) sees ONLY disputed messages (1) & ONLY disputed location proposal (1), ZERO unrelated!
+    -- Assigned Mod A (active, aal2) is denied direct SELECT on messages (RPC-only), reads ONLY disputed messages via detail RPC & ONLY disputed location proposal (1)
     PERFORM set_config('request.jwt.claim.sub', 'eeee3333-3333-4333-8333-333333333333', true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv_disp;
-    IF v_cnt <> 1 THEN
-        RAISE EXCEPTION 'M1-C failed: assigned Mod A expected 1 disputed message, saw %', v_cnt;
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id = v_conv_disp;
+        RAISE EXCEPTION 'M1-C failed: assigned Mod A retained direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    v_res := public.get_moderator_dispute_detail(v_dispute_id);
+    IF jsonb_array_length(v_res->'messages') <> 1
+       OR (v_res->'messages'->0->>'body_text') <> 'At Metro Exit B waiting with cash.' THEN
+        RAISE EXCEPTION 'M1-C failed: assigned Mod A detail RPC message mismatch %', v_res->'messages';
     END IF;
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv_unrel;
-    IF v_cnt <> 0 THEN
-        RAISE EXCEPTION 'M1-C failed: assigned Mod A saw % unrelated messages', v_cnt;
-    END IF;
+    BEGIN
+        PERFORM public.get_conversation_messages(v_conv_unrel, NULL, 50);
+        RAISE EXCEPTION 'M1-C failed: Mod A accessed unrelated conversation RPC';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     SELECT count(*) INTO v_cnt FROM public.location_proposals WHERE id = v_prop_disp;
     IF v_cnt <> 1 THEN
         RAISE EXCEPTION 'M1-D failed: assigned Mod A expected 1 disputed proposal, saw %', v_cnt;
@@ -433,19 +452,25 @@ BEGIN
         RAISE EXCEPTION 'M1-D failed: assigned Mod A enumerated % unrelated location proposals', v_cnt;
     END IF;
 
-    -- Assigned Mod A with aal1 loses access to disputed messages immediately
+    -- Assigned Mod A with aal1 loses access to disputed detail RPC immediately
     PERFORM set_config('request.jwt.claim.aal', 'aal1', true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id = v_conv_disp;
-    IF v_cnt <> 0 THEN
-        RAISE EXCEPTION 'M1-C failed: aal1 Mod A retained disputed message access';
-    END IF;
+    BEGIN
+        PERFORM public.get_moderator_dispute_detail(v_dispute_id);
+        RAISE EXCEPTION 'M1-C failed: aal1 Mod A retained disputed detail access';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     PERFORM set_config('request.jwt.claim.aal', 'aal2', true);
 
-    -- Mod A cannot insert into disputed messages (read-only / non-participant)
+    -- Mod A cannot insert into disputed messages (direct or via send_exchange_message RPC)
     BEGIN
         INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
         VALUES (v_conv_disp, v_mod_a, 'Moderator trying to write message', gen_random_uuid());
         RAISE EXCEPTION 'M1-C failed: moderator inserted message into disputed chat';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.send_exchange_message(v_conv_disp, 'Moderator trying RPC write', gen_random_uuid());
+        RAISE EXCEPTION 'M1-C failed: moderator wrote message via RPC into disputed chat';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
@@ -464,12 +489,17 @@ BEGIN
         RAISE EXCEPTION 'M1-D failed: admin read % other platform_users/auth_user_id rows via RLS', v_cnt;
     END IF;
 
-    -- Participants U1 retain access to both their conversations
+    -- Participants U1 retain access to both their conversations via get_conversation_messages RPC (direct SELECT stays denied)
     PERFORM set_config('request.jwt.claim.aal', 'aal1', true);
     PERFORM set_config('request.jwt.claim.sub', 'eeee1111-1111-4111-8111-111111111111', true);
-    SELECT count(*) INTO v_cnt FROM public.messages WHERE conversation_id IN (v_conv_disp, v_conv_unrel);
-    IF v_cnt <> 2 THEN
-        RAISE EXCEPTION 'M1-C failed: participant lost normal message visibility (saw %)', v_cnt;
+    BEGIN
+        PERFORM count(*) FROM public.messages WHERE conversation_id IN (v_conv_disp, v_conv_unrel);
+        RAISE EXCEPTION 'M1-C failed: participant retained direct SELECT on public.messages';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    IF jsonb_array_length(public.get_conversation_messages(v_conv_disp, NULL, 50)->'messages') <> 1
+       OR jsonb_array_length(public.get_conversation_messages(v_conv_unrel, NULL, 50)->'messages') <> 1 THEN
+        RAISE EXCEPTION 'M1-C failed: participant lost normal message visibility via RPC';
     END IF;
 
     -- ========================================================================

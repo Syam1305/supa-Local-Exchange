@@ -12,6 +12,7 @@ import '../../intents/domain/liquidity_intent.dart';
 import '../../intents/domain/locality_presets.dart';
 import '../../intents/presentation/intents_provider.dart';
 import '../../intents/presentation/widgets/intent_status_badge.dart';
+import '../../trust/presentation/widgets/block_counterparty_dialog.dart';
 import '../domain/compatible_intent_match.dart';
 import '../domain/discovery_state.dart';
 import 'discovery_provider.dart';
@@ -514,6 +515,37 @@ class _CandidateCard extends StatelessWidget {
                   ),
                 ),
                 IntentStatusBadge(status: candidate.status),
+                PopupMenuButton<String>(
+                  tooltip: 'Safety Options',
+                  onSelected: (value) async {
+                    if (value != 'block') return;
+                    final blocked = await showBlockCounterpartyDialog(
+                      context: context,
+                      counterpartyPublicId: candidate.counterpartyPublicId,
+                      counterpartyDisplayName:
+                          candidate.counterpartyDisplayName,
+                    );
+                    if (blocked != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Blocked ${blocked.blockedPublicId}.'),
+                        ),
+                      );
+                    }
+                  },
+                  itemBuilder: (ctx) => const [
+                    PopupMenuItem<String>(
+                      value: 'block',
+                      child: Row(
+                        children: [
+                          Icon(Icons.block_outlined),
+                          SizedBox(width: AppSpacing.sm),
+                          Text('Block User'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),

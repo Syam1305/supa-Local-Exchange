@@ -1,0 +1,118 @@
+{
+  "phase": "Stage 4 Phase 4.2 — Self-Service Account Deletion & Anonymization",
+  "closure_target": "CLS-02 (Part 1)",
+  "requirement_id": "S4-REQ-03",
+  "date_utc": "2026-12-24",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+  "verdict": "PASS — CLS-02 PART 1 CLOSED",
+  "scope_notes": {
+    "cls_02_part_2_admin_triage": "not_included_separate_phase",
+    "legal_compliance": "pending_formal_indian_dpdp_privacy_counsel_review",
+    "deno_handler_test_cli": "not_run_standalone_in_edge_runtime_v1_80_0_covered_via_live_edge_runtime_e2e_and_sql_flutter_recovery_tests",
+    "live_android_apk_staging_walkthrough": "deferred_to_staging_promotion_of_migration_37_and_edge_function"
+  },
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "local_protected_supabase_db_local_exchange": {
+      "status": "untouched",
+      "observed_schema_migrations_count": 29
+    },
+    "native_windows_postgresql_18_4": "untouched"
+  },
+  "artifacts": {
+    "design_doc": {
+      "path": "docs/stage4/stage4_phase4_2_deletion_lifecycle_and_retention_design.md"
+    },
+    "migration_37": {
+      "path": "supabase/migrations/20261224140000_phase4_2_account_deletion_anonymization.sql",
+      "sha256": "418E8DC5B3C390A73B713355CD9B9247F6C1325130357F197726C69A940A0791",
+      "rpcs": [
+        "public.get_my_account_deletion_status()",
+        "public.request_account_deletion(TEXT, TEXT, UUID)",
+        "public.cancel_my_account_deletion_request()",
+        "public.complete_account_deletion_auth_cleanup(UUID, BOOLEAN, TEXT)",
+        "public.process_pending_account_deletion(UUID)"
+      ]
+    },
+    "sql_security_suite": {
+      "path": "supabase/tests/verify_stage4_phase4_2_account_deletion.sql",
+      "sha256": "17197D6D76C623F4FC5E532DCD37824AF8EAB2F4CBF6C52B841FE68350E6EB1E"
+    },
+    "edge_function": {
+      "index_ts": {
+        "path": "supabase/functions/request-account-deletion/index.ts",
+        "sha256": "C411580D8D62001C2270F44D72430F4B8908961583174897B1FC8C27B6F30A45"
+      },
+      "handler_ts": {
+        "path": "supabase/functions/request-account-deletion/handler.ts",
+        "sha256": "883141307FE37176161DC2EB3C3CD52AC72513AA737CBD684074054D4E145A76"
+      },
+      "handler_test_ts": {
+        "path": "supabase/functions/request-account-deletion/handler_test.ts",
+        "sha256": "32E0FC1D993B3F6C8D199A6F3D200EDDF87CD0170D772514B45247A978A5A5EC"
+      }
+    },
+    "flutter_files": [
+      "lib/features/identity/domain/account_deletion_state.dart",
+      "lib/features/identity/data/account_deletion_repository.dart",
+      "lib/features/identity/presentation/account_deletion_provider.dart",
+      "lib/features/identity/presentation/delete_account_screen.dart",
+      "lib/app/router/route_names.dart",
+      "lib/app/router/app_router.dart",
+      "lib/features/identity/data/identity_repository.dart",
+      "lib/features/identity/presentation/identity_setup_screen.dart",
+      "lib/features/settings/presentation/settings_placeholder_screen.dart",
+      "test/features/identity/account_deletion_test.dart"
+    ]
+  },
+  "checks": {
+    "fresh_disposable_pg17_migrations": {
+      "passed": 37,
+      "total": 37,
+      "unpinned_security_definer": 0,
+      "rls_disabled_public_tables": 0,
+      "temp_containers_remaining": 0,
+      "status": "PASS"
+    },
+    "fresh_disposable_pg17_sql_suites": {
+      "passed": 26,
+      "total": 26,
+      "status": "PASS"
+    },
+    "concurrency_race_test": {
+      "parallel_connections": 2,
+      "resulting_rows": 1,
+      "status": "PASS"
+    },
+    "edge_function_live_e2e_disposable": {
+      "runtime": "edge-runtime:v1.80.0",
+      "checks": [
+        "stale_reauth_rejected_403_reauthentication_required",
+        "fresh_otp_deletion_http_200_completed_auth_deleted_true",
+        "auth_users_row_hard_deleted_count_0",
+        "platform_users_deleted_and_auth_user_id_null",
+        "user_profiles_anonymized_Deleted_User",
+        "account_deletion_requests_completed_snapshot_null",
+        "stale_jwt_rejected_401"
+      ],
+      "status": "PASS"
+    },
+    "flutter_static_and_unit_tests": {
+      "dart_format_check": "148 files (0 changed)",
+      "flutter_analyze": "No issues found",
+      "flutter_test_focused_account_deletion": {
+        "passed": 5,
+        "total": 5,
+        "status": "PASS"
+      },
+      "flutter_test_full_sequential": {
+        "passed": 211,
+        "total": 211,
+        "command": "flutter test --no-pub -j 1 -r compact --timeout 30s",
+        "status": "PASS"
+      },
+      "git_diff_check_lib_supabase": "exit_code_0"
+    }
+  }
+}

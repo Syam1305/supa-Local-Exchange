@@ -194,6 +194,12 @@ class ProfilePlaceholderScreen extends ConsumerWidget {
                   onPressed: () => context.push(RouteNames.profileEditPath),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                LexSecondaryButton(
+                  label: 'Blocked Users',
+                  icon: Icons.block_outlined,
+                  onPressed: () => context.push(RouteNames.blockedUsersPath),
+                ),
+                const SizedBox(height: AppSpacing.sm),
               ],
               LexSecondaryButton(
                 label: authState.isBusy ? 'Signing Out...' : 'Sign Out',

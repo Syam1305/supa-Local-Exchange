@@ -1,0 +1,205 @@
+{
+  "phase": "Stage 4 Pre-Staging Verification - Phase 3C: Flutter Live Integration Verification",
+  "date_utc": "2026-12-23",
+  "completed_utc": "2026-12-24T05:27:00Z",
+  "workspace": {
+    "path": "C:\\Projects\\LocalExchange",
+    "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+    "source_files_modified": false,
+    "migrations_modified": false,
+    "staging_env_file": "env.staging.local.json",
+    "staging_env_gitignored": true,
+    "staging_url": "http://127.0.0.1:54421",
+    "staging_app_env": "development",
+    "staging_role": "anon",
+    "service_role_key_in_flutter_config": false
+  },
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "UNTOUCHED",
+    "protected_local_db_supabase_db_local_exchange": "UNTOUCHED",
+    "native_windows_postgresql_18_4": "UNTOUCHED",
+    "staging_infrastructure_lex_stg_p3": "NOT_RESET_OR_PRUNED"
+  },
+  "environment_and_constraints": {
+    "primary_android_emulator": "emulator-5554 (AVD: Pixel_7, adb reverse tcp:54421 tcp:54421)",
+    "second_simultaneous_emulator": "BLOCKED (Host RAM 15.43 GB with ~1.22 GB free under Docker WSL2 + Pixel_7 caused Pixel_9a, Pixel_3a, and Small_Phone secondary boot attempts to stay offline or hang in WHPX/SwiftShader)",
+    "docker_state_after_host_restart": "Following a host/server restart between runs, Docker Desktop daemon was offline in non-interactive session; all live Flutter-to-Docker staging checks reported PASS/FAIL/BLOCKED below were executed prior to the restart against healthy lex_stg_p3_* containers"
+  },
+  "section_summary": {
+    "preflight": "PASS",
+    "startup_and_bootstrap": "PASS",
+    "authentication": "PASS",
+    "profile_and_identity": "PASS",
+    "matching_and_exchange_lifecycle": "READY_WITH_GAPS",
+    "chat_and_realtime": "PASS",
+    "trust_and_safety": "FAIL",
+    "location_and_privacy": "PASS",
+    "moderator_and_mfa": "BLOCKED",
+    "automated_tests_and_static_checks": "PASS"
+  },
+  "checks": [
+    {
+      "id": "P3C-PRE-01",
+      "section": "2. Preflight",
+      "name": "Git HEAD, Staging Containers, Kong Health, DB Schema, Gitignore Env",
+      "status": "PASS",
+      "evidence": "HEAD d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495; 6 lex_stg_p3_* containers running; /auth/v1/health=200; /rest/v1/rpc/health_ping=200 (postgis_available=true); 26 public tables, 5 LEX-STG* identities; env.staging.local.json gitignored via *.local.json, anon role, loopback http://127.0.0.1:54421"
+    },
+    {
+      "id": "P3C-APP-01",
+      "section": "3. Startup",
+      "name": "Staging Debug APK Build & Primary Emulator Startup (Pixel_7)",
+      "status": "PASS",
+      "evidence": "flutter build apk --debug --dart-define-from-file=env.staging.local.json exited 0; launched on emulator-5554 with adb reverse tcp:54421 tcp:54421; logcat confirmed Supabase init completed and Development mode; Backend Diagnostics opened cleanly; zero secrets logged"
+    },
+    {
+      "id": "P3C-APP-02",
+      "section": "3. Startup",
+      "name": "Second Simultaneous Android Emulator Launch",
+      "status": "BLOCKED",
+      "evidence": "Secondary AVDs (Pixel_9a, Pixel_3a, Small_Phone) failed/hung booting due to host RAM (~1.22 GB free) and WHPX/SwiftShader thread hangs; User B interactions were verified against live GoTrue/PostgREST/Realtime staging services via Python HTTP client"
+    },
+    {
+      "id": "P3C-AUTH-01",
+      "section": "4. Authentication",
+      "name": "Masked Phone, Invalid OTP Rejection, User A OTP Sign-In, Persistence, Sign-Out",
+      "status": "PASS",
+      "evidence": "OTP screen masked phone as ......9901; invalid OTP 000000 rejected (403 otp_expired -> neutral error text); User A (LEX-STGA22) authenticated via GOTRUE_SMS_TEST_OTP; am force-stop + relaunch restored active session automatically; Sign Out revoked server session and cleared local credentials"
+    },
+    {
+      "id": "P3C-AUTH-02",
+      "section": "4. Authentication",
+      "name": "Invalid / Malformed JWT Rejection on Staging Kong & Auth",
+      "status": "PASS",
+      "evidence": "POST /rest/v1/rpc/get_my_blocked_users with malformed Bearer JWT returned 401 PGRST301; GET /auth/v1/user with malformed Bearer JWT returned 403"
+    },
+    {
+      "id": "P3C-AUTH-03",
+      "section": "4. Authentication",
+      "name": "User B Live Sign-In on Second Android Emulator UI",
+      "status": "BLOCKED",
+      "evidence": "Blocked by secondary AVD boot failure; User B (+919999999902) GoTrue OTP verification and authenticated RPC/Realtime execution passed via staging API"
+    },
+    {
+      "id": "P3C-PROF-01",
+      "section": "5. Profile & Identity",
+      "name": "User A & Moderator M1 Profile Display and UUID Non-Disclosure",
+      "status": "PASS",
+      "evidence": "User A (LEX-STGA22) and Moderator M1 (LEX-STGM99) rendered public IDs, private phone notice, non-KYC disclaimer, bengaluru • English, New Member standing; no internal UUIDs shown"
+    },
+    {
+      "id": "P3C-PROF-02",
+      "section": "5. Profile & Identity",
+      "name": "Suspended User D Account Gating",
+      "status": "PASS",
+      "evidence": "User D (+919999999904) OTP sign-in routed to Account Not Active screen ('Your LocalExchange account is currently suspended or inactive.' + Sign Out); logcat recorded Identity provisioning failed (code: 42501 / account_suspended)"
+    },
+    {
+      "id": "P3C-MAT-01",
+      "section": "6. Matching & Lifecycle",
+      "name": "Matches Hub Allocations & MatchRequestDetailScreen (Blocked & Unblocked)",
+      "status": "PASS",
+      "evidence": "Allocations tab showed LEX-STGB33 ₹5,000 Indiranagar Match reserved; detail view showed Exchange Stage, Availability Hold, Propose Public Meeting Point sheet, and Safety Options; blocked state disabled acceptance/coordination while keeping Cancel & Dispute available"
+    },
+    {
+      "id": "P3C-MAT-02",
+      "section": "6. Matching & Lifecycle",
+      "name": "Discovery Filters & Empty Seeded Discovery Handling",
+      "status": "PASS",
+      "evidence": "DiscoverIntentsScreen tested I Have Cash, I Have UPI, Within 25 km; cleanly returned No Compatible Intents Found (Remaining ₹0 on seeded intent) without error"
+    },
+    {
+      "id": "P3C-MAT-03",
+      "section": "6. Matching & Lifecycle",
+      "name": "Live Candidate Match Acceptance Transition from Discovery",
+      "status": "NOT VERIFIED",
+      "evidence": "Existing seeded intents were already fully allocated (Remaining ₹0); Phase 3C rules forbid creating ad-hoc DB fixtures or migrations"
+    },
+    {
+      "id": "P3C-CHAT-01",
+      "section": "7. Chat & Realtime",
+      "name": "Bi-directional Chat Send, Automatic Realtime Delivery, Message Deletion & Security Denials",
+      "status": "PASS",
+      "evidence": "User A sent 'Hello User B from Emulator' on emulator-5554; User B verified via get_conversation_messages, called mark_conversation_read, replied 'Reply from User B via Realtime' which appeared automatically in emulator-5554 UI; User A deleted message in UI -> showed 'Message deleted' and User B RPC saw deleted_at_set=true, body=null; direct GET/POST /rest/v1/messages returned 403; Outsider C get_conversation_messages returned 403 UNAUTHORIZED"
+    },
+    {
+      "id": "P3C-CHAT-02",
+      "section": "7. Chat & Realtime",
+      "name": "Live Dispute / Frozen Read-Only Conversation UI on Emulator",
+      "status": "NOT VERIFIED",
+      "evidence": "Not executed on emulator before host restart stopped Docker Desktop; verified at Flutter unit/widget level in exchange_dispute_test.dart and chat_repository_and_provider_test.dart and at SQL/HTTP level in Phase 3B"
+    },
+    {
+      "id": "P3C-TRST-01",
+      "section": "8. Trust & Safety",
+      "name": "SubmitReportSheet (6 Categories, Validation, Submission, Duplicate 23505, Privacy, Outsider Denial)",
+      "status": "PASS",
+      "evidence": "All 6 categories displayed; 'short' validation triggered; valid submission returned Report Submitted confirmation; logcat omitted description and UUIDs; User A get_my_submitted_reports returned 1 entry without reported UUID, User B returned []; duplicate submission hit 23505; Outsider C unrelated allocation report returned 403 INVALID_ALLOCATION_REF"
+    },
+    {
+      "id": "P3C-TRST-02",
+      "section": "8. Trust & Safety",
+      "name": "SEC-DB-02 User Enumeration Protection (Nonexistent vs Suspended Target)",
+      "status": "PASS",
+      "evidence": "Outsider C calls to block_counterparty('LEX-NOPE99') and block_counterparty('LEX-STGD55') both returned identical HTTP 500 SQLSTATE 55000 'COUNTERPARTY_UNAVAILABLE: Counterparty is not available'"
+    },
+    {
+      "id": "P3C-TRST-03",
+      "section": "8. Trust & Safety",
+      "name": "Block Counterparty, Chat Composer Restriction, Backend 403 Enforcement & Chat-Banner Unblock",
+      "status": "PASS",
+      "evidence": "Blocking LEX-STGB33 hid chat composer, kept message history, revealed Unblock User banner; User B send_exchange_message returned 403 CONVERSATION_UNAVAILABLE; User B get_my_conversations kept is_counterparty_blocked_by_me=false; GET /rest/v1/user_blocks returned 403; Unblock User banner on ExchangeChatScreen unblocked LEX-STGB33 and restored composer; BlockedUsersScreen empty state ('No Blocked Users') rendered cleanly"
+    },
+    {
+      "id": "P3C-TRST-04",
+      "section": "8. Trust & Safety",
+      "name": "BlockedUsersScreen Non-Empty Blocked User List & Unblock Flow",
+      "status": "FAIL",
+      "defect_id": "DEF-P3C-01",
+      "severity": "HIGH",
+      "evidence": "When LEX-STGB33 was blocked (get_my_blocked_users returned 1 item), navigating from Profile or Settings to BlockedUsersScreen rendered a blank white Scaffold body with empty UI hierarchy tree. Root cause: AppTheme._buildTheme (lib/app/theme/app_theme.dart:114-122) sets outlinedButtonTheme minimumSize=Size(double.infinity, 48), and BlockedUsersScreen._buildBody (lib/features/trust/presentation/blocked_users_screen.dart:166,211-216) places OutlinedButton inside an unbounded horizontal Row inside ListView.separated. Widget tests in test/features/trust/trust_ui_and_routing_test.dart:41,84,450 omitted theme: AppTheme.light."
+    },
+    {
+      "id": "P3C-LOC-01",
+      "section": "9. Location & Privacy",
+      "name": "Coarse Zone / Landmark Privacy & Non-Prompted Location Permissions",
+      "status": "PASS",
+      "evidence": "dumpsys package confirmed ACCESS_FINE_LOCATION granted=false and ACCESS_COARSE_LOCATION granted=false; no auto-prompt during launch/home/discovery/profile/chat; discovery/match detail/meeting proposal sheet used coarse city zones and public landmarks only"
+    },
+    {
+      "id": "P3C-MOD-01",
+      "section": "10. Moderator & MFA",
+      "name": "Moderator AAL1 MFA Gate UI & Role/AAL2 Server Denial",
+      "status": "PASS",
+      "evidence": "Moderator M1 (LEX-STGM99) at AAL1 saw ModeratorMfaGateView ('MFA Verification Required (AAL2)'); get_my_moderation_capabilities returned reason=mfa_required, aal_verified=false, can_access_moderation=false; get_moderator_dispute_queue returned 403 MFA_REQUIRED; Outsider C returned 403 FORBIDDEN_MODERATOR_ONLY"
+    },
+    {
+      "id": "P3C-MOD-02",
+      "section": "10. Moderator & MFA",
+      "name": "Live Moderator M1 TOTP Step-Up to AAL2 in Staging Flutter Session",
+      "status": "BLOCKED",
+      "evidence": "POST /auth/v1/factors returned 500 unexpected_failure ('Error generating QR Code') on staging GoTrue v2.199.0, blocking TOTP enrollment and AAL2 workspace UI step-up during Phase 3C"
+    },
+    {
+      "id": "P3C-AUTO-01",
+      "section": "11. Automated Checks",
+      "name": "Full Flutter Test Suite, Focused Suites, Analyze, Format & Git Diff Check",
+      "status": "PASS",
+      "evidence": "flutter test --no-pub -r compact --timeout 30s: 201/201 PASS; focused suites: trust 24/24, chat 7/7, auth 21/21, matching 30/30, moderation 27/27 PASS; flutter analyze --no-pub: No issues found; dart format --output=none --set-exit-if-changed lib test: 142 files (0 changed); git diff --check: exit 0; HEAD unchanged at d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495"
+    }
+  ],
+  "defects": [
+    {
+      "id": "DEF-P3C-01",
+      "severity": "HIGH",
+      "component": "BlockedUsersScreen / AppTheme",
+      "files": [
+        "lib/app/theme/app_theme.dart#L114-L122",
+        "lib/features/trust/presentation/blocked_users_screen.dart#L166,L211-L216",
+        "test/features/trust/trust_ui_and_routing_test.dart#L41,L84,L450"
+      ],
+      "summary": "BlockedUsersScreen fails layout and renders a blank white body when blockedUsers is non-empty under AppTheme.light because global outlinedButtonTheme specifies minimumSize Size(double.infinity, 48) inside a horizontally unbounded Row."
+    }
+  ],
+  "verdict": "BLOCKED"
+}

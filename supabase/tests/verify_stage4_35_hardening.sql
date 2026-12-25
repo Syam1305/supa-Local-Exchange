@@ -59,7 +59,8 @@ BEGIN
         ) THEN
             RAISE EXCEPTION 'Found unexpected MAINTAIN (m) ACL flag on public.%', v_tbl;
         END IF;
-        IF NOT pg_catalog.has_table_privilege('authenticated', 'public.' || v_tbl, 'SELECT') THEN
+        IF v_tbl <> 'user_blocks'
+           AND NOT pg_catalog.has_table_privilege('authenticated', 'public.' || v_tbl, 'SELECT') THEN
             RAISE EXCEPTION 'authenticated lost SELECT on public.%', v_tbl;
         END IF;
         IF NOT pg_catalog.has_table_privilege('service_role', 'public.' || v_tbl, 'SELECT, INSERT, UPDATE, DELETE') THEN
@@ -67,9 +68,18 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Confirm user_blocks retains INSERT, SELECT, DELETE for authenticated
-    IF NOT pg_catalog.has_table_privilege('authenticated', 'public.user_blocks', 'SELECT, INSERT, DELETE') THEN
-        RAISE EXCEPTION 'authenticated lost expected privileges on public.user_blocks';
+    -- Confirm user_blocks has ZERO client privileges for PUBLIC/anon/authenticated (SEC-DB-01) while service_role retains DML
+    IF pg_catalog.has_table_privilege('public', 'public.user_blocks', 'SELECT')
+       OR pg_catalog.has_table_privilege('anon', 'public.user_blocks', 'SELECT')
+       OR pg_catalog.has_table_privilege('authenticated', 'public.user_blocks', 'SELECT')
+       OR pg_catalog.has_table_privilege('authenticated', 'public.user_blocks', 'INSERT')
+       OR pg_catalog.has_table_privilege('authenticated', 'public.user_blocks', 'UPDATE')
+       OR pg_catalog.has_table_privilege('authenticated', 'public.user_blocks', 'DELETE')
+       OR pg_catalog.has_table_privilege('authenticated', 'public.user_blocks', 'TRUNCATE') THEN
+        RAISE EXCEPTION 'Direct client privileges unexpectedly remain on public.user_blocks';
+    END IF;
+    IF NOT pg_catalog.has_table_privilege('service_role', 'public.user_blocks', 'SELECT, INSERT, UPDATE, DELETE') THEN
+        RAISE EXCEPTION 'service_role lost expected privileges on public.user_blocks';
     END IF;
 
     -- Confirm notification_events.read_at retains column-level UPDATE while other columns do not
@@ -154,6 +164,13 @@ BEGIN
     IF v_anon_rpc_exec <> 0 THEN
         RAISE EXCEPTION 'Unexpected anon/PUBLIC execute privilege on Stage 4.35 functions';
     END IF;
+
+    IF pg_catalog.has_function_privilege('authenticated', 'public.submit_user_report(uuid,text,text,uuid,uuid,jsonb)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'authenticated unexpectedly retains direct EXECUTE on legacy submit_user_report';
+    END IF;
+    IF NOT pg_catalog.has_function_privilege('service_role', 'public.submit_user_report(uuid,text,text,uuid,uuid,jsonb)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'service_role lost EXECUTE on submit_user_report';
+    END IF;
 END;
 $$;
 
@@ -177,6 +194,10 @@ DECLARE
     v_u1 UUID;
     v_u2 UUID;
     v_u3 UUID;
+    v_pub_u1 TEXT;
+    v_pub_u2 TEXT;
+    v_pub_u3 TEXT;
+    v_prov JSONB;
     v_i1_partial_overdue UUID;
     v_i2_upi_5k UUID;
     v_i1_paused_future UUID;
@@ -213,15 +234,21 @@ BEGIN
     PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
 
     PERFORM set_config('request.jwt.claim.sub', 'aaaa1111-1111-4111-8111-111111111111', true);
-    v_u1 := (public.provision_user()->>'platform_user_id')::uuid;
+    v_prov := public.provision_user();
+    v_u1 := (v_prov->>'platform_user_id')::uuid;
+    v_pub_u1 := v_prov->>'public_id';
     PERFORM public.update_my_profile('TestReporter', 'Bengaluru', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', 'aaaa2222-2222-4222-8222-222222222222', true);
-    v_u2 := (public.provision_user()->>'platform_user_id')::uuid;
+    v_prov := public.provision_user();
+    v_u2 := (v_prov->>'platform_user_id')::uuid;
+    v_pub_u2 := v_prov->>'public_id';
     PERFORM public.update_my_profile('TestPeerTwo', 'Bengaluru', 'en', NULL, true, true);
 
     PERFORM set_config('request.jwt.claim.sub', 'aaaa3333-3333-4333-8333-333333333333', true);
-    v_u3 := (public.provision_user()->>'platform_user_id')::uuid;
+    v_prov := public.provision_user();
+    v_u3 := (v_prov->>'platform_user_id')::uuid;
+    v_pub_u3 := v_prov->>'public_id';
     PERFORM public.update_my_profile('TestPeerThree', 'Bengaluru', 'en', NULL, true, true);
 
     -- Create intents for U1 & U2 to back allocations + conversations
@@ -308,7 +335,7 @@ BEGIN
     -- ------------------------------------------------------------------------
     -- A. Report Submission & Authorization Tests
     -- ------------------------------------------------------------------------
-    -- A1. Anonymous execution must fail
+    -- A1. Anonymous and authenticated direct execution of legacy submit_user_report must fail (SEC-DB-01)
     SET LOCAL ROLE anon;
     BEGIN
         PERFORM public.submit_user_report(v_u2, 'no_show', 'Counterparty did not arrive at metro gate.');
@@ -316,13 +343,26 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
-    -- A2. Authenticated valid report submission succeeds with forced status & NULL admin fields
+    -- A2. Authenticated direct legacy submit_user_report denied; submit_counterparty_report succeeds with forced status & NULL admin fields
     SET LOCAL ROLE authenticated;
     PERFORM set_config('request.jwt.claim.sub', 'aaaa1111-1111-4111-8111-111111111111', true);
     PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
 
-    v_report_res := public.submit_user_report(
-        v_u2,
+    BEGIN
+        PERFORM public.submit_user_report(
+            v_u2,
+            'no_show',
+            'Legacy direct submit_user_report call must be denied.',
+            v_alloc_completed,
+            v_conv_1,
+            '{}'::jsonb
+        );
+        RAISE EXCEPTION 'authenticated must not directly execute legacy submit_user_report';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    v_report_res := public.submit_counterparty_report(
+        v_pub_u2,
         'no_show',
         'Counterparty did not show up at agreed public venue.',
         v_alloc_completed,
@@ -368,45 +408,50 @@ BEGIN
 
     -- A4. Self-reporting fails
     BEGIN
-        PERFORM public.submit_user_report(v_u1, 'other', 'Self report validation test.');
+        PERFORM public.submit_counterparty_report(v_pub_u1, 'other', 'Self report validation test.', v_alloc_completed, NULL);
         RAISE EXCEPTION 'Self-report must fail';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
 
-    -- A5. Unknown reported user fails
+    -- A5. Unknown or non-participant reported user fails with identical insufficient_privilege (SEC-DB-02c)
     BEGIN
-        PERFORM public.submit_user_report(gen_random_uuid(), 'other', 'Unknown reported user validation test.');
+        PERFORM public.submit_counterparty_report('LEX-ZZZZZZ', 'other', 'Unknown reported user validation test.', v_alloc_completed, NULL);
         RAISE EXCEPTION 'Unknown reported user must fail';
-    EXCEPTION WHEN no_data_found THEN NULL;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.submit_counterparty_report(v_pub_u3, 'other', 'Non-participant reported user validation test.', v_alloc_completed, NULL);
+        RAISE EXCEPTION 'Non-participant reported user must fail';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
     -- A6. Invalid category fails
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'invalid_cat', 'Invalid category test payload.');
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'invalid_cat', 'Invalid category test payload.', v_alloc_completed, NULL);
         RAISE EXCEPTION 'Invalid category must fail';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
 
     -- A7. Invalid description length fails (<10 and >2000)
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'other', 'Too short');
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'other', 'Too short', v_alloc_completed, NULL);
         RAISE EXCEPTION 'Short description must fail';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'other', repeat('x', 2001));
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'other', repeat('x', 2001), v_alloc_completed, NULL);
         RAISE EXCEPTION 'Oversized description must fail';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
 
     -- A8. Invalid evidence payload fails (array / null / scalar)
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'other', 'Array evidence test description.', NULL, NULL, '[]'::jsonb);
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'other', 'Array evidence test description.', v_alloc_completed, NULL, '[]'::jsonb);
         RAISE EXCEPTION 'Array evidence payload must fail';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'other', 'Scalar evidence test description.', NULL, NULL, '123'::jsonb);
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'other', 'Scalar evidence test description.', v_alloc_completed, NULL, '123'::jsonb);
         RAISE EXCEPTION 'Scalar evidence payload must fail';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
@@ -414,14 +459,14 @@ BEGIN
     -- A9. Forged allocation reference fails (U3 is not participant in v_alloc_completed)
     PERFORM set_config('request.jwt.claim.sub', 'aaaa3333-3333-4333-8333-333333333333', true);
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'other', 'Unauthorized allocation reference test.', v_alloc_completed, NULL);
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'other', 'Unauthorized allocation reference test.', v_alloc_completed, NULL);
         RAISE EXCEPTION 'Forged allocation ref must fail';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
     -- A10. Forged conversation reference fails (U3 is not participant in v_conv_1)
     BEGIN
-        PERFORM public.submit_user_report(v_u2, 'other', 'Unauthorized conversation reference test.', NULL, v_conv_1);
+        PERFORM public.submit_counterparty_report(v_pub_u2, 'other', 'Unauthorized conversation reference test.', NULL, v_conv_1);
         RAISE EXCEPTION 'Forged conversation ref must fail';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
@@ -429,8 +474,8 @@ BEGIN
     -- A11. Mismatched allocation + conversation pair fails (both belong to U1/U2, different allocations)
     PERFORM set_config('request.jwt.claim.sub', 'aaaa1111-1111-4111-8111-111111111111', true);
     BEGIN
-        PERFORM public.submit_user_report(
-            v_u2,
+        PERFORM public.submit_counterparty_report(
+            v_pub_u2,
             'other',
             'Mismatched allocation and conversation reference test.',
             v_alloc_completed,
@@ -468,9 +513,26 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_u1, v_u3, 'Test block');
-    DELETE FROM public.user_blocks WHERE blocker_user_id = v_u1 AND blocked_user_id = v_u3;
+    -- Direct user_blocks table DML & SELECT must fail; trust RPC block/unblock succeeds
+    BEGIN
+        INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
+        VALUES (v_u1, v_u3, 'Test direct insert denied');
+        RAISE EXCEPTION 'Direct INSERT into user_blocks must fail';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM count(*) FROM public.user_blocks;
+        RAISE EXCEPTION 'Direct SELECT from user_blocks must fail';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        DELETE FROM public.user_blocks WHERE blocker_user_id = v_u1;
+        RAISE EXCEPTION 'Direct DELETE from user_blocks must fail';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    PERFORM public.block_counterparty(v_pub_u3, 'Test block', gen_random_uuid());
+    PERFORM public.unblock_counterparty(v_pub_u3);
 
     -- ------------------------------------------------------------------------
     -- C. Partially-Allocated Expiry Tests (and Preservation Checks)

@@ -119,6 +119,43 @@ class SettingsPlaceholderScreen extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
+            Text('Safety & Privacy', style: textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.block_outlined),
+                    title: const Text('Blocked Users'),
+                    subtitle: const Text(
+                      'Manage users you have blocked across discovery, matches, and chat',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RouteNames.blockedUsersPath),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      Icons.delete_forever_outlined,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: Text(
+                      'Delete Account',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Permanently anonymize your profile and erase your sign-in account',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RouteNames.deleteAccountPath),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
             const NonCustodialBanner(),
             const SizedBox(height: AppSpacing.lg),
             LexSecondaryButton(

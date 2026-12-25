@@ -83,16 +83,29 @@ BEGIN
         RAISE EXCEPTION 'F-CLD-03 failed: % helper functions have unsafe ownership, prosecdef, or search_path', v_bad_fn_cnt;
     END IF;
 
-    SELECT with_check INTO v_policy_with_check
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relname = 'messages'
+          AND c.relrowsecurity = true
+    ) THEN
+        RAISE EXCEPTION 'F-CLD-03 failed: RLS disabled on public.messages';
+    END IF;
+
+    IF pg_catalog.has_table_privilege('public', 'public.messages', 'SELECT')
+       OR pg_catalog.has_table_privilege('anon', 'public.messages', 'SELECT')
+       OR pg_catalog.has_table_privilege('authenticated', 'public.messages', 'SELECT, INSERT, UPDATE, DELETE') THEN
+        RAISE EXCEPTION 'F-CLD-03 failed: unexpected direct table privileges on public.messages';
+    END IF;
+
+    SELECT count(*) INTO v_bad_fn_cnt
     FROM pg_catalog.pg_policies
     WHERE schemaname = 'public'
-      AND tablename = 'messages'
-      AND policyname = 'messages_insert_active_non_blocked';
-
-    IF v_policy_with_check IS NULL
-       OR v_policy_with_check NOT LIKE '%is_conversation_pair_unblocked%'
-       OR v_policy_with_check LIKE '%is_blocked_pair%' THEN
-        RAISE EXCEPTION 'F-CLD-03 failed: messages_insert_active_non_blocked policy did not switch to is_conversation_pair_unblocked: %', v_policy_with_check;
+      AND tablename = 'messages';
+    IF v_bad_fn_cnt <> 0 THEN
+        RAISE EXCEPTION 'F-CLD-03 failed: expected 0 direct RLS policies on RPC-only public.messages, found %', v_bad_fn_cnt;
     END IF;
 END;
 $$;
@@ -136,6 +149,8 @@ ON CONFLICT (id) DO NOTHING;
 DO $$
 DECLARE
     v_u1 UUID; v_u2 UUID; v_u3 UUID;
+    v_pub_u2 TEXT; v_pub_u3 TEXT;
+    v_prov JSONB;
     v_i1_cash UUID; v_i2_upi UUID; v_i3_upi UUID;
     v_i1_extra UUID; v_i2_extra UUID;
 
@@ -164,14 +179,18 @@ BEGIN
 
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300002-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300002-0000-4000-8000-000000000002', true);
-    v_u2 := (public.provision_user()->>'platform_user_id')::UUID;
+    v_prov := public.provision_user();
+    v_u2 := (v_prov->>'platform_user_id')::UUID;
+    v_pub_u2 := v_prov->>'public_id';
     PERFORM public.update_my_profile('F43 Two', 'Bengaluru', 'en', NULL, true, true);
     v_i2_upi := (public.create_my_liquidity_intent('upi', 'cash', 30000, 'Indiranagar', 12.9718, 77.5948)->>'id')::UUID;
     v_i2_extra := (public.create_my_liquidity_intent('upi', 'cash', 30000, 'Indiranagar', 12.9718, 77.5948)->>'id')::UUID;
 
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300003-0000-4000-8000-000000000003', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300003-0000-4000-8000-000000000003', true);
-    v_u3 := (public.provision_user()->>'platform_user_id')::UUID;
+    v_prov := public.provision_user();
+    v_u3 := (v_prov->>'platform_user_id')::UUID;
+    v_pub_u3 := v_prov->>'public_id';
     PERFORM public.update_my_profile('F43 Three', 'Bengaluru', 'en', NULL, true, true);
     v_i3_upi := (public.create_my_liquidity_intent('upi', 'cash', 30000, 'Indiranagar', 12.9719, 77.5949)->>'id')::UUID;
 
@@ -203,11 +222,16 @@ BEGIN
     RESET ROLE;
     SET LOCAL ROLE authenticated;
 
-    -- U1 blocks U3 first
+    -- U1 blocks U3 first via RPC (direct table DML is denied)
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300001-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300001-0000-4000-8000-000000000001', true);
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_u1, v_u3, 'F43 blocked peer');
+    BEGIN
+        INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
+        VALUES (v_u1, v_u3, 'Direct table insert must fail');
+        RAISE EXCEPTION 'Direct INSERT into public.user_blocks unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    PERFORM public.block_counterparty(v_pub_u3, 'F43 blocked peer', gen_random_uuid());
 
     -- Authenticated U2 cannot probe third-party (U1, U3) or unsolicited (U2, U1)
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300002-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
@@ -273,8 +297,7 @@ BEGIN
     v_prop_main := ((public.propose_meeting_point(v_alloc_main, 'Indiranagar Gate', '100ft Rd, Indiranagar', NULL, 12.9784, 77.6408, now() + interval '2 hours', true)->'allocation'->'location_proposals'->0)->>'id')::UUID;
 
     -- Now U1 blocks U2 while v_alloc_main is 'meeting_proposed' -> test RPC 3, 4, 5 block checks!
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_u1, v_u2, 'Block during meeting_proposed workflow test');
+    PERFORM public.block_counterparty(v_pub_u2, 'Block during meeting_proposed workflow test', gen_random_uuid());
 
     -- Dependent RPC 3 (blocked): respond_to_match_request('accept') rejects with block error
     BEGIN
@@ -308,10 +331,15 @@ BEGIN
         END IF;
     END;
 
-    -- Unblock -> U2 approves v_prop_main (RPC 5 unblocked -> allocation becomes 'meeting_confirmed')
+    -- Unblock via RPC (direct DELETE denied) -> U2 approves v_prop_main (RPC 5 unblocked -> allocation becomes 'meeting_confirmed')
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300001-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300001-0000-4000-8000-000000000001', true);
-    DELETE FROM public.user_blocks WHERE blocker_user_id = v_u1 AND blocked_user_id = v_u2;
+    BEGIN
+        DELETE FROM public.user_blocks WHERE blocker_user_id = v_u1 AND blocked_user_id = v_u2;
+        RAISE EXCEPTION 'Direct DELETE on public.user_blocks unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    PERFORM public.unblock_counterparty(v_pub_u2);
 
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300002-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300002-0000-4000-8000-000000000002', true);
@@ -338,17 +366,22 @@ BEGIN
         RAISE EXCEPTION 'Random UUID returned true for is_conversation_pair_unblocked';
     END IF;
 
-    -- Active unblocked participant U2 can insert message cleanly
+    -- Active unblocked participant U2 can send message cleanly via RPC, while direct table INSERT stays denied
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300002-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300002-0000-4000-8000-000000000002', true);
-    INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-    VALUES (v_conv_main, v_u2, 'Unblocked message succeeds', gen_random_uuid());
+    PERFORM public.send_exchange_message(v_conv_main, 'Unblocked message succeeds', gen_random_uuid());
 
-    -- U1 blocks U2 while meeting_confirmed -> confirm_exchange_completion (RPC 6) + messages RLS must reject!
+    BEGIN
+        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
+        VALUES (v_conv_main, v_u2, 'Direct insert must stay denied', gen_random_uuid());
+        RAISE EXCEPTION 'Direct INSERT into public.messages unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    -- U1 blocks U2 while meeting_confirmed -> confirm_exchange_completion (RPC 6) + send_exchange_message must reject!
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300001-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300001-0000-4000-8000-000000000001', true);
-    INSERT INTO public.user_blocks (blocker_user_id, blocked_user_id, reason)
-    VALUES (v_u1, v_u2, 'Block during meeting_confirmed test');
+    PERFORM public.block_counterparty(v_pub_u2, 'Block during meeting_confirmed test', gen_random_uuid());
 
     -- Dependent RPC 6 (blocked): confirm_exchange_completion rejects with block error
     BEGIN
@@ -360,20 +393,19 @@ BEGIN
         END IF;
     END;
 
-    -- Messages RLS rejects INSERT for blocked U2 in active conversation
+    -- send_exchange_message RPC & direct INSERT both reject for blocked U2 in active conversation
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300002-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300002-0000-4000-8000-000000000002', true);
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv_main, v_u2, 'Blocked message must fail RLS', gen_random_uuid());
-        RAISE EXCEPTION 'Blocked message INSERT bypassed RLS';
+        PERFORM public.send_exchange_message(v_conv_main, 'Blocked message must fail', gen_random_uuid());
+        RAISE EXCEPTION 'Blocked send_exchange_message bypassed bilateral block';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 
     -- Unblock -> bilateral confirm_exchange_completion completes allocation & moves conv to read_only
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300001-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
     PERFORM set_config('request.jwt.claim.sub', 'f4300001-0000-4000-8000-000000000001', true);
-    DELETE FROM public.user_blocks WHERE blocker_user_id = v_u1 AND blocked_user_id = v_u2;
+    PERFORM public.unblock_counterparty(v_pub_u2);
     PERFORM public.confirm_exchange_completion(v_alloc_main);
 
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', 'f4300002-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
@@ -386,12 +418,11 @@ BEGIN
         RAISE EXCEPTION 'Expected allocation status completed after bilateral confirmation, got %', v_alloc_status;
     END IF;
 
-    -- Read-only conversation rejects message INSERT even for unblocked participant
+    -- Read-only conversation rejects send_exchange_message even for unblocked participant
     SET LOCAL ROLE authenticated;
     BEGIN
-        INSERT INTO public.messages (conversation_id, sender_user_id, body_text, client_message_id)
-        VALUES (v_conv_main, v_u2, 'Message in read-only conv must fail RLS', gen_random_uuid());
-        RAISE EXCEPTION 'Message inserted into read_only conversation';
+        PERFORM public.send_exchange_message(v_conv_main, 'Message in read-only conv must fail', gen_random_uuid());
+        RAISE EXCEPTION 'Message sent into read_only conversation';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 

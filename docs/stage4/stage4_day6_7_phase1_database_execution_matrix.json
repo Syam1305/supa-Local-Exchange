@@ -1,0 +1,121 @@
+{
+  "stage": "Stage 4 Day 6-7 Phase 1",
+  "title": "Secure Trust Database Foundation Verification Matrix",
+  "date": "2026-12-22",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "branch": "main",
+  "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+  "verdict": "PASS_WITH_PREEXISTING_TEST_NOTE",
+  "environment": {
+    "isolated": true,
+    "network": "lex_d67_net",
+    "network_internal": true,
+    "host_ports_exposed": 0,
+    "postgres_version": "17.12",
+    "server_version_num": "170012",
+    "pre_migration_public_tables": 0,
+    "pre_migration_auth_users": 0,
+    "protected_local_db_migrations_untouched": 29,
+    "cloud_ref_untouched": "odfnltinkpjwsafvjbon"
+  },
+  "artifacts": {
+    "migration_file": "supabase/migrations/20261222120000_day6_7_trust_block_report_foundation.sql",
+    "migration_sha256": "C067794B70736EB7FCD26C6E585D79024A3242E4EA477CF4FF266CB626467D45",
+    "sql_test_file": "supabase/tests/verify_stage4_day6_7_block_and_report.sql",
+    "sql_test_sha256": "2D663A21BAB36133F94C6069D4A8F3CFB0744ED0868FD886E7417FF13CE52B1B",
+    "report_file": "docs/stage4/stage4_day6_7_phase1_database_implementation_report.md"
+  },
+  "migrations": {
+    "total": 33,
+    "passed": 33,
+    "failed": 0,
+    "latest_duration_ms": 379
+  },
+  "catalog_invariants": {
+    "public_tables": 26,
+    "rls_enabled": 26,
+    "cron_jobs": 2,
+    "unpinned_secdef_cnt": 0,
+    "d67_indexes": 5,
+    "d67_trigger": 1,
+    "d67_priv_public_anon": 0,
+    "d67_trig_priv_auth": false,
+    "messages_priv_auth": false,
+    "user_reports_insert_auth": false
+  },
+  "verification_suites": {
+    "sql_suites": {
+      "total": 24,
+      "passed": 23,
+      "failed": 1,
+      "day6_7_trust_suite": {
+        "file": "supabase/tests/verify_stage4_day6_7_block_and_report.sql",
+        "status": "PASS",
+        "duration_ms": 557
+      },
+      "legacy_stage2_stage4_suites": {
+        "count": 22,
+        "passed": 22,
+        "status": "PASS"
+      },
+      "day3_chat_sql_suite": {
+        "file": "supabase/tests/verify_day3_conversations_and_chat.sql",
+        "status": "FAIL",
+        "duration_ms": 477,
+        "note": "Pre-existing UUIDv4 tie-breaker flake at lines 332-337 when two same-transaction messages share identical now() timestamp and gen_random_uuid() orders message 2 before message 1."
+      }
+    },
+    "http_postgrest_day6_7_probes": {
+      "status": "PASS",
+      "checks_passed": 7,
+      "endpoint": "http://kong:8000/rest/v1/rpc/*",
+      "verified": [
+        "anon_denied_all_5_trust_rpcs",
+        "block_counterparty_public_id_no_uuid_leak",
+        "is_counterparty_blocked_by_me_caller_only_anti_oracle",
+        "get_my_blocked_users_privacy",
+        "send_exchange_message_blocked_neutral_403",
+        "unblock_counterparty_idempotent_recovery",
+        "submit_counterparty_report_and_get_my_submitted_reports_privacy"
+      ]
+    },
+    "powershell_integration_suites": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "suites": [
+        {
+          "file": "supabase/tests/verify_stage4_13_a_http_and_aal2.ps1",
+          "status": "PASS"
+        },
+        {
+          "file": "supabase/tests/verify_stage4_45_m6_b_concurrency.ps1",
+          "status": "PASS",
+          "duration_ms": 32344
+        },
+        {
+          "file": "supabase/tests/verify_stage4_45_m6_c_gotrue_aal2_integration.ps1",
+          "status": "PASS",
+          "duration_ms": 5427
+        },
+        {
+          "file": "supabase/tests/verify_stage4_45_m6_d_gotrue_aal2.ps1",
+          "status": "PASS",
+          "duration_ms": 7703
+        }
+      ]
+    }
+  },
+  "cleanup": {
+    "disposable_containers_removed": true,
+    "disposable_network_removed": true,
+    "leftover_lex_resources": 0,
+    "git_diff_check_exit_code": 0
+  },
+  "outstanding_items": [
+    "Pre-existing non-deterministic UUID tie-breaker ordering assertion in untouched verify_day3_conversations_and_chat.sql lines 332-337",
+    "Flutter TrustRepository, providers, Blocked Users screen, and Block/Report UI deferred to Phases 3-4",
+    "Admin user_reports review/resolution RPCs tracked separately (Phase 5)",
+    "Supabase Cloud staging deployment (odfnltinkpjwsafvjbon) remains blocked pending explicit owner authorization"
+  ]
+}

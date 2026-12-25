@@ -1,0 +1,858 @@
+﻿{
+    "phase":  "Stage 4 Pre-Staging Verification - Phase 3B: Isolated Local Docker Staging Environment Provisioning",
+    "generated_at_utc":  "2026-12-23T15:42:50.5928679Z",
+    "workspace":  {
+                      "path":  "C:\\Projects\\LocalExchange",
+                      "git_head":  "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+                      "flutter_staging_env_file":  "env.staging.local.json",
+                      "flutter_staging_env_gitignored":  true
+                  },
+    "infrastructure":  {
+                           "network":  "lex_stg_p3_net",
+                           "volume":  "lex_stg_p3_pgvol",
+                           "gateway_loopback_url":  "http://127.0.0.1:54421",
+                           "emulator_gateway_url":  "http://10.0.2.2:54421",
+                           "containers":  [
+                                              {
+                                                  "name":  "lex_stg_p3_gotrue",
+                                                  "image":  "public.ecr.aws/supabase/gotrue:v2.199.0",
+                                                  "status":  "Up 2 minutes",
+                                                  "ports":  ""
+                                              },
+                                              {
+                                                  "name":  "lex_stg_p3_kong",
+                                                  "image":  "public.ecr.aws/supabase/kong:2.8.1",
+                                                  "status":  "Up 5 minutes (healthy)",
+                                                  "ports":  "127.0.0.1:54421-\u003e8000/tcp"
+                                              },
+                                              {
+                                                  "name":  "lex_stg_p3_node",
+                                                  "image":  "public.ecr.aws/supabase/studio:2026.11.30-sha-2135b29",
+                                                  "status":  "Up 7 minutes (unhealthy)",
+                                                  "ports":  "3000/tcp"
+                                              },
+                                              {
+                                                  "name":  "lex_stg_p3_pg17",
+                                                  "image":  "public.ecr.aws/supabase/postgres:17.12.0.002",
+                                                  "status":  "Up 7 minutes (healthy)",
+                                                  "ports":  "5432/tcp"
+                                              },
+                                              {
+                                                  "name":  "lex_stg_p3_postgrest",
+                                                  "image":  "public.ecr.aws/supabase/postgrest:v16.6",
+                                                  "status":  "Up 5 minutes",
+                                                  "ports":  "3000/tcp"
+                                              },
+                                              {
+                                                  "name":  "lex_stg_p3_realtime",
+                                                  "image":  "public.ecr.aws/supabase/realtime:v2.181.0",
+                                                  "status":  "Up 2 minutes",
+                                                  "ports":  ""
+                                              }
+                                          ],
+                           "public_exposure":  false
+                       },
+    "database":  {
+                     "server_version_num":  170012,
+                     "wal_level":  "logical",
+                     "pg_cron_preloaded":  true,
+                     "public_tables_total":  26,
+                     "rls_enabled_count":  26,
+                     "secdef_unpinned":  0,
+                     "extensions":  [
+                                        "pg_cron@1.6.4",
+                                        "pgcrypto@1.3",
+                                        "postgis@3.3.7",
+                                        "uuid-ossp@1.1"
+                                    ],
+                     "roles":  [
+                                   "anon",
+                                   "authenticated",
+                                   "authenticator",
+                                   "service_role",
+                                   "supabase_admin",
+                                   "supabase_auth_admin"
+                               ],
+                     "schemas":  [
+                                     "auth",
+                                     "extensions",
+                                     "private",
+                                     "public"
+                                 ],
+                     "realtime_publication":  [
+                                                  "public.conversations"
+                                              ],
+                     "cron_jobs":  [
+                                       "lex_expire_stale_lifecycle_records[* * * * *]",
+                                       "lex_cleanup_expired_idempotency_keys[0 * * * *]"
+                                   ]
+                 },
+    "migration_summary":  {
+                              "total":  35,
+                              "passed":  35,
+                              "failed":  0,
+                              "total_duration_ms":  15605.59,
+                              "checksum_mismatches":  0
+                          },
+    "migrations":  [
+                       {
+                           "order":  1,
+                           "version":  "202611270001",
+                           "filename":  "202611270001_extensions_and_helpers.sql",
+                           "sha256_before":  "0b8c2d25493fed26676057b6415145d1158bd92cf4f25e80ebf39c15507f7f5e",
+                           "sha256_after":  "0b8c2d25493fed26676057b6415145d1158bd92cf4f25e80ebf39c15507f7f5e",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:25.9028629Z",
+                           "finished_at_utc":  "2026-12-23T15:35:29.6401438Z",
+                           "duration_ms":  3731.76,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  2,
+                           "version":  "202611270002",
+                           "filename":  "202611270002_identity_and_liquidity_tables.sql",
+                           "sha256_before":  "f4609ae664b892941093e564b44246cb1d68531d6f5aab24e3cc7fdfcf5ab66d",
+                           "sha256_after":  "f4609ae664b892941093e564b44246cb1d68531d6f5aab24e3cc7fdfcf5ab66d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:29.7040391Z",
+                           "finished_at_utc":  "2026-12-23T15:35:30.6838672Z",
+                           "duration_ms":  979.17,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  3,
+                           "version":  "202611270003",
+                           "filename":  "202611270003_matching_and_coordination_tables.sql",
+                           "sha256_before":  "0d82610fd47e5c885eaa0956255819eb435d710b2506ccd5d10ce39f5ecd6db6",
+                           "sha256_after":  "0d82610fd47e5c885eaa0956255819eb435d710b2506ccd5d10ce39f5ecd6db6",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:30.6979671Z",
+                           "finished_at_utc":  "2026-12-23T15:35:31.3606408Z",
+                           "duration_ms":  662.58,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  4,
+                           "version":  "202611270004",
+                           "filename":  "202611270004_communication_trust_and_ops_tables.sql",
+                           "sha256_before":  "bdcecf3ee631c3f071a3f94cd71e3ff05f3ecffbcb19eba2a77a851392c12b9a",
+                           "sha256_after":  "bdcecf3ee631c3f071a3f94cd71e3ff05f3ecffbcb19eba2a77a851392c12b9a",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:31.3736612Z",
+                           "finished_at_utc":  "2026-12-23T15:35:31.7288165Z",
+                           "duration_ms":  355.11,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  5,
+                           "version":  "202611270005",
+                           "filename":  "202611270005_security_helpers_and_rls.sql",
+                           "sha256_before":  "30fd4209bdba847c2ba36075dbd159dec8412c31f1a6bc3c9fdc78dbc24ee306",
+                           "sha256_after":  "30fd4209bdba847c2ba36075dbd159dec8412c31f1a6bc3c9fdc78dbc24ee306",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:31.7386237Z",
+                           "finished_at_utc":  "2026-12-23T15:35:32.2635754Z",
+                           "duration_ms":  524.57,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  6,
+                           "version":  "202611300001",
+                           "filename":  "202611300001_identity_provisioning_and_profile_rpcs.sql",
+                           "sha256_before":  "1c397db434f0f7b082dd224eb144a482790b0bc6c9f30f5a813a1dc05987ac0d",
+                           "sha256_after":  "1c397db434f0f7b082dd224eb144a482790b0bc6c9f30f5a813a1dc05987ac0d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:32.2739225Z",
+                           "finished_at_utc":  "2026-12-23T15:35:32.5543563Z",
+                           "duration_ms":  280.38,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  7,
+                           "version":  "202611300002",
+                           "filename":  "202611300002_revoke_authenticated_identity_writes.sql",
+                           "sha256_before":  "1f1418beef13c8a177ec7977199e20229a8da88a6a7127d78ef4bfc3f33a4f94",
+                           "sha256_after":  "1f1418beef13c8a177ec7977199e20229a8da88a6a7127d78ef4bfc3f33a4f94",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:32.5663852Z",
+                           "finished_at_utc":  "2026-12-23T15:35:32.8192695Z",
+                           "duration_ms":  253.14,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  8,
+                           "version":  "202611300003",
+                           "filename":  "202611300003_liquidity_intent_rpcs.sql",
+                           "sha256_before":  "801983b047feeded357f488a67f7a2119fc8a2c1e819f046a4626211b5da9131",
+                           "sha256_after":  "801983b047feeded357f488a67f7a2119fc8a2c1e819f046a4626211b5da9131",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:32.8432993Z",
+                           "finished_at_utc":  "2026-12-23T15:35:33.1673605Z",
+                           "duration_ms":  323.99,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  9,
+                           "version":  "202612020001",
+                           "filename":  "202612020001_intent_discovery_rpc.sql",
+                           "sha256_before":  "6ac88b1e0af3af41c8ad380f3ab2e36603c5a2fbcf07f29dec383aa40d3e730f",
+                           "sha256_after":  "6ac88b1e0af3af41c8ad380f3ab2e36603c5a2fbcf07f29dec383aa40d3e730f",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:33.1763597Z",
+                           "finished_at_utc":  "2026-12-23T15:35:33.4947297Z",
+                           "duration_ms":  317.72,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  10,
+                           "version":  "202612020002",
+                           "filename":  "202612020002_match_requests_and_allocations.sql",
+                           "sha256_before":  "7e730cfee6d630141ff7b73ebfce637e2685a3613fede07a985eaf424ef61900",
+                           "sha256_after":  "7e730cfee6d630141ff7b73ebfce637e2685a3613fede07a985eaf424ef61900",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:33.5047683Z",
+                           "finished_at_utc":  "2026-12-23T15:35:33.8406177Z",
+                           "duration_ms":  335.86,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  11,
+                           "version":  "202612020003",
+                           "filename":  "202612020003_lifecycle_expiry_and_cancel_allocation.sql",
+                           "sha256_before":  "fcf567aaa772d215321a64e551d3be66ee97d4eb3b75251106a7ee63cd3824fd",
+                           "sha256_after":  "fcf567aaa772d215321a64e551d3be66ee97d4eb3b75251106a7ee63cd3824fd",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:33.8545834Z",
+                           "finished_at_utc":  "2026-12-23T15:35:34.2112927Z",
+                           "duration_ms":  356.62,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  12,
+                           "version":  "202612020004",
+                           "filename":  "202612020004_phase6_security_and_reputation_fixes.sql",
+                           "sha256_before":  "7635d0545a0e691f2bffc569fa1d8a01ef2c9ec6624636751bb389225425dca5",
+                           "sha256_after":  "7635d0545a0e691f2bffc569fa1d8a01ef2c9ec6624636751bb389225425dca5",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:34.2200962Z",
+                           "finished_at_utc":  "2026-12-23T15:35:34.5142225Z",
+                           "duration_ms":  294.27,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  13,
+                           "version":  "202612020005",
+                           "filename":  "202612020005_discovery_coarse_zone_coords.sql",
+                           "sha256_before":  "7de43af77bd99044675d8b958eab908a4f4c633c0372379b3d7c6df4b47a230b",
+                           "sha256_after":  "7de43af77bd99044675d8b958eab908a4f4c633c0372379b3d7c6df4b47a230b",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:34.5257583Z",
+                           "finished_at_utc":  "2026-12-23T15:35:34.8081814Z",
+                           "duration_ms":  281.84,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  14,
+                           "version":  "20261205072725",
+                           "filename":  "20261205072725_fix_overdue_liquidity_intent_validation.sql",
+                           "sha256_before":  "15c1ac4a935e105fb09be363d91b9049aae33b07c51f149d686f55517135e2c1",
+                           "sha256_after":  "15c1ac4a935e105fb09be363d91b9049aae33b07c51f149d686f55517135e2c1",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:34.8192736Z",
+                           "finished_at_utc":  "2026-12-23T15:35:35.1230764Z",
+                           "duration_ms":  303.9,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  15,
+                           "version":  "20261206033449",
+                           "filename":  "20261206033449_exchange_session_lifecycle_rpcs.sql",
+                           "sha256_before":  "c6b3666102c077bc309e81cf279c3dae7d63629290bd6d579f1a5b64f631b392",
+                           "sha256_after":  "c6b3666102c077bc309e81cf279c3dae7d63629290bd6d579f1a5b64f631b392",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:35.1393802Z",
+                           "finished_at_utc":  "2026-12-23T15:35:35.5008370Z",
+                           "duration_ms":  361.66,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  16,
+                           "version":  "20261206082200",
+                           "filename":  "20261206082200_fix_location_proposal_ordering.sql",
+                           "sha256_before":  "748ae2464c43f2d70e702872f82aae9d976f66a8f2f9e4ff6e7a57639b3fb905",
+                           "sha256_after":  "748ae2464c43f2d70e702872f82aae9d976f66a8f2f9e4ff6e7a57639b3fb905",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:35.5116529Z",
+                           "finished_at_utc":  "2026-12-23T15:35:35.7891262Z",
+                           "duration_ms":  277.11,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  17,
+                           "version":  "20261206102611",
+                           "filename":  "20261206102611_harden_notification_events_update_grant.sql",
+                           "sha256_before":  "af529b7221af19d7340bec190c02de26fe62fa1c429229d3970735366fac2b43",
+                           "sha256_after":  "af529b7221af19d7340bec190c02de26fe62fa1c429229d3970735366fac2b43",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:35.8020875Z",
+                           "finished_at_utc":  "2026-12-23T15:35:36.0584851Z",
+                           "duration_ms":  256.52,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  18,
+                           "version":  "20261207100825",
+                           "filename":  "20261207100825_enable_postgis_extensions_schema.sql",
+                           "sha256_before":  "5babf33c3ad4268bf4c1da9fdbc7835fb20de8e2ed61dd7d15fabdd483a3504d",
+                           "sha256_after":  "5babf33c3ad4268bf4c1da9fdbc7835fb20de8e2ed61dd7d15fabdd483a3504d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:36.0738697Z",
+                           "finished_at_utc":  "2026-12-23T15:35:36.3260607Z",
+                           "duration_ms":  252.63,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  19,
+                           "version":  "20261207100919",
+                           "filename":  "20261207100919_enable_pg_cron.sql",
+                           "sha256_before":  "334fa028c2775539aec724587167daaee1d74e4a08ce0bdcfbac561c8e40dc92",
+                           "sha256_after":  "334fa028c2775539aec724587167daaee1d74e4a08ce0bdcfbac561c8e40dc92",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:36.3361980Z",
+                           "finished_at_utc":  "2026-12-23T15:35:36.6150054Z",
+                           "duration_ms":  278.16,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  20,
+                           "version":  "20261209064322",
+                           "filename":  "20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql",
+                           "sha256_before":  "5911de3f5c629464f6d5e237bf01b7d095a02b1bb62e64280b54a3031b45e7ac",
+                           "sha256_after":  "5911de3f5c629464f6d5e237bf01b7d095a02b1bb62e64280b54a3031b45e7ac",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:36.6267289Z",
+                           "finished_at_utc":  "2026-12-23T15:35:36.9244807Z",
+                           "duration_ms":  297.46,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  21,
+                           "version":  "20261209154000",
+                           "filename":  "20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql",
+                           "sha256_before":  "929cc86e6f4cdbd24df064aac13c5b5f952fe34487f1e3393ce7427663b12e81",
+                           "sha256_after":  "929cc86e6f4cdbd24df064aac13c5b5f952fe34487f1e3393ce7427663b12e81",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:36.9376384Z",
+                           "finished_at_utc":  "2026-12-23T15:35:37.2622451Z",
+                           "duration_ms":  323.85,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  22,
+                           "version":  "20261209162000",
+                           "filename":  "20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+                           "sha256_before":  "77093c57f85cbf99fc3985b01db2e2abfaef1070e293bde95f74175af1c114f6",
+                           "sha256_after":  "77093c57f85cbf99fc3985b01db2e2abfaef1070e293bde95f74175af1c114f6",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:37.2748843Z",
+                           "finished_at_utc":  "2026-12-23T15:35:37.5838910Z",
+                           "duration_ms":  308.62,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  23,
+                           "version":  "20261210150000",
+                           "filename":  "20261210150000_stage_4_40_intent_lifecycle_idempotency.sql",
+                           "sha256_before":  "2e1e561a286531cf87dd53936f52d1521a0f1aaa818e5837a2f22fd58bec72d0",
+                           "sha256_after":  "2e1e561a286531cf87dd53936f52d1521a0f1aaa818e5837a2f22fd58bec72d0",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:37.5981721Z",
+                           "finished_at_utc":  "2026-12-23T15:35:37.9142058Z",
+                           "duration_ms":  315.57,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  24,
+                           "version":  "20261210160000",
+                           "filename":  "20261210160000_stage_4_42_idempotency_retention_and_sha256.sql",
+                           "sha256_before":  "b8d625353c2908e0c72f2b3e10f284da2bad1f5a80f8b9b97a22847d7f9ae46b",
+                           "sha256_after":  "b8d625353c2908e0c72f2b3e10f284da2bad1f5a80f8b9b97a22847d7f9ae46b",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:37.9233413Z",
+                           "finished_at_utc":  "2026-12-23T15:35:38.3320877Z",
+                           "duration_ms":  408.89,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  25,
+                           "version":  "20261211120000",
+                           "filename":  "20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+                           "sha256_before":  "a5ebfd552494de6d1b660730f06f7e6bb95310267e7f1c1983c7f6fd9ddd755e",
+                           "sha256_after":  "a5ebfd552494de6d1b660730f06f7e6bb95310267e7f1c1983c7f6fd9ddd755e",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:38.3450904Z",
+                           "finished_at_utc":  "2026-12-23T15:35:38.7016171Z",
+                           "duration_ms":  356.56,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  26,
+                           "version":  "20261211130000",
+                           "filename":  "20261211130000_stage_4_45_m2_moderator_rpcs.sql",
+                           "sha256_before":  "7d1839efc943867fbf2ad848556147e3118db4a7ce8f8a73f763aca2d229e426",
+                           "sha256_after":  "7d1839efc943867fbf2ad848556147e3118db4a7ce8f8a73f763aca2d229e426",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:38.7122651Z",
+                           "finished_at_utc":  "2026-12-23T15:35:39.0241123Z",
+                           "duration_ms":  311.48,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  27,
+                           "version":  "20261216150000",
+                           "filename":  "20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+                           "sha256_before":  "3521242889134a5aa6da0ac934ff3c4c1620c890d744e4955efd8547861996cd",
+                           "sha256_after":  "3521242889134a5aa6da0ac934ff3c4c1620c890d744e4955efd8547861996cd",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:39.0394047Z",
+                           "finished_at_utc":  "2026-12-23T15:35:39.3997928Z",
+                           "duration_ms":  360.34,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  28,
+                           "version":  "20261216160000",
+                           "filename":  "20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+                           "sha256_before":  "4e2a3f04d4d682a9948514cce93c7a1350d03c2f38a5631b25a99e85ed9fde75",
+                           "sha256_after":  "4e2a3f04d4d682a9948514cce93c7a1350d03c2f38a5631b25a99e85ed9fde75",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:39.4132062Z",
+                           "finished_at_utc":  "2026-12-23T15:35:39.7571241Z",
+                           "duration_ms":  343,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  29,
+                           "version":  "20261216170000",
+                           "filename":  "20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql",
+                           "sha256_before":  "672bdaa32f764bf80350c81e4034085f5d137d332dd19c83405aae8952aad712",
+                           "sha256_after":  "672bdaa32f764bf80350c81e4034085f5d137d332dd19c83405aae8952aad712",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:39.7681504Z",
+                           "finished_at_utc":  "2026-12-23T15:35:40.0138870Z",
+                           "duration_ms":  245.88,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  30,
+                           "version":  "20261218000000",
+                           "filename":  "20261218000000_stage_4_2_f_cld_03_option_a.sql",
+                           "sha256_before":  "ee0f74bf7999602a58506f5b3cc878ff5599590094d121f8cc816829ec84e7e0",
+                           "sha256_after":  "ee0f74bf7999602a58506f5b3cc878ff5599590094d121f8cc816829ec84e7e0",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:40.0257621Z",
+                           "finished_at_utc":  "2026-12-23T15:35:40.3199191Z",
+                           "duration_ms":  293.5,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  31,
+                           "version":  "20261220150000",
+                           "filename":  "20261220150000_day3_conversations_and_chat_rpcs.sql",
+                           "sha256_before":  "a52ac841c1f5ee0ac4119d14e3cc7853cda5352632e867d9c830229ba6b5f47f",
+                           "sha256_after":  "a52ac841c1f5ee0ac4119d14e3cc7853cda5352632e867d9c830229ba6b5f47f",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:40.3305500Z",
+                           "finished_at_utc":  "2026-12-23T15:35:40.6865646Z",
+                           "duration_ms":  356.02,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  32,
+                           "version":  "20261221120000",
+                           "filename":  "20261221120000_day3_messages_security_remediation.sql",
+                           "sha256_before":  "c7f1c8c47a10b655e018310c2c86122e6c5cc53881d0547463a5109bb503e657",
+                           "sha256_after":  "c7f1c8c47a10b655e018310c2c86122e6c5cc53881d0547463a5109bb503e657",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:40.6983379Z",
+                           "finished_at_utc":  "2026-12-23T15:35:41.0299919Z",
+                           "duration_ms":  331.15,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  33,
+                           "version":  "20261222120000",
+                           "filename":  "20261222120000_day6_7_trust_block_report_foundation.sql",
+                           "sha256_before":  "c067794b70736eb7fcd26c6e585d79024a3242e4ea477cf4ff266cb626467d45",
+                           "sha256_after":  "c067794b70736eb7fcd26c6e585d79024a3242e4ea477cf4ff266cb626467d45",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:41.0450877Z",
+                           "finished_at_utc":  "2026-12-23T15:35:41.3963488Z",
+                           "duration_ms":  350.82,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  34,
+                           "version":  "20261222180000",
+                           "filename":  "20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql",
+                           "sha256_before":  "9b26bb6fd7e2d2023c91202cec85fe1d3d16e77e9a1d8ec51f58589695c4373d",
+                           "sha256_after":  "9b26bb6fd7e2d2023c91202cec85fe1d3d16e77e9a1d8ec51f58589695c4373d",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:41.4060163Z",
+                           "finished_at_utc":  "2026-12-23T15:35:41.6979950Z",
+                           "duration_ms":  291.57,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       },
+                       {
+                           "order":  35,
+                           "version":  "20261222200000",
+                           "filename":  "20261222200000_day6_7_sec_db_02_enumeration_remediation.sql",
+                           "sha256_before":  "fdfa15644b614b05a9a844a67af7e70cd49af90ebdf33a2b1fbb464a1c9bed97",
+                           "sha256_after":  "fdfa15644b614b05a9a844a67af7e70cd49af90ebdf33a2b1fbb464a1c9bed97",
+                           "checksum_match":  true,
+                           "started_at_utc":  "2026-12-23T15:35:41.7072903Z",
+                           "finished_at_utc":  "2026-12-23T15:35:41.9920073Z",
+                           "duration_ms":  283.89,
+                           "exit_code":  0,
+                           "status":  "PASS",
+                           "error_details":  null
+                       }
+                   ],
+    "sql_regression_summary":  {
+                                   "total":  24,
+                                   "passed":  24,
+                                   "failed":  0,
+                                   "total_duration_ms":  10047.46
+                               },
+    "sql_regression_suites":  [
+                                  {
+                                      "suite":  "verify_day3_conversations_and_chat.sql",
+                                      "duration_ms":  487.45,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage2_schema.sql",
+                                      "duration_ms":  425.85,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_13_a_fixtures.sql",
+                                      "duration_ms":  564.59,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_3_f_cld_03_blocked_pair.sql",
+                                      "duration_ms":  399.48,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_35_hardening.sql",
+                                      "duration_ms":  469.54,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_39_batch1.sql",
+                                      "duration_ms":  410.34,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_39_batch2_disputes.sql",
+                                      "duration_ms":  452.15,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_40_intent_idempotency.sql",
+                                      "duration_ms":  312.98,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_42_idempotency_retention.sql",
+                                      "duration_ms":  511.13,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m1_moderator_hardening.sql",
+                                      "duration_ms":  447.93,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m2_moderator_rpcs.sql",
+                                      "duration_ms":  430.12,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m6_a_authorization_remediation.sql",
+                                      "duration_ms":  534.55,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m6_b_moderator_reassignment_and_recovery.sql",
+                                      "duration_ms":  502.19,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_45_m6_c_detail_truncation_metadata.sql",
+                                      "duration_ms":  366.24,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_day6_7_block_and_report.sql",
+                                      "duration_ms":  523.98,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_notification_permissions.sql",
+                                      "duration_ms":  256.62,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_overdue_intent_fix.sql",
+                                      "duration_ms":  284.87,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase1_identity.sql",
+                                      "duration_ms":  233.53,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase2_intents.sql",
+                                      "duration_ms":  320.02,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase3_discovery.sql",
+                                      "duration_ms":  351.73,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase4_matching.sql",
+                                      "duration_ms":  337.68,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase5_lifecycle.sql",
+                                      "duration_ms":  402.23,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase6_final.sql",
+                                      "duration_ms":  326.24,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  },
+                                  {
+                                      "suite":  "verify_stage4_phase7_exchange_session.sql",
+                                      "duration_ms":  696.02,
+                                      "exit_code":  0,
+                                      "status":  "PASS",
+                                      "error_details":  null
+                                  }
+                              ],
+    "service_and_integration_checks":  {
+                                           "m6_b_concurrency":  {
+                                                                    "status":  "PASS",
+                                                                    "duration_ms":  20270.95,
+                                                                    "races":  3
+                                                                },
+                                           "stage4_13_a_http_and_aal2":  {
+                                                                             "status":  "PASS",
+                                                                             "duration_ms":  5129.11
+                                                                         },
+                                           "stage4_45_m6_c_kong_gotrue":  {
+                                                                              "status":  "PASS",
+                                                                              "duration_ms":  2591.25
+                                                                          },
+                                           "stage4_45_m6_d_kong_totp_aal2":  {
+                                                                                 "status":  "PASS",
+                                                                                 "duration_ms":  5637.65
+                                                                             },
+                                           "host_loopback_auth_health":  {
+                                                                             "status":  "PASS",
+                                                                             "url":  "http://127.0.0.1:54421/auth/v1/health",
+                                                                             "http_status":  200
+                                                                         },
+                                           "host_loopback_rest_health_ping":  {
+                                                                                  "status":  "PASS",
+                                                                                  "url":  "http://127.0.0.1:54421/rest/v1/rpc/health_ping",
+                                                                                  "http_status":  200
+                                                                              },
+                                           "host_loopback_phone_otp_flow":  {
+                                                                                "mechanism":  "GOTRUE_SMS_TEST_OTP",
+                                                                                "status":  "PASS",
+                                                                                "otp_status":  200,
+                                                                                "verify_status":  200
+                                                                            },
+                                           "realtime_websocket_conversations":  {
+                                                                                    "status":  "PASS",
+                                                                                    "conversations_subscribe":  "ok",
+                                                                                    "host_ws_open":  true,
+                                                                                    "messages_subscribe":  "error_rejected"
+                                                                                }
+                                       },
+    "synthetic_identities":  [
+                                 {
+                                     "phone":  "+919999999901",
+                                     "account_status":  "active",
+                                     "persona":  "Ordinary User A",
+                                     "role":  "user",
+                                     "public_id":  "LEX-STGA22",
+                                     "shared_allocation_with":  "LEX-STGB33"
+                                 },
+                                 {
+                                     "phone":  "+919999999902",
+                                     "account_status":  "active",
+                                     "persona":  "Ordinary User B",
+                                     "role":  "user",
+                                     "public_id":  "LEX-STGB33",
+                                     "shared_allocation_with":  "LEX-STGA22"
+                                 },
+                                 {
+                                     "phone":  "+919999999903",
+                                     "account_status":  "active",
+                                     "persona":  "Outsider User C",
+                                     "role":  "user",
+                                     "public_id":  "LEX-STGC44",
+                                     "shared_allocation_with":  null
+                                 },
+                                 {
+                                     "phone":  "+919999999904",
+                                     "account_status":  "suspended",
+                                     "persona":  "Suspended User D",
+                                     "role":  "user",
+                                     "public_id":  "LEX-STGD55",
+                                     "shared_allocation_with":  null
+                                 },
+                                 {
+                                     "phone":  "+919999999905",
+                                     "account_status":  "active",
+                                     "persona":  "Moderator M1",
+                                     "role":  "moderator",
+                                     "public_id":  "LEX-STGM99",
+                                     "shared_allocation_with":  null
+                                 }
+                             ],
+    "isolation_verification":  {
+                                   "protected_cloud_untouched":  "odfnltinkpjwsafvjbon (never connected or modified)",
+                                   "protected_local_db_untouched":  "supabase_db_local_exchange (PG 15.20, 29 migrations preserved)",
+                                   "native_pg_untouched":  "PostgreSQL 18.4 (untouched)",
+                                   "flutter_config_no_service_role_key":  true,
+                                   "flutter_config_loopback_only":  true,
+                                   "kong_loopback_binding_only":  "127.0.0.1:54421-\u003e8000/tcp",
+                                   "public_internet_exposure":  false
+                               },
+    "verdict":  "READY FOR PHASE 3C — FLUTTER LIVE INTEGRATION"
+}

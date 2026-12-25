@@ -35,6 +35,11 @@ class IdentitySetupScreen extends ConsumerWidget {
     }
 
     final isSuspended = identityState.errorCode == 'account_suspended';
+    final isDeleted = identityState.errorCode == 'account_deleted';
+    final isPendingDeletion =
+        identityState.errorCode == 'account_pending_deletion';
+    final isNonRetryableAccountState =
+        isSuspended || isDeleted || isPendingDeletion;
 
     return Scaffold(
       appBar: AppBar(
@@ -55,13 +60,19 @@ class IdentitySetupScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Icon(
-                  isSuspended ? Icons.block_outlined : Icons.cloud_off_outlined,
+                  isNonRetryableAccountState
+                      ? Icons.block_outlined
+                      : Icons.cloud_off_outlined,
                   size: 48,
                   color: colorScheme.error,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  isSuspended
+                  isDeleted
+                      ? 'Account Deleted'
+                      : isPendingDeletion
+                      ? 'Account Deletion Pending'
+                      : isSuspended
                       ? 'Account Not Active'
                       : 'Could Not Complete Setup',
                   style: textTheme.titleLarge,
@@ -75,7 +86,14 @@ class IdentitySetupScreen extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                if (!isSuspended) ...[
+                if (isPendingDeletion) ...[
+                  LexPrimaryButton(
+                    label: 'View Deletion Status',
+                    icon: Icons.privacy_tip_outlined,
+                    onPressed: () => context.go(RouteNames.deleteAccountPath),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ] else if (!isNonRetryableAccountState) ...[
                   LexPrimaryButton(
                     label: 'Retry Setup',
                     icon: Icons.refresh_rounded,

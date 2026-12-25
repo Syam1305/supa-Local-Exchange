@@ -1,0 +1,94 @@
+{
+  "phase": "Stage 4 Phase 4.1 — Moderator Onboarding & MFA Closure",
+  "closure_target": "CLS-01",
+  "requirement_id": "S4-REQ-12",
+  "date_utc": "2026-12-24",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "git_head": "d20edaf1dcc7dba30f5dd9dcc01bdc33f8779495",
+  "verdict": "PASS — CLS-01 CLOSED",
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "local_protected_supabase_db_local_exchange": {
+      "status": "untouched",
+      "observed_schema_migrations_count": 29
+    },
+    "native_windows_postgresql_18_4": "untouched"
+  },
+  "artifacts": {
+    "migration_36": {
+      "path": "supabase/migrations/20261224120000_phase4_1_moderator_onboarding_hardening.sql",
+      "sha256": "1D89691CDFF561DDA8FBA706AD2667247F1CBFA47A8126729529C301D171F81A",
+      "rpcs": [
+        "public.grant_moderator_role(UUID, TEXT, TEXT, TEXT)",
+        "public.revoke_moderator_role(UUID, TEXT, TEXT)",
+        "public.get_my_moderation_capabilities()"
+      ]
+    },
+    "sql_security_suite": {
+      "path": "supabase/tests/verify_stage4_phase4_1_moderator_onboarding.sql",
+      "sha256": "E2F09B47288E5D1BCD1D05AC18C09E8841D1B196197BB8A6E57722E442A7EA85"
+    },
+    "flutter_test_file": {
+      "path": "test/features/moderation/moderator_phase4_1_onboarding_mfa_test.dart"
+    },
+    "runbook": {
+      "path": "docs/stage4/moderator_provisioning_and_revocation_runbook.md"
+    }
+  },
+  "checks": {
+    "fresh_disposable_pg17_migrations": {
+      "passed": 36,
+      "total": 36,
+      "unpinned_security_definer": 0,
+      "temp_containers_remaining": 0,
+      "status": "PASS"
+    },
+    "fresh_disposable_pg17_sql_suites": {
+      "passed": 25,
+      "total": 25,
+      "status": "PASS"
+    },
+    "staging_http_gotrue_postgrest": {
+      "gateway": "http://127.0.0.1:54421",
+      "passed": 17,
+      "total": 17,
+      "key_assertions": [
+        "M1 phone-only grant_moderator_role rejected with 403 STAFF_EMAIL_REQUIRED",
+        "M1 phone-only GoTrue TOTP enroll rejected with 500 Error generating QR Code",
+        "Unverified staff email grant_moderator_role rejected with 403 STAFF_EMAIL_UNVERIFIED",
+        "Ordinary user grant_moderator_role rejected with 403 FORBIDDEN_ADMIN_ONLY",
+        "Verified staff email grant_moderator_role succeeded with 200 and role.granted audit log",
+        "AAL1 moderator queue rejected with 403 MFA_REQUIRED",
+        "Verified staff email GoTrue TOTP enroll (200) + challenge/verify (200 AAL2) unlocked queue (200)",
+        "revoke_moderator_role immediately denied active AAL2 JWT on queue with 403 FORBIDDEN_MODERATOR_ONLY",
+        "GoTrue global logout POST /auth/v1/logout?scope=global returned 204 and invalidated refresh token (400)"
+      ],
+      "status": "PASS"
+    },
+    "flutter_live_android_emulator": {
+      "device": "emulator-5554",
+      "package": "com.localexchange.local_exchange",
+      "passed": 6,
+      "total": 6,
+      "key_assertions": [
+        "Ordinary user Phone OTP sign-in preserved; Moderator Workspace hidden",
+        "Verified-staff-email moderator Phone OTP sign-in (AAL1) shows Moderator Workspace (MFA Required)",
+        "Moderation route renders ModeratorMfaGateView",
+        "Invalid 6-digit TOTP rejected; AAL2 gate remains locked",
+        "Live RFC 6238 TOTP unlocks Moderator Dashboard at AAL2",
+        "Live revoke_moderator_role immediately triggers Moderator Access Denied"
+      ],
+      "status": "PASS"
+    },
+    "flutter_static_and_unit_tests": {
+      "flutter_analyze": "No issues found",
+      "dart_format_check": "143 files (0 changed)",
+      "flutter_test_full": {
+        "passed": 206,
+        "total": 206,
+        "status": "PASS"
+      },
+      "git_diff_check": "exit_code_0"
+    }
+  }
+}
