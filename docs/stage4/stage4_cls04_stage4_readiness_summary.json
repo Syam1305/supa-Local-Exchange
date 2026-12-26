@@ -1,0 +1,284 @@
+{
+  "audit_metadata": {
+    "project": "LocalExchange",
+    "audit_name": "CLS-04 Closure Audit and Stage 4 Readiness Assessment",
+    "audit_date": "2026-12-26",
+    "audit_mode": "read_only",
+    "workspace": "C:\\Projects\\LocalExchange",
+    "repository_url": "https://github.com/Syam1305/supa-Local-Exchange",
+    "supabase_project_ref": "odfnltinkpjwsafvjbon",
+    "report_path": "C:\\Projects\\LocalExchange\\docs\\stage4\\stage4_cls04_closure_and_stage4_readiness_audit.md"
+  },
+  "git_and_workspace_integrity": {
+    "branch": "main",
+    "head_sha": "e4427f2e623907dcfd273b2d90879f8139680d5c",
+    "cached_origin_main_sha": "e4427f2e623907dcfd273b2d90879f8139680d5c",
+    "ahead_count": 0,
+    "behind_count": 0,
+    "tracked_modified": 0,
+    "tracked_staged": 0,
+    "tracked_deleted": 0,
+    "diff_check_exit_code": 0,
+    "pre_audit_untracked_count": 25,
+    "pre_audit_untracked_summary": {
+      "cls04_docs_stage4_files": 24,
+      "uncommitted_migrations": [
+        "supabase/migrations/20261226132352_phase4_4_provision_user_phone_verification_hardening.sql"
+      ]
+    },
+    "inventory_counts": {
+      "migrations_sql": 44,
+      "edge_functions_count": 3,
+      "edge_function_files": 7,
+      "lib_dart_files": 118,
+      "lib_direct_postgrest_from_calls": 0,
+      "test_dart_files": 43,
+      "supabase_test_sql_files": 28,
+      "supabase_test_ps1_files": 7
+    }
+  },
+  "cloud_deployment_verification": {
+    "project_ref": "odfnltinkpjwsafvjbon",
+    "region": "ap-south-1",
+    "status": "ACTIVE_HEALTHY",
+    "postgres_version": "17.12.0.002",
+    "applied_migrations_count": 44,
+    "pending_migrations_count": 0,
+    "remote_only_drift_count": 0,
+    "ledger_min_version": "202611270001",
+    "ledger_max_version": "20261226180000",
+    "has_corrective_20261226132352": true,
+    "has_final_20261226180000": true,
+    "public_tables_total": 29,
+    "public_tables_rls_enabled": 29,
+    "public_tables_missing_rls": [],
+    "security_definer_total": 97,
+    "security_definer_public": 86,
+    "security_definer_private": 11,
+    "security_definer_unpinned": 0,
+    "security_definer_pub_or_anon_exec": 0,
+    "private_authenticated_exec_or_usage": 0,
+    "realtime_publications": [
+      "public.conversations"
+    ],
+    "cls02_utc_rpc_count": 5,
+    "active_cron_jobs": [
+      {
+        "jobid": 1,
+        "jobname": "lex_expire_stale_lifecycle_records",
+        "schedule": "* * * * *"
+      },
+      {
+        "jobid": 2,
+        "jobname": "lex_cleanup_expired_idempotency_keys",
+        "schedule": "0 * * * *"
+      }
+    ],
+    "expected_rpc_contracts_total": 14,
+    "expected_rpc_contracts_matched": 14,
+    "deployed_edge_functions_count": 0,
+    "live_table_counts": {
+      "auth_users": 6,
+      "auth_phone_confirmed": 4,
+      "platform_users": 4,
+      "verified_verification_records": 4,
+      "phone_verified_profiles": 4,
+      "liquidity_intents": 2,
+      "match_requests": 1,
+      "match_allocations": 1,
+      "conversations": 1,
+      "messages": 0,
+      "disputes": 0,
+      "user_reports": 0,
+      "user_blocks": 0,
+      "match_events": 6,
+      "notification_events": 7,
+      "reputation_events": 2,
+      "audit_logs": 21,
+      "call_sessions": 0,
+      "temporary_location_shares": 0,
+      "appeals": 0
+    }
+  },
+  "backup_and_recovery": {
+    "cloud_pitr_enabled": false,
+    "cloud_walg_enabled": true,
+    "cloud_managed_backups_count": 0,
+    "pre_cls04_backup_dir": "C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350",
+    "artifacts": [
+      {
+        "file": "roles.sql",
+        "bytes": 297,
+        "sha256": "25873CEC56A2CC6514E204F420231777F85C03DA818CAA7090CDCDFA89776ECD"
+      },
+      {
+        "file": "schema.sql",
+        "bytes": 379007,
+        "sha256": "09BC94A060F16324AEDF4A3DA4C4B1A299A43B242F1C2DC3D2D73C83CB1EB6E3"
+      },
+      {
+        "file": "data.sql",
+        "bytes": 43727,
+        "sha256": "261DD1F648E1DD4EDC6295E80D375AFC8907060353EB4904527F2D14C7C1A4A7"
+      },
+      {
+        "file": "platform_excluded_metadata.json",
+        "bytes": 8940,
+        "sha256": "9AF2E2724048E85CF159C1D108A5DFE436C6F9094B37BB187775D807446E47D0"
+      }
+    ],
+    "post_cls04_snapshot_captured": false
+  },
+  "security_findings": [
+    {
+      "id": "SEC-01",
+      "severity": "critical",
+      "classification": "verified_fact",
+      "title": "Supabase Cloud PITR and automated backups disabled",
+      "detail": "supabase backups list on odfnltinkpjwsafvjbon reports pitr_enabled=false and backups=[]."
+    },
+    {
+      "id": "SEC-02",
+      "severity": "high",
+      "classification": "verified_fact",
+      "title": "Zero Edge Functions deployed and CI deletion scheduler inactive",
+      "detail": "supabase functions list reports 0 deployed functions; request-account-deletion, reconcile-account-deletions, and expire-stale-allocations exist only locally."
+    },
+    {
+      "id": "SEC-03",
+      "severity": "high",
+      "classification": "verified_fact",
+      "title": "Production Indian SMS OTP hook pending and remote test_otp overrides noted",
+      "detail": "Local supabase/config.toml has Twilio placeholders and 3 test_otp numbers; CLS-04 Phase 4D noted 2 remote test_otp overrides."
+    },
+    {
+      "id": "SEC-04",
+      "severity": "medium",
+      "classification": "verified_fact",
+      "title": "Direct SELECT RLS remains enabled on public.user_reports alongside unused INSERT policy object",
+      "detail": "pg_policies on Cloud confirms user_reports_select_reporter_or_mod (authenticated SELECT allowed for caller's own reports or non-self is_admin_user()) and user_reports_insert_reporter object even though authenticated lacks INSERT table grant; platform_users_select_own omits (SELECT auth.uid())."
+    },
+    {
+      "id": "SEC-05",
+      "severity": "low",
+      "classification": "verified_fact",
+      "title": "Cloud Auth leaked password protection disabled",
+      "detail": "Reported as WARN in CLS-04 Phase 4A advisor inspection."
+    },
+    {
+      "id": "SEC-06",
+      "severity": "info",
+      "classification": "verified_fact",
+      "title": "Synthetic staging rows and 0 Vault secrets present on Cloud",
+      "detail": "Live DB holds 6 auth users, 4 platform users, 21 audit logs, 7 pending notification_events, and 0 vault secrets."
+    }
+  ],
+  "stage4_feature_matrix": [
+    { "id": 1, "area": "Non-custodial architecture and domain boundaries", "status": "FULLY_IMPLEMENTED" },
+    { "id": 2, "area": "Phone OTP authentication and session lifecycle", "status": "PARTIALLY_IMPLEMENTED", "gap": "Production SMS Hook / TRAI DLT & Cloud test_otp cleanup" },
+    { "id": 3, "area": "Pseudonymized identity and profile management", "status": "FULLY_IMPLEMENTED" },
+    { "id": 4, "area": "Liquidity intents creation, partial matching, and lifecycle", "status": "FULLY_IMPLEMENTED" },
+    { "id": 5, "area": "Geospatial coarse discovery and Google Maps", "status": "FULLY_IMPLEMENTED" },
+    { "id": 6, "area": "Match requests and atomic allocations", "status": "FULLY_IMPLEMENTED" },
+    { "id": 7, "area": "Exchange sessions, meeting proposals, and completion", "status": "FULLY_IMPLEMENTED" },
+    { "id": 8, "area": "Text-only chat and Realtime privacy", "status": "FULLY_IMPLEMENTED" },
+    { "id": 9, "area": "Trust, user blocking, and counterparty reporting", "status": "FULLY_IMPLEMENTED" },
+    { "id": 10, "area": "Disputes and moderator AAL2 workflow", "status": "PARTIALLY_IMPLEMENTED", "gap": "No Flutter UI for grant/revoke moderator role onboarding" },
+    { "id": 11, "area": "Admin user reports triage (CLS-02 Part 2)", "status": "FULLY_IMPLEMENTED" },
+    { "id": 12, "area": "Self-service account deletion and anonymization (CLS-02 Part 1)", "status": "PARTIALLY_IMPLEMENTED", "gap": "Edge Functions not deployed on Cloud; Deno tests unrun locally; GitHub secrets not verified" },
+    { "id": 13, "area": "Notifications and device token delivery", "status": "DATABASE_ONLY", "gap": "notification_events and device_tokens tables exist, but no FCM client SDK/UI or push Edge worker" },
+    { "id": 14, "area": "Appeals workflow", "status": "DATABASE_ONLY", "gap": "appeals table/RLS/model enum only; excluded from CLS-02 Part 2 scope" },
+    { "id": 15, "area": "Temporary live location sharing", "status": "DATABASE_ONLY", "gap": "temporary_location_shares table/RLS/block revocation triggers only; no RPCs or Flutter UI" },
+    { "id": 16, "area": "Background lifecycle jobs and Edge worker operations", "status": "PARTIALLY_IMPLEMENTED", "gap": "2 pg_cron SQL jobs active on Cloud; HTTP Edge workers and GitHub scheduler not deployed" },
+    { "id": 17, "area": "Voice communication (LiveKit)", "status": "CONFIG_OR_PLANNED_ONLY", "gap": "call_sessions/call_participants tables and EnvConfig.livekitWssUrl only; no SDK, token minter, RPCs, or UI" }
+  ],
+  "edge_functions_matrix": [
+    {
+      "name": "request-account-deletion",
+      "local_status": "implemented",
+      "cloud_status": "not_deployed",
+      "required_secrets": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
+      "deno_unit_tests_count": 4,
+      "deno_tests_live_status": "not_verified_deno_absent"
+    },
+    {
+      "name": "reconcile-account-deletions",
+      "local_status": "implemented",
+      "cloud_status": "not_deployed",
+      "required_secrets": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+      "deno_unit_tests_count": 4,
+      "deno_tests_live_status": "not_verified_deno_absent"
+    },
+    {
+      "name": "expire-stale-allocations",
+      "local_status": "implemented",
+      "cloud_status": "not_deployed",
+      "required_secrets": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+      "deno_unit_tests_count": 0,
+      "deno_tests_live_status": "no_unit_test_file_bundle_verified_phase1"
+    }
+  ],
+  "livekit_readiness": {
+    "schema_tables_present": ["public.call_sessions", "public.call_participants"],
+    "rls_enabled": true,
+    "client_env_var_present": "LIVEKIT_WSS_URL",
+    "pubspec_livekit_sdk_present": false,
+    "token_minting_edge_function_present": false,
+    "voice_rpcs_present": false,
+    "call_ui_present": false,
+    "ready_for_immediate_stage5_without_prereqs": false
+  },
+  "testing_status": {
+    "live_session_checks": {
+      "flutter_analyze_no_pub": {
+        "executed": true,
+        "exit_code": 0,
+        "issues_found": 0,
+        "duration_seconds": 160.6
+      },
+      "flutter_test_no_pub": {
+        "executed": true,
+        "exit_code": 1,
+        "discovered_files": 43,
+        "passed_files": 0,
+        "failed_to_load_files": 43,
+        "reason": "WebSocketException: HTTP status code 403 on 127.0.0.1 while HTTP_PROXY/HTTPS_PROXY are set and NO_PROXY is unset"
+      },
+      "deno_unit_tests": {
+        "executed": false,
+        "total_cases": 8,
+        "reason": "deno CLI binary not installed on Windows host (NBW-02)"
+      },
+      "cloud_readonly_sql_checks": {
+        "executed": true,
+        "exit_code": 0,
+        "checks_passed": "q1_ledger..q11_rpc_contracts, pg_policies(user_reports,platform_users), 17 table counts"
+      }
+    },
+    "prior_documented_checks_not_rerun_here": {
+      "cls04_phase1_pg17_migrations": "43/43 PASS",
+      "cls04_phase1_sql_suites": "28/28 PASS",
+      "cls04_phase1_gotrue_and_concurrency": "4/4 PASS",
+      "cls04_phase4c_snapshot_restore_plus_44_migrations": "19/19 PASS",
+      "milestone3_flutter_tests_no_proxy": "237/237 PASS (-j 1, 0 skipped)"
+    }
+  },
+  "verdicts": {
+    "cls04_cloud_database_deployment_closure": {
+      "status": "CLOSED_ON_CLOUD_WITH_UNCOMMITTED_LOCAL_ARTIFACTS",
+      "summary": "All 44 migrations including 20261226132352 are applied and validated on Cloud; commit #41 and CLS-04 artifacts to Git."
+    },
+    "stage4_technical_implementation_readiness": {
+      "status": "SUBSTANTIALLY_COMPLETE_CONDITIONAL",
+      "summary": "Core non-custodial Stage 4 MVP backend and Flutter client are implemented; requires Edge deploy, Deno CI verification, and clean proxy-free flutter test re-verification."
+    },
+    "production_launch_readiness": {
+      "status": "NOT_READY",
+      "summary": "Blocked by disabled Cloud PITR, 0/3 deployed Edge Functions, absent push delivery pipeline, pending production SMS/Auth hardening, and unverified device/DPDP gates."
+    },
+    "stage5_livekit_voice_readiness": {
+      "status": "NOT_READY_SCHEMA_AND_CONFIG_ONLY",
+      "summary": "Database call tables and LIVEKIT_WSS_URL placeholder exist, but SDK, RPCs, token minter, moderation webhooks, and UI are unbuilt."
+    }
+  }
+}

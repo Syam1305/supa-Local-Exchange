@@ -1,0 +1,176 @@
+﻿{
+    "phase":  "CLS-04 Phase 4C",
+    "date":  "2026-12-26",
+    "verdict":  "A. Remediation complete — ready for explicit owner deployment authorization.",
+    "environment":  {
+                        "postgres":  "public.ecr.aws/supabase/postgres:17.12.0.002",
+                        "gotrue":  "public.ecr.aws/supabase/gotrue:v2.199.0",
+                        "storage_api":  "public.ecr.aws/supabase/storage-api:v1.103.0",
+                        "postgrest":  "public.ecr.aws/supabase/postgrest:v16.6",
+                        "kong":  "public.ecr.aws/supabase/kong:2.8.1",
+                        "backup_source":  "C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350"
+                    },
+    "totals":  {
+                   "total_checks":  19,
+                   "passed":  19,
+                   "failed":  0
+               },
+    "results":  [
+                    {
+                        "name":  "phase3b_cloud_snapshot_restore_30",
+                        "category":  "backup_restore",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  3573.2,
+                        "summary":  "roles=0, schema=0, data=0, ledger_cron=0"
+                    },
+                    {
+                        "name":  "migration_replay_31_to_44",
+                        "category":  "migration_replay",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  7284.9,
+                        "summary":  "14/14 pending migrations (#31-#44 inclusive of 20261226132352 at pos 41) applied cleanly"
+                    },
+                    {
+                        "name":  "stage4_cls04_phase4b_post_deployment_validation.sql",
+                        "category":  "post_deployment_validation",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  258.1,
+                        "summary":  "Direct psql ON_ERROR_STOP=1 execution exited 0 with zero nonexistent columns or functions"
+                    },
+                    {
+                        "name":  "programmatic_post_deployment_invariants",
+                        "category":  "security_and_catalog_audit",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  0,
+                        "summary":  "NOTICE:  POST_VALIDATION_ASSERTIONS_ALL_PASS|secdef_defects=0|rpc_contract_failures=0|rows=6|4|4|4|4|utc=5"
+                    },
+                    {
+                        "name":  "cloud_unconfirmed_user_provision_regression",
+                        "category":  "provisioning_phone_verification",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  265.4,
+                        "summary":  "NOTICE:  CLOUD_UNCONFIRMED_USER_PROVISION_SAFE_PASS"
+                    },
+                    {
+                        "name":  "verify_stage4_phase1_identity.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  258.4,
+                        "summary":  {
+
+                                    }
+                    },
+                    {
+                        "name":  "verify_day3_conversations_and_chat.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  434.1,
+                        "summary":  "NOTICE:  DAY3_CHAT_SQL_PASS|alloc=140cad88-b453-4bbe-a3c0-9b7b710665aa|conv=a794582c-a8fc-44ea-b904-e47477c78989|dispute=0d017231-3b5e-408b-8bd2-36f3eb967471"
+                    },
+                    {
+                        "name":  "verify_stage4_day6_7_block_and_report.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  526.6,
+                        "summary":  "NOTICE:  STAGE4_DAY6_7_TRUST_SUITE_PASS: All blocking, reporting, privacy, trigger, rate-limit \u0026 SEC-DB-02 assertions passed"
+                    },
+                    {
+                        "name":  "verify_stage4_notification_permissions.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  269.7,
+                        "summary":  {
+
+                                    }
+                    },
+                    {
+                        "name":  "verify_stage4_phase4_1_moderator_onboarding.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  251.3,
+                        "summary":  "NOTICE:  PASS: Phase 4.1 moderator onboarding, verified staff email enforcement, audit logging, AAL2 gating, and immediate revocation verified."
+                    },
+                    {
+                        "name":  "verify_stage4_phase4_2_account_deletion.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  598.7,
+                        "summary":  "NOTICE:  PASS: Phase 4.2 DEF-01..DEF-07 SQL security remediation assertions verified."
+                    },
+                    {
+                        "name":  "verify_stage4_phase4_2_def03_def04.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  491.6,
+                        "summary":  "NOTICE:  PASS: Phase 4.2 DEF-03 \u0026 DEF-04 lease, canonical lock order, scheduler list/process, and irreversible cancel guard verified."
+                    },
+                    {
+                        "name":  "verify_stage4_cls02_part2_admin_user_reports.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  658.3,
+                        "summary":  "NOTICE:  CLS-02 Part 2 SQL Verification PASSED (all D1-D6 security \u0026 lifecycle assertions green)."
+                    },
+                    {
+                        "name":  "verify_stage4_45_m6_a_authorization_remediation.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  550.3,
+                        "summary":  "NOTICE:  Stage 4.45 M6-A authorization remediation verification PASSED."
+                    },
+                    {
+                        "name":  "verify_stage4_45_m6_b_moderator_reassignment_and_recovery.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  436.6,
+                        "summary":  "NOTICE:  Stage 4.45 M6-B reassignment \u0026 stale-recovery SQL verification PASSED."
+                    },
+                    {
+                        "name":  "verify_stage4_45_m6_c_detail_truncation_metadata.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  403,
+                        "summary":  "NOTICE:  Stage 4.45 M6-C detail message truncation verification PASSED."
+                    },
+                    {
+                        "name":  "verify_stage2_schema.sql",
+                        "category":  "sql_regression_suite",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  285.1,
+                        "summary":  "NOTICE:  Stage 2 verification passed: 25/25 required tables present (total public=29), RLS=29/29, PK+CHECK=OK, PostGIS/SRID4326=OK, BIGINT=OK, search_path=OK, anon_privs=0."
+                    },
+                    {
+                        "name":  "verify_stage4_phase4_1_gotrue_onboarding_mfa.ps1",
+                        "category":  "gotrue_aal2_e2e",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  11543.6,
+                        "summary":  "CLS01_LIVE_GOTRUE_ONBOARDING_MFA_E2E_PASSED=true"
+                    },
+                    {
+                        "name":  "verify_stage4_cls02_part2_gotrue_aal2.ps1",
+                        "category":  "gotrue_aal2_e2e",
+                        "exit_code":  0,
+                        "status":  "PASS",
+                        "duration_ms":  9785,
+                        "summary":  "CLS02_PART2_GOTRUE_AAL2_E2E_PASS"
+                    }
+                ]
+}

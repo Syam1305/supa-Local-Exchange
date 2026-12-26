@@ -1,0 +1,59 @@
+{
+  "phase": "CLS-04 Phase 3B",
+  "date": "2026-12-26",
+  "verdict": "A. COMPLETE RECOVERY PACKAGE VERIFIED",
+  "backup_dir": "C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350",
+  "artifact_revalidation": [
+    { "file": "roles.sql", "bytes": 297, "sha256": "25873CEC56A2CC6514E204F420231777F85C03DA818CAA7090CDCDFA89776ECD", "verified": true },
+    { "file": "schema.sql", "bytes": 379007, "sha256": "09BC94A060F16324AEDF4A3DA4C4B1A299A43B242F1C2DC3D2D73C83CB1EB6E3", "verified": true },
+    { "file": "data.sql", "bytes": 43727, "sha256": "261DD1F648E1DD4EDC6295E80D375AFC8907060353EB4904527F2D14C7C1A4A7", "verified": true },
+    { "file": "platform_excluded_metadata.json", "bytes": 8940, "sha256": "9AF2E2724048E85CF159C1D108A5DFE436C6F9094B37BB187775D807446E47D0", "verified": true }
+  ],
+  "isolated_stack": {
+    "postgres": "public.ecr.aws/supabase/postgres:17.12.0.002",
+    "gotrue": "public.ecr.aws/supabase/gotrue:v2.199.0",
+    "storage_api": "public.ecr.aws/supabase/storage-api:v1.103.0",
+    "network": "lex_cls04_p3b_net (ephemeral, removed)",
+    "host_ports_exposed": 0
+  },
+  "restore_steps": [
+    { "step": "gotrue_v2_199_0_schema_init", "exit_code": 0, "status": "PASS", "detail": "Initialized official auth.* tables matching Cloud auth COPY targets" },
+    { "step": "storage_api_v1_103_0_schema_init", "exit_code": 0, "status": "PASS", "detail": "Initialized 12 official storage.* tables & 24 functions; 0 synthetic storage DDL invented" },
+    { "step": "unmodified_roles_sql", "exit_code": 0, "status": "PASS" },
+    { "step": "unmodified_schema_sql", "exit_code": 0, "status": "PASS" },
+    { "step": "unmodified_data_sql", "exit_code": 0, "status": "PASS", "cumulative_apply_ms": 3097.8 },
+    { "step": "migration_ledger_restore", "exit_code": 0, "status": "PASS", "restored_rows": 30, "min_version": "202611270001", "max_version": "20261218000000" },
+    { "step": "cron_jobs_recreation", "exit_code": 0, "status": "PASS", "restored_jobs": 2, "jobs": ["lex_cleanup_expired_idempotency_keys", "lex_expire_stale_lifecycle_records"] }
+  ],
+  "post_restore_verification": {
+    "public_tables": 26,
+    "public_rls_enabled": 26,
+    "unpinned_security_definer": 0,
+    "storage_tables_count": 12,
+    "storage_functions_count": 24,
+    "storage_buckets_count": 0,
+    "storage_objects_count": 0,
+    "auth_users_count": 6,
+    "platform_users_count": 4,
+    "audit_logs_count": 21,
+    "exchange_sessions_count": 1,
+    "match_allocations_count": 1,
+    "remaining_containers_after_teardown": 0
+  },
+  "cron_jobs": [
+    {
+      "jobname": "lex_cleanup_expired_idempotency_keys",
+      "schedule": "0 * * * *",
+      "command": "SELECT public.cleanup_expired_idempotency_keys(5000);",
+      "required_extensions": ["pg_cron"],
+      "vault_secrets_required": []
+    },
+    {
+      "jobname": "lex_expire_stale_lifecycle_records",
+      "schedule": "* * * * *",
+      "command": "SELECT public.expire_stale_lifecycle_records();",
+      "required_extensions": ["pg_cron"],
+      "vault_secrets_required": []
+    }
+  ]
+}

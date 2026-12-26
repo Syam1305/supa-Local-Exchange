@@ -1,0 +1,122 @@
+{
+  "phase": "CLS-04 Phase 3",
+  "date": "2026-12-26",
+  "verdict": "B. BACKUP VERIFIED — RESTORE PARTIALLY VERIFIED WITH DOCUMENTED LIMITATIONS",
+  "cloud_project": {
+    "ref": "odfnltinkpjwsafvjbon",
+    "region": "ap-south-1",
+    "postgres_version": "17.12",
+    "db_size_bytes": 27784883,
+    "applied_migrations": 30,
+    "pitr_enabled": false,
+    "managed_physical_backups": null
+  },
+  "backup_location": "C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350",
+  "backup_artifacts": [
+    {
+      "file": "roles.sql",
+      "bytes": 297,
+      "created_utc": "2026-12-26T09:14:03Z",
+      "sha256": "25873CEC56A2CC6514E204F420231777F85C03DA818CAA7090CDCDFA89776ECD"
+    },
+    {
+      "file": "schema.sql",
+      "bytes": 379007,
+      "created_utc": "2026-12-26T09:15:31Z",
+      "sha256": "09BC94A060F16324AEDF4A3DA4C4B1A299A43B242F1C2DC3D2D73C83CB1EB6E3"
+    },
+    {
+      "file": "data.sql",
+      "bytes": 43727,
+      "created_utc": "2026-12-26T09:15:51Z",
+      "sha256": "261DD1F648E1DD4EDC6295E80D375AFC8907060353EB4904527F2D14C7C1A4A7"
+    },
+    {
+      "file": "platform_excluded_metadata.json",
+      "bytes": 8940,
+      "created_utc": "2026-12-26T09:16:24Z",
+      "sha256": "9AF2E2724048E85CF159C1D108A5DFE436C6F9094B37BB187775D807446E47D0"
+    }
+  ],
+  "isolated_restore_verification": {
+    "target_postgres_version": "17.12",
+    "gotrue_init_version": "v2.199.0",
+    "strict_raw_data_sql_exit_code": 3,
+    "strict_raw_data_sql_blocker": "psql:/backups/data.sql:533: ERROR: relation \"storage.buckets\" does not exist (supabase db dump excludes storage DDL while emitting storage COPY statements)",
+    "recoverable_scope_exit_code": 0,
+    "recoverable_scope_duration_ms": 2920.0,
+    "public_tables_restored": 26,
+    "public_rls_enabled": 26,
+    "public_private_functions": 57,
+    "unpinned_security_definer": 0,
+    "public_triggers": 17,
+    "public_rls_policies": 34,
+    "public_indexes": 78,
+    "auth_users_restored": 6,
+    "platform_users_restored": 4,
+    "audit_logs_restored": 21,
+    "teardown_remaining_containers": 0
+  },
+  "recovery_dependencies": [
+    {
+      "component": "PostgreSQL database (public + private + auth data)",
+      "classification": "Included in database backup",
+      "notes": "Captured via roles.sql, schema.sql, and data.sql (public.* + auth.* rows); restores cleanly (2,920 ms) when auth schema is initialized by GoTrue v2.199.0."
+    },
+    {
+      "component": "PostgreSQL managed schema ledger (supabase_migrations.schema_migrations)",
+      "classification": "Requires separate backup",
+      "notes": "Excluded by supabase db dump; captured read-only in platform_excluded_metadata.json (30 records) and also reproducible from git supabase/migrations/#01-#30 or operator pg_dump -Fc."
+    },
+    {
+      "component": "PostgreSQL Cron jobs (cron.job)",
+      "classification": "Recoverable from Git",
+      "notes": "2 jobs (lex_cleanup_expired_idempotency_keys, lex_expire_stale_lifecycle_records) defined in migrations #11/#21/#24 and snapshotted in platform_excluded_metadata.json; omitted from supabase db dump."
+    },
+    {
+      "component": "Supabase Auth configuration (SMS provider, DLT/Hook, TOTP MFA, site URL)",
+      "classification": "Recoverable from Supabase configuration",
+      "notes": "Managed Dashboard/Auth settings not stored in SQL dump; local dev mirror in supabase/config.toml."
+    },
+    {
+      "component": "Edge Function source and deployment configuration (3 functions)",
+      "classification": "Recoverable from Git",
+      "notes": "Source under supabase/functions/ (0 deployed remotely); function runtime secrets require manual reconfiguration."
+    },
+    {
+      "component": "Vault secrets",
+      "classification": "Requires manual reconfiguration",
+      "notes": "0 Vault secrets currently stored on odfnltinkpjwsafvjbon; when configured, secrets are not portable across projects via plain dump and must be re-entered manually."
+    },
+    {
+      "component": "Realtime publication (supabase_realtime)",
+      "classification": "Recoverable from Git",
+      "notes": "Currently 0 published tables on Cloud (migrations #31/#32 manage conversations publication); stripped by supabase db dump sed filters."
+    },
+    {
+      "component": "Storage buckets and objects",
+      "classification": "Requires separate backup",
+      "notes": "0 buckets and 0 objects currently on Cloud; Storage API objects live outside PostgreSQL dumps and Storage schema DDL is platform-managed."
+    },
+    {
+      "component": "Google Maps configuration (MAPS_API_KEY)",
+      "classification": "Requires manual reconfiguration",
+      "notes": "AndroidManifest.xml key placeholder in Git; actual restricted API key supplied out-of-band via local/CI build config."
+    },
+    {
+      "component": "GitHub Actions secrets and workflows",
+      "classification": "Recoverable from Git",
+      "notes": ".github/workflows/reconcile_account_deletions.yml is in Git; SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY encrypted secrets require manual reconfiguration."
+    },
+    {
+      "component": "Flutter environment configuration (--dart-define / env.*.local.json)",
+      "classification": "Requires manual reconfiguration",
+      "notes": "EnvConfig schema in lib/config/env_config.dart is in Git; environment values (APP_ENV, SUPABASE_URL, SUPABASE_ANON_KEY, ALLOWED_SUPABASE_HOSTS) are gitignored."
+    },
+    {
+      "component": "Android release keystore & signing config (key.properties, *.jks)",
+      "classification": "Requires separate backup",
+      "notes": "Excluded from Git by .gitignore; must remain backed up in secure offline storage."
+    }
+  ]
+}

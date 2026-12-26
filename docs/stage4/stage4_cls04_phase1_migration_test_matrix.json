@@ -1,0 +1,159 @@
+{
+  "audit_phase": "CLS-04 Phase 1",
+  "audit_date": "2026-12-26",
+  "verdict": "B. ACCEPTED WITH NON-BLOCKING WARNINGS",
+  "repository": {
+    "workspace": "C:\\Projects\\LocalExchange",
+    "branch": "main",
+    "head": "e4427f2e623907dcfd273b2d90879f8139680d5c",
+    "origin_main": "e4427f2e623907dcfd273b2d90879f8139680d5c"
+  },
+  "cloud_reference": {
+    "project_ref": "odfnltinkpjwsafvjbon",
+    "supabase_cli_version": "3.6.0",
+    "applied_remote_count": 30,
+    "pending_local_count": 13,
+    "total_local_count": 43,
+    "deployed_edge_functions_count": 0,
+    "cloud_modified": false
+  },
+  "isolated_runtime": {
+    "postgres_version": "PostgreSQL 17.12 (public.ecr.aws/supabase/postgres:17.12.0.002)",
+    "gotrue_version": "v2.199.0",
+    "postgrest_version": "v16.6",
+    "kong_version": "2.8.1",
+    "edge_runtime_version": "v1.80.0",
+    "replay_total_ms": 14391.5,
+    "replay_passed": 43,
+    "replay_failed": 0,
+    "teardown_verified": {
+      "remaining_cls04_containers": 0,
+      "remaining_cls04_networks": 0,
+      "remaining_cls04_volumes": 0
+    }
+  },
+  "migrations": [
+    { "num": 1, "name": "202611270001_extensions_and_helpers.sql", "scope": "applied_baseline", "sha256": "0B8C2D25493FED26676057B6415145D1158BD92CF4F25E80EBF39C15507F7F5E", "replay_ms": 1128.8, "status": "PASS" },
+    { "num": 2, "name": "202611270002_identity_and_liquidity_tables.sql", "scope": "applied_baseline", "sha256": "F4609AE664B892941093E564B44246CB1D68531D6F5AAB24E3CC7FDFCF5AB66D", "replay_ms": 357.8, "status": "PASS" },
+    { "num": 3, "name": "202611270003_matching_and_coordination_tables.sql", "scope": "applied_baseline", "sha256": "0D82610FD47E5C885EAA0956255819EB435D710B2506CCD5D10CE39F5ECD6DB6", "replay_ms": 378.5, "status": "PASS" },
+    { "num": 4, "name": "202611270004_communication_trust_and_ops_tables.sql", "scope": "applied_baseline", "sha256": "BDCECF3EE631C3F071A3F94CD71E3FF05F3ECFFBCB19EBA2A77A851392C12B9A", "replay_ms": 398.0, "status": "PASS" },
+    { "num": 5, "name": "202611270005_security_helpers_and_rls.sql", "scope": "applied_baseline", "sha256": "30FD4209BDBA847C2BA36075DBD159DEC8412C31F1A6BC3C9FDC78DBC24EE306", "replay_ms": 518.1, "status": "PASS" },
+    { "num": 6, "name": "202611300001_identity_provisioning_and_profile_rpcs.sql", "scope": "applied_baseline", "sha256": "1C397DB434F0F7B082DD224EB144A482790B0BC6C9F30F5A813A1DC05987AC0D", "replay_ms": 264.8, "status": "PASS" },
+    { "num": 7, "name": "202611300002_revoke_authenticated_identity_writes.sql", "scope": "applied_baseline", "sha256": "1F1418BEEF13C8A177EC7977199E20229A8DA88A6A7127D78EF4BFC3F33A4F94", "replay_ms": 258.8, "status": "PASS" },
+    { "num": 8, "name": "202611300003_liquidity_intent_rpcs.sql", "scope": "applied_baseline", "sha256": "801983B047FEEDED357F488A67F7A2119FC8A2C1E819F046A4626211B5DA9131", "replay_ms": 300.8, "status": "PASS" },
+    { "num": 9, "name": "202612020001_intent_discovery_rpc.sql", "scope": "applied_baseline", "sha256": "6AC88B1E0AF3AF41C8AD380F3AB2E36603C5A2FBCF07F29DEC383AA40D3E730F", "replay_ms": 293.1, "status": "PASS" },
+    { "num": 10, "name": "202612020002_match_requests_and_allocations.sql", "scope": "applied_baseline", "sha256": "7E730CFEE6D630141FF7B73EBFCE637E2685A3613FEDE07A985EAF424EF61900", "replay_ms": 290.9, "status": "PASS" },
+    { "num": 11, "name": "202612020003_lifecycle_expiry_and_cancel_allocation.sql", "scope": "applied_baseline", "sha256": "FCF567AAA772D215321A64E551D3BE66EE97D4EB3B75251106A7EE63CD3824FD", "replay_ms": 358.2, "status": "PASS" },
+    { "num": 12, "name": "202612020004_phase6_security_and_reputation_fixes.sql", "scope": "applied_baseline", "sha256": "7635D0545A0E691F2BFFC569FA1D8A01EF2C9EC6624636751BB389225425DCA5", "replay_ms": 340.2, "status": "PASS" },
+    { "num": 13, "name": "202612020005_discovery_coarse_zone_coords.sql", "scope": "applied_baseline", "sha256": "7DE43AF77BD99044675D8B958EAB908A4F4C633C0372379B3D7C6DF4B47A230B", "replay_ms": 261.7, "status": "PASS" },
+    { "num": 14, "name": "20261205072725_fix_overdue_liquidity_intent_validation.sql", "scope": "applied_baseline", "sha256": "15C1AC4A935E105FB09BE363D91B9049AAE33B07C51F149D686F55517135E2C1", "replay_ms": 275.1, "status": "PASS" },
+    { "num": 15, "name": "20261206033449_exchange_session_lifecycle_rpcs.sql", "scope": "applied_baseline", "sha256": "C6B3666102C077BC309E81CF279C3DAE7D63629290BD6D579F1A5B64F631B392", "replay_ms": 331.2, "status": "PASS" },
+    { "num": 16, "name": "20261206082200_fix_location_proposal_ordering.sql", "scope": "applied_baseline", "sha256": "748AE2464C43F2D70E702872F82AAE9D976F66A8F2F9E4FF6E7A57639B3FB905", "replay_ms": 298.9, "status": "PASS" },
+    { "num": 17, "name": "20261206102611_harden_notification_events_update_grant.sql", "scope": "applied_baseline", "sha256": "AF529B7221AF19D7340BEC190C02DE26FE62FA1C429229D3970735366FAC2B43", "replay_ms": 248.9, "status": "PASS" },
+    { "num": 18, "name": "20261207100825_enable_postgis_extensions_schema.sql", "scope": "applied_baseline", "sha256": "5BABF33C3AD4268BF4C1DA9FDBC7835FB20DE8E2ED61DD7D15FABDD483A3504D", "replay_ms": 208.7, "status": "PASS" },
+    { "num": 19, "name": "20261207100919_enable_pg_cron.sql", "scope": "applied_baseline", "sha256": "334FA028C2775539AEC724587167DAAEE1D74E4A08CE0BDCFBAC561C8E40DC92", "replay_ms": 306.9, "status": "PASS" },
+    { "num": 20, "name": "20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql", "scope": "applied_baseline", "sha256": "5911DE3F5C629464F6D5E237BF01B7D095A02B1BB62E64280B54A3031B45E7AC", "replay_ms": 348.6, "status": "PASS" },
+    { "num": 21, "name": "20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql", "scope": "applied_baseline", "sha256": "929CC86E6F4CDBD24DF064AAC13C5B5F952FE34487F1E3393CE7427663B12E81", "replay_ms": 310.4, "status": "PASS" },
+    { "num": 22, "name": "20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql", "scope": "applied_baseline", "sha256": "77093C57F85CBF99FC3985B01DB2E2ABFAEF1070E293BDE95F74175AF1C114F6", "replay_ms": 287.9, "status": "PASS" },
+    { "num": 23, "name": "20261210150000_stage_4_40_intent_lifecycle_idempotency.sql", "scope": "applied_baseline", "sha256": "2E1E561A286531CF87DD53936F52D1521A0F1AAA818E5837A2F22FD58BEC72D0", "replay_ms": 337.4, "status": "PASS" },
+    { "num": 24, "name": "20261210160000_stage_4_42_idempotency_retention_and_sha256.sql", "scope": "applied_baseline", "sha256": "B8D625353C2908E0C72F2B3E10F284DA2BAD1F5A80F8B9B97A22847D7F9AE46B", "replay_ms": 380.1, "status": "PASS" },
+    { "num": 25, "name": "20261211120000_stage_4_45_m1_moderator_security_hardening.sql", "scope": "applied_baseline", "sha256": "A5EBFD552494DE6D1B660730F06F7E6BB95310267E7F1C1983C7F6FD9DDD755E", "replay_ms": 365.9, "status": "PASS" },
+    { "num": 26, "name": "20261211130000_stage_4_45_m2_moderator_rpcs.sql", "scope": "applied_baseline", "sha256": "7D1839EFC943867FBF2AD848556147E3118DB4A7CE8F8A73F763ACA2D229E426", "replay_ms": 296.9, "status": "PASS" },
+    { "num": 27, "name": "20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql", "scope": "applied_baseline", "sha256": "3521242889134A5AA6DA0AC934FF3C4C1620C890D744E4955EFD8547861996CD", "replay_ms": 334.4, "status": "PASS" },
+    { "num": 28, "name": "20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql", "scope": "applied_baseline", "sha256": "4E2A3F04D4D682A9948514CCE93C7A1350D03C2F38A5631B25A99E85ED9FDE75", "replay_ms": 332.5, "status": "PASS" },
+    { "num": 29, "name": "20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql", "scope": "applied_baseline", "sha256": "672BDAA32F764BF80350C81E4034085F5D137D332DD19C83405AAE8952AAD712", "replay_ms": 258.6, "status": "PASS" },
+    { "num": 30, "name": "20261218000000_stage_4_2_f_cld_03_option_a.sql", "scope": "applied_baseline", "sha256": "EE0F74BF7999602A58506F5B3CC878FF5599590094D121F8CC816829EC84E7E0", "replay_ms": 320.4, "status": "PASS" },
+    { "num": 31, "name": "20261220150000_day3_conversations_and_chat_rpcs.sql", "scope": "pending_cloud", "sha256": "A52AC841C1F5EE0AC4119D14E3CC7853CDA5352632E867D9C830229BA6B5F47F", "replay_ms": 341.8, "status": "PASS" },
+    { "num": 32, "name": "20261221120000_day3_messages_security_remediation.sql", "scope": "pending_cloud", "sha256": "C7F1C8C47A10B655E018310C2C86122E6C5CC53881D0547463A5109BB503E657", "replay_ms": 277.1, "status": "PASS" },
+    { "num": 33, "name": "20261222120000_day6_7_trust_block_report_foundation.sql", "scope": "pending_cloud", "sha256": "C067794B70736EB7FCD26C6E585D79024A3242E4EA477CF4FF266CB626467D45", "replay_ms": 341.1, "status": "PASS" },
+    { "num": 34, "name": "20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql", "scope": "pending_cloud", "sha256": "9B26BB6FD7E2D2023C91202CEC85FE1D3D16E77E9A1D8EC51F58589695C4373D", "replay_ms": 251.5, "status": "PASS" },
+    { "num": 35, "name": "20261222200000_day6_7_sec_db_02_enumeration_remediation.sql", "scope": "pending_cloud", "sha256": "FDFA15644B614B05A9A844A67AF7E70CD49AF90EBDF33A2B1FBB464A1C9BED97", "replay_ms": 262.0, "status": "PASS" },
+    { "num": 36, "name": "20261224120000_phase4_1_moderator_onboarding_hardening.sql", "scope": "pending_cloud", "sha256": "1D89691CDFF561DDA8FBA706AD2667247F1CBFA47A8126729529C301D171F81A", "replay_ms": 240.3, "status": "PASS" },
+    { "num": 37, "name": "20261224140000_phase4_2_account_deletion_anonymization.sql", "scope": "pending_cloud", "sha256": "418E8DC5B3C390A73B713355CD9B9247F6C1325130357F197726C69A940A0791", "replay_ms": 333.2, "status": "PASS" },
+    { "num": 38, "name": "20261224180000_phase4_2_security_remediation.sql", "scope": "pending_cloud", "sha256": "42E5BBC8DCF5127499FD75E37497404B1B4CC35668171D39DEF6436AF8978A14", "replay_ms": 249.5, "status": "PASS" },
+    { "num": 39, "name": "20261225120000_phase4_2_def03_def04_remediation.sql", "scope": "pending_cloud", "sha256": "9885E22F7A96CB8BE330A483F3B7CCC200998958632712D9DC14EA6AC62E29CD", "replay_ms": 296.9, "status": "PASS" },
+    { "num": 40, "name": "20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql", "scope": "pending_cloud", "sha256": "5981C8BA4305F0FE1D90681659ABF17E0DCEAFA279C75F73C11C9505E3A7DEBA", "replay_ms": 326.1, "status": "PASS" },
+    { "num": 41, "name": "20261226140000_phase4_3_migration40_security_remediation.sql", "scope": "pending_cloud", "sha256": "EBCC146F5A6BBEDC2443DD3487EBFA1DC495206546F49E98A90671CCCEF528B2", "replay_ms": 250.0, "status": "PASS" },
+    { "num": 42, "name": "20261226160000_phase4_3_r02_messages_allocation_alignment.sql", "scope": "pending_cloud", "sha256": "90AB84F23CC8D3ECAB39052922BA8713E860FC3E0258FBE84713EB5F3B15B8AD", "replay_ms": 231.3, "status": "PASS" },
+    { "num": 43, "name": "20261226180000_phase4_3_cls02_utc_serialization.sql", "scope": "pending_cloud", "sha256": "3B364B44037E9FD6EC06891F1B6452E5DD1D31B845AA503BC4EB1547840B73CD", "replay_ms": 235.4, "status": "PASS" }
+  ],
+  "sql_suites": {
+    "total": 28,
+    "passed": 28,
+    "failed": 0,
+    "results": [
+      { "file": "verify_day3_conversations_and_chat.sql", "status": "PASS", "duration_ms": 431.1 },
+      { "file": "verify_stage2_schema.sql", "status": "PASS", "duration_ms": 280.2 },
+      { "file": "verify_stage4_13_a_fixtures.sql", "status": "PASS", "duration_ms": 546.4 },
+      { "file": "verify_stage4_3_f_cld_03_blocked_pair.sql", "status": "PASS", "duration_ms": 399.5 },
+      { "file": "verify_stage4_35_hardening.sql", "status": "PASS", "duration_ms": 432.9 },
+      { "file": "verify_stage4_39_batch1.sql", "status": "PASS", "duration_ms": 608.1 },
+      { "file": "verify_stage4_39_batch2_disputes.sql", "status": "PASS", "duration_ms": 449.6 },
+      { "file": "verify_stage4_40_intent_idempotency.sql", "status": "PASS", "duration_ms": 334.0 },
+      { "file": "verify_stage4_42_idempotency_retention.sql", "status": "PASS", "duration_ms": 504.5 },
+      { "file": "verify_stage4_45_m1_moderator_hardening.sql", "status": "PASS", "duration_ms": 454.1 },
+      { "file": "verify_stage4_45_m2_moderator_rpcs.sql", "status": "PASS", "duration_ms": 466.6 },
+      { "file": "verify_stage4_45_m6_a_authorization_remediation.sql", "status": "PASS", "duration_ms": 648.7 },
+      { "file": "verify_stage4_45_m6_b_moderator_reassignment_and_recovery.sql", "status": "PASS", "duration_ms": 463.7 },
+      { "file": "verify_stage4_45_m6_c_detail_truncation_metadata.sql", "status": "PASS", "duration_ms": 399.6 },
+      { "file": "verify_stage4_cls02_part2_admin_user_reports.sql", "status": "PASS", "duration_ms": 639.1 },
+      { "file": "verify_stage4_day6_7_block_and_report.sql", "status": "PASS", "duration_ms": 454.8 },
+      { "file": "verify_stage4_notification_permissions.sql", "status": "PASS", "duration_ms": 263.1 },
+      { "file": "verify_stage4_overdue_intent_fix.sql", "status": "PASS", "duration_ms": 306.3 },
+      { "file": "verify_stage4_phase1_identity.sql", "status": "PASS", "duration_ms": 247.4 },
+      { "file": "verify_stage4_phase2_intents.sql", "status": "PASS", "duration_ms": 286.4 },
+      { "file": "verify_stage4_phase3_discovery.sql", "status": "PASS", "duration_ms": 328.7 },
+      { "file": "verify_stage4_phase4_1_moderator_onboarding.sql", "status": "PASS", "duration_ms": 257.8 },
+      { "file": "verify_stage4_phase4_2_account_deletion.sql", "status": "PASS", "duration_ms": 571.5 },
+      { "file": "verify_stage4_phase4_2_def03_def04.sql", "status": "PASS", "duration_ms": 444.0 },
+      { "file": "verify_stage4_phase4_matching.sql", "status": "PASS", "duration_ms": 379.5 },
+      { "file": "verify_stage4_phase5_lifecycle.sql", "status": "PASS", "duration_ms": 381.8 },
+      { "file": "verify_stage4_phase6_final.sql", "status": "PASS", "duration_ms": 316.8 },
+      { "file": "verify_stage4_phase7_exchange_session.sql", "status": "PASS", "duration_ms": 639.3 }
+    ]
+  },
+  "live_gotrue_and_concurrency_suites": [
+    { "suite": "verify_stage4_phase4_1_gotrue_onboarding_mfa.ps1", "type": "gotrue_http_aal2", "status": "PASS", "summary": "CLS01_LIVE_GOTRUE_ONBOARDING_MFA_E2E_PASSED=true" },
+    { "suite": "verify_stage4_cls02_part2_gotrue_aal2.ps1", "type": "gotrue_http_aal2", "status": "PASS", "summary": "CLS02_PART2_GOTRUE_AAL2_E2E_PASS" },
+    { "suite": "verify_stage4_cls02_part2_concurrency.ps1", "type": "pg17_two_session_concurrency", "status": "PASS", "summary": "winner=SessionA loser=REPORT_ALREADY_RESOLVED res_audits=1 notifs=1 deadlock_detected=true" },
+    { "suite": "cls04_phase4_2_cancel_vs_process_race", "type": "pg17_two_session_concurrency", "status": "PASS", "summary": "state=active|cancelled|false winner=cancel" }
+  ],
+  "edge_functions": [
+    { "name": "expire-stale-allocations", "bundle_check": "PASS", "db_rpc_catalog_match": "PASS", "deno_host_unit_tests": "NOT_VERIFIED_DENO_ABSENT" },
+    { "name": "request-account-deletion", "bundle_check": "PASS", "db_rpc_catalog_match": "PASS", "deno_host_unit_tests": "NOT_VERIFIED_DENO_ABSENT" },
+    { "name": "reconcile-account-deletions", "bundle_check": "PASS", "db_rpc_catalog_match": "PASS", "deno_host_unit_tests": "NOT_VERIFIED_DENO_ABSENT" }
+  ],
+  "catalog_invariants": {
+    "unpinned_security_definer_count": 0,
+    "public_tables_without_rls_count": 0,
+    "realtime_publications": ["public.conversations"],
+    "messages_authenticated_privs": { "select": false, "insert": false, "update": false },
+    "messages_anon_select": false,
+    "cls02_utc_config_count": 5,
+    "private_schema_authenticated_usage": false,
+    "disputes_mod_select_policies": 1
+  },
+  "log_secret_hygiene": {
+    "lex_cls04_pg17": { "lines": 1725, "has_jwt": false, "has_totp_uri": false, "has_bearer": false },
+    "lex_cls04_gotrue": { "lines": 1107, "has_jwt": false, "has_totp_uri": false, "has_bearer": false },
+    "lex_cls04_postgrest": { "lines": 681, "has_jwt": false, "has_totp_uri": false, "has_bearer": false },
+    "lex_cls04_kong": { "lines": 510, "has_jwt": false, "has_totp_uri": false, "has_bearer": false }
+  },
+  "non_blocking_warnings": [
+    {
+      "id": "NBW-01",
+      "area": "Cloud Edge Function Co-Deployment & Scheduler Secrets",
+      "detail": "0 Edge Functions currently deployed on odfnltinkpjwsafvjbon; deploy expire-stale-allocations, request-account-deletion, and reconcile-account-deletions plus configure scheduler secrets alongside/immediately after pending migration push."
+    },
+    {
+      "id": "NBW-02",
+      "area": "Deno Host Runtime Unavailable",
+      "detail": "Deno binary was not installed on Windows host so handler_test.ts Deno unit tests did not execute during CLS-04 Phase 1; compensated by edge-runtime:v1.80.0 bundle compilation (3/3 PASS) and PG17 pg_proc signature/grant verification (12/12 PASS)."
+    },
+    {
+      "id": "NBW-03",
+      "area": "DDL Lock Window & Historical Informational R-05",
+      "detail": "Migrations #37 and #40 take brief ACCESS EXCLUSIVE locks on platform_users / user_reports / notification_events; historical informational R-05 on user_reports_select_reporter_or_mod remains tracked outside #31-#43 blockers."
+    }
+  ]
+}

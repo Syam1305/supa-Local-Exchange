@@ -1,0 +1,180 @@
+{
+  "phase": "CLS-04 Phase 2",
+  "date": "2026-12-26",
+  "supabase_project_ref": "odfnltinkpjwsafvjbon",
+  "remote_deployed_edge_functions_count": 0,
+  "edge_functions": [
+    {
+      "name": "expire-stale-allocations",
+      "entrypoint": "supabase/functions/expire-stale-allocations/index.ts",
+      "handler_file": null,
+      "unit_test_file": null,
+      "unit_test_status": "NO_TEST_FILE",
+      "bundle_compile_status": "PASS",
+      "external_imports": [
+        "https://esm.sh/@supabase/supabase-js@2"
+      ],
+      "required_env_vars": [
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY"
+      ],
+      "caller_auth_model": "HTTP POST + exact Bearer SUPABASE_SERVICE_ROLE_KEY match (401 otherwise)",
+      "service_role_privilege_boundary": "Executes PostgreSQL RPC as service_role only; RPC revoked from PUBLIC, anon, authenticated",
+      "required_migrations": [
+        "202612020003_lifecycle_expiry_and_cancel_allocation.sql",
+        "20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql"
+      ],
+      "database_rpcs": [
+        {
+          "name": "public.expire_stale_lifecycle_records()",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        }
+      ],
+      "scheduler_config": {
+        "primary": "pg_cron job lex_expire_stale_lifecycle_records (* * * * *) defined in migrations #11/#21",
+        "secondary": "Optional external HTTP POST trigger using SUPABASE_SERVICE_ROLE_KEY",
+        "secrets_required": [
+          "SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY"
+        ]
+      },
+      "idempotency_and_retry": "Database sweep updates stale records idempotently",
+      "logging_and_pii_safety": "Returns generic JSON only; logs zero PII or secrets",
+      "deployment_order": 1,
+      "jwt_gateway_setting": "Default or --no-verify-jwt (function validates service_role bearer directly; default verify_jwt=true also accepts service_role JWT)"
+    },
+    {
+      "name": "request-account-deletion",
+      "entrypoint": "supabase/functions/request-account-deletion/index.ts",
+      "handler_file": "supabase/functions/request-account-deletion/handler.ts",
+      "unit_test_file": "supabase/functions/request-account-deletion/handler_test.ts",
+      "unit_test_cases": 4,
+      "unit_test_status": "NOT_EXECUTED_DENO_ABSENT",
+      "bundle_compile_status": "PASS",
+      "external_imports": [
+        "https://esm.sh/@supabase/supabase-js@2"
+      ],
+      "required_env_vars": [
+        "SUPABASE_URL",
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY"
+      ],
+      "caller_auth_model": "Authenticated user JWT validated via adminClient.auth.getUser(jwt); rejects missing token or service_role token (401)",
+      "service_role_privilege_boundary": "Executes request_account_deletion under user JWT; uses service_role ONLY for auth.admin.deleteUser and complete_account_deletion_auth_cleanup",
+      "required_migrations": [
+        "20261224140000_phase4_2_account_deletion_anonymization.sql",
+        "20261224180000_phase4_2_security_remediation.sql",
+        "20261225120000_phase4_2_def03_def04_remediation.sql"
+      ],
+      "database_rpcs": [
+        {
+          "name": "public.request_account_deletion(text, text, uuid)",
+          "callable_by_authenticated": true,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        },
+        {
+          "name": "public.complete_account_deletion_auth_cleanup(uuid, boolean, text)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        }
+      ],
+      "scheduler_config": {
+        "primary": "Synchronous user-triggered HTTP POST; unresolved anonymized_pending_auth/pending_retention handed off to reconcile-account-deletions",
+        "secrets_required": []
+      },
+      "idempotency_and_retry": "Supports optional idempotencyKey; DEF-02 returns 503 anonymized_pending_auth if auth.admin.deleteUser or final DB cleanup fails, never 200 completed",
+      "logging_and_pii_safety": "Sanitizes error codes (<=64 chars); zero JWTs, phone numbers, or emails in logs or error payloads",
+      "deployment_order": 2,
+      "jwt_gateway_setting": "verify_jwt = true (standard Supabase user JWT required)"
+    },
+    {
+      "name": "reconcile-account-deletions",
+      "entrypoint": "supabase/functions/reconcile-account-deletions/index.ts",
+      "handler_file": "supabase/functions/reconcile-account-deletions/handler.ts",
+      "unit_test_file": "supabase/functions/reconcile-account-deletions/handler_test.ts",
+      "unit_test_cases": 4,
+      "unit_test_status": "NOT_EXECUTED_DENO_ABSENT",
+      "bundle_compile_status": "PASS",
+      "external_imports": [
+        "https://esm.sh/@supabase/supabase-js@2"
+      ],
+      "required_env_vars": [
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY"
+      ],
+      "caller_auth_model": "HTTP POST + constant-time Bearer SUPABASE_SERVICE_ROLE_KEY check (401 on missing or user JWT)",
+      "service_role_privilege_boundary": "Pure server worker using service_role; all 6 backing RPCs and lease table deny authenticated/anon/PUBLIC",
+      "required_migrations": [
+        "20261224140000_phase4_2_account_deletion_anonymization.sql",
+        "20261224180000_phase4_2_security_remediation.sql",
+        "20261225120000_phase4_2_def03_def04_remediation.sql"
+      ],
+      "database_rpcs": [
+        {
+          "name": "public.acquire_account_deletion_worker_lease(text, uuid, integer)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        },
+        {
+          "name": "public.release_account_deletion_worker_lease(text, uuid)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        },
+        {
+          "name": "public.list_pending_retention_account_deletions(integer)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        },
+        {
+          "name": "public.process_pending_account_deletion(uuid)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        },
+        {
+          "name": "public.list_account_deletions_pending_auth(integer)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        },
+        {
+          "name": "public.complete_account_deletion_auth_cleanup(uuid, boolean, text)",
+          "callable_by_authenticated": false,
+          "callable_by_service_role": true,
+          "catalog_verified_pg17": true
+        }
+      ],
+      "scheduler_config": {
+        "primary_github_workflow": ".github/workflows/reconcile_account_deletions.yml",
+        "cron": "*/5 * * * *",
+        "github_permissions": "contents: read",
+        "github_concurrency": "group: lex-reconcile-account-deletions, cancel-in-progress: false",
+        "github_secrets_required": [
+          "SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY"
+        ],
+        "optional_db_bridge": "public.invoke_account_deletion_reconcile_edge_worker(text, text)",
+        "optional_vault_secrets": [
+          "local_exchange_supabase_url",
+          "local_exchange_service_role_key"
+        ],
+        "optional_extensions": [
+          "pg_cron",
+          "pg_net",
+          "supabase_vault"
+        ]
+      },
+      "idempotency_and_retry": "Distributed lease prevents parallel overlap (skipped=true); handles concurrent user cancel race, missing auth.users (404), and records sanitized error codes (207) with automatic lease release + 120s TTL expiry",
+      "logging_and_pii_safety": "Logs only run_id and aggregate numeric counters via console.info; jq filter in GitHub Actions prints counters only",
+      "deployment_order": 3,
+      "jwt_gateway_setting": "Default verify_jwt = true (with signed service_role JWT) or --no-verify-jwt if internal non-JWT invocation were ever added (handler enforces constantTimeEquals against SUPABASE_SERVICE_ROLE_KEY)"
+    }
+  ]
+}
