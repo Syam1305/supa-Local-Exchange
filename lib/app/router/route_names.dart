@@ -91,6 +91,16 @@ class RouteNames {
   static String moderationDisputeDetailPathFor(String disputeId) =>
       '/moderation/disputes/${Uri.encodeComponent(disputeId)}';
 
+  static const String adminUserReports = 'adminUserReports';
+  static const String adminUserReportsPath = '/moderation/reports';
+
+  static const String adminUserReportDetail = 'adminUserReportDetail';
+  static const String adminUserReportDetailPath =
+      '/moderation/reports/:reportId';
+
+  static String adminUserReportDetailPathFor(String reportId) =>
+      '/moderation/reports/${Uri.encodeComponent(reportId)}';
+
   static const String diagnostics = 'diagnostics';
   static const String diagnosticsPath = '/diagnostics';
 }

@@ -313,6 +313,37 @@ class _OverviewTab extends ConsumerWidget {
               ),
             ),
           ),
+          if (capState.capabilities.isAdmin) ...[
+            const SizedBox(height: AppSpacing.md),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Admin User Reports Triage',
+                      style: textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Review user safety reports prioritized by server-computed severity with 30-day scoped chat inspection.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    LexPrimaryButton(
+                      label: 'Open User Reports Queue',
+                      icon: Icons.report_problem_outlined,
+                      onPressed: () =>
+                          context.push(RouteNames.adminUserReportsPath),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

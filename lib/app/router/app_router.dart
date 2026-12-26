@@ -21,6 +21,8 @@ import '../../features/intents/presentation/intent_detail_screen.dart';
 import '../../features/intents/presentation/my_intents_screen.dart';
 import '../../features/matching/presentation/match_request_detail_screen.dart';
 import '../../features/matching/presentation/matches_hub_screen.dart';
+import '../../features/moderation/presentation/admin_user_report_detail_screen.dart';
+import '../../features/moderation/presentation/admin_user_reports_queue_screen.dart';
 import '../../features/moderation/presentation/moderation_dashboard_screen.dart';
 import '../../features/moderation/presentation/moderation_provider.dart';
 import '../../features/moderation/presentation/moderation_queue_screen.dart';
@@ -129,15 +131,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ? null
                 : RouteNames.moderationPath;
           }
-          if (modCap.canAccessModeration) {
-            return null;
-          }
           if (modCap.requiresMfaStepUp) {
             return location == RouteNames.moderationPath
                 ? null
                 : RouteNames.moderationPath;
           }
-          return RouteNames.homePath;
+          if (!modCap.canAccessModeration) {
+            return RouteNames.homePath;
+          }
+          final isAdminReportsRoute =
+              location == RouteNames.adminUserReportsPath ||
+              location.startsWith('${RouteNames.adminUserReportsPath}/');
+          if (isAdminReportsRoute && !modCap.capabilities.isAdmin) {
+            return RouteNames.moderationPath;
+          }
+          return null;
         }
       }
 
@@ -264,6 +272,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final disputeId = state.pathParameters['disputeId'] ?? '';
           return ModeratorDisputeDetailScreen(disputeId: disputeId);
+        },
+      ),
+      GoRoute(
+        name: RouteNames.adminUserReports,
+        path: RouteNames.adminUserReportsPath,
+        builder: (context, state) => const AdminUserReportsQueueScreen(),
+      ),
+      GoRoute(
+        name: RouteNames.adminUserReportDetail,
+        path: RouteNames.adminUserReportDetailPath,
+        builder: (context, state) {
+          final reportId = state.pathParameters['reportId'] ?? '';
+          return AdminUserReportDetailScreen(reportId: reportId);
         },
       ),
       StatefulShellRoute.indexedStack(

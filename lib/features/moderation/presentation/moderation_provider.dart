@@ -241,13 +241,14 @@ class ModerationRouterListenable extends ChangeNotifier {
     );
     _modSub = ref
         .listen<
-          (ModerationCapabilityStatus, bool, bool, ModerationAccessReason)
+          (ModerationCapabilityStatus, bool, bool, bool, ModerationAccessReason)
         >(
           moderationCapabilityProvider.select(
             (s) => (
               s.status,
               s.canAccessModeration,
               s.requiresMfaStepUp,
+              s.capabilities.isAdmin,
               s.capabilities.reason,
             ),
           ),
@@ -262,7 +263,7 @@ class ModerationRouterListenable extends ChangeNotifier {
   late IdentityRouterListenable _identityListenable;
   late final ProviderSubscription<IdentityRouterListenable> _identitySub;
   late final ProviderSubscription<
-    (ModerationCapabilityStatus, bool, bool, ModerationAccessReason)
+    (ModerationCapabilityStatus, bool, bool, bool, ModerationAccessReason)
   >
   _modSub;
   bool _disposed = false;
@@ -1048,6 +1049,7 @@ Future<T> _runWithIdempotency<T>({
 
 bool _isCapabilityRevocationCode(String? code) {
   return code == 'forbidden_moderator_only' ||
+      code == 'forbidden_admin_only' ||
       code == 'mfa_required' ||
       code == 'account_suspended' ||
       code == 'unauthorized' ||
