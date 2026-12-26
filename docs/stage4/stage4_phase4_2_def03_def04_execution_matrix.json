@@ -1,0 +1,128 @@
+{
+  "phase": "Stage 4 Phase 4.2 DEF-03 and DEF-04 Remediation",
+  "date_utc": "2026-12-25",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "base_git_head": "4af0fd1fd4b3a0241996b355450af9be72f5443a",
+  "git_branch": "main",
+  "migration": {
+    "number": 39,
+    "path": "supabase/migrations/20261225120000_phase4_2_def03_def04_remediation.sql",
+    "sha256": "9885E22F7A96CB8BE330A483F3B7CCC200998958632712D9DC14EA6AC62E29CD",
+    "applied_to_any_database": false
+  },
+  "safety_compliance": {
+    "docker_started": false,
+    "containers_provisioned": false,
+    "protected_cloud_touched": false,
+    "protected_local_db_touched": false,
+    "git_mutating_commands_run": false,
+    "phase_4_3_started": false
+  },
+  "findings": {
+    "DEF-03": {
+      "title": "Automatic recovery scheduler for anonymized_pending_auth and pending_retention",
+      "states": {
+        "implemented": true,
+        "configured_in_repo": true,
+        "operational_in_target": false,
+        "runtime_verified": false
+      },
+      "status": "IMPLEMENTED_NOT_RUNTIME_VERIFIED",
+      "changes": [
+        "Added RLS-protected public.account_deletion_worker_leases table + acquire_account_deletion_worker_lease / release_account_deletion_worker_lease RPCs (service_role only)",
+        "Added service_role-only public.list_pending_retention_account_deletions(INT) RPC",
+        "Added secret-free Vault + pg_net invocation helper public.invoke_account_deletion_reconcile_edge_worker(TEXT, TEXT)",
+        "Updated reconcile-account-deletions Edge Function to acquire/release worker lease, process eligible pending_retention deletions, reconcile anonymized_pending_auth against GoTrue Admin API, and emit non-PII structured counters",
+        "Added .github/workflows/reconcile_account_deletions.yml (*/5 * * * * + workflow_dispatch) reading SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY solely from CI secrets",
+        "Added lease-overlap, retention-sweep, and transient-error recovery Deno tests in supabase/functions/reconcile-account-deletions/handler_test.ts",
+        "Updated docs/stage4/stage4_phase4_2_deletion_lifecycle_and_retention_design.md with deployment, Vault/pg_cron, and monitoring runbooks"
+      ],
+      "unresolved_risks": [
+        "Deno unit suite (4 tests), SQL lease/scheduler tests, Migration #39 replay, and live GoTrue worker invocation not executed in this session (Docker stopped; deno/psql absent)",
+        "Scheduler is not operational until Migration #39 and reconcile-account-deletions are deployed and CI/Vault secrets are configured"
+      ]
+    },
+    "DEF-04": {
+      "title": "Post-relogin cancellation provisioning refresh and database canonical lock hierarchy",
+      "states": {
+        "flutter_implemented": true,
+        "flutter_runtime_verified": true,
+        "sql_implemented": true,
+        "sql_runtime_verified": false
+      },
+      "status": "FLUTTER_VERIFIED_SQL_NOT_RUNTIME_VERIFIED",
+      "changes": [
+        "Fixed AccountDeletionNotifier.cancelPendingRequest() to call refreshIdentity(silent: false) so account_pending_deletion error state triggers retryProvisioning()",
+        "Updated DeleteAccountScreen._confirmCancel() to display confirmation snackbar and navigate cleanly to /home when ready and stack cannot pop",
+        "Added 2 Flutter regression tests covering logout + login from account_pending_deletion (active restoration and suspended lock preservation)",
+        "Standardized canonical lock order across start_account_deletion_reauth, request_account_deletion, cancel_my_account_deletion_request, process_pending_account_deletion, and complete_account_deletion_auth_cleanup: lockless v_pu_id lookup -> pg_advisory_xact_lock('account_deletion_user:' || v_pu_id) -> platform_users FOR UPDATE -> account_deletion_requests FOR UPDATE -> account_deletion_reauth_challenges FOR UPDATE",
+        "Strengthened irreversible boundary check in cancel_my_account_deletion_request() (rejects deleted account_status, unlinked auth_user_id, or requested/anonymized_pending_auth/completed request status with DELETION_ALREADY_FINALIZED)",
+        "Created supabase/tests/verify_stage4_phase4_2_def03_def04.sql testing static lock order, TTL lease takeover, forward race (process -> cancel rejected), and reverse race (cancel -> process/cleanup rejected)"
+      ],
+      "unresolved_risks": [
+        "SQL canonical lock order and race tests in verify_stage4_phase4_2_def03_def04.sql not dynamically executed (Docker stopped; psql absent)",
+        "True multi-connection lock contention test requires an external isolated PostgreSQL harness"
+      ]
+    }
+  },
+  "checks": {
+    "dart_format": {
+      "command": "dart format --output=none --set-exit-if-changed lib/features/identity/presentation/account_deletion_provider.dart lib/features/identity/presentation/delete_account_screen.dart test/features/identity/account_deletion_test.dart",
+      "status": "PASS",
+      "exit_code": 0,
+      "summary": "Formatted 3 files (0 changed)"
+    },
+    "flutter_analyze": {
+      "command": "flutter analyze --no-pub",
+      "status": "PASS",
+      "exit_code": 0,
+      "summary": "No issues found! (ran in 35.6s)"
+    },
+    "flutter_test": {
+      "command": "flutter test --no-pub --no-test-assets -j 1",
+      "status": "PASS",
+      "exit_code": 0,
+      "passed": 214,
+      "total": 214,
+      "note": "Uses fake repositories in unit/widget tests; does not exercise live GoTrue or PostgreSQL"
+    },
+    "git_diff_check": {
+      "command": "git -C C:\\Projects\\LocalExchange diff --check",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    "sql_migration_replay_and_tests": {
+      "targets": [
+        "supabase/migrations/20261225120000_phase4_2_def03_def04_remediation.sql",
+        "supabase/tests/verify_stage4_phase4_2_def03_def04.sql",
+        "supabase/tests/verify_stage4_phase4_2_account_deletion.sql"
+      ],
+      "status": "NOT_EXECUTED",
+      "reason": "Docker Desktop daemon is stopped, psql is absent on host PATH, and safety constraints forbid starting Docker, provisioning containers, or touching protected databases"
+    },
+    "deno_edge_tests": {
+      "targets": [
+        "supabase/functions/reconcile-account-deletions/handler_test.ts",
+        "supabase/functions/request-account-deletion/handler_test.ts"
+      ],
+      "status": "NOT_EXECUTED",
+      "reason": "deno CLI is absent on host PATH and Docker Desktop (edge-runtime) is stopped"
+    },
+    "live_gotrue_and_scheduler_e2e": {
+      "status": "NOT_EXECUTED",
+      "reason": "Requires isolated disposable Docker GoTrue/Edge environment and/or target secrets & deployment authorization"
+    }
+  },
+  "artifacts_sha256": {
+    "lib/features/identity/presentation/account_deletion_provider.dart": "27D2301950D5ADBA5DD6DB33FFC2D1980D75D3B4C226E2A8B44226ED390FA8AC",
+    "lib/features/identity/presentation/delete_account_screen.dart": "F82668D573307427BD6D1998B559AF68BD414840DCC854EB629E730F228E9CE1",
+    "test/features/identity/account_deletion_test.dart": "E70AED4CEB6B55BAF550F03A4AF257D96D07807CECB14E96CCEBB875AABF9172",
+    "supabase/functions/reconcile-account-deletions/index.ts": "423174B2FC311A6B9CC484553BA38244020E89CEF8B40AAC8D547148D3CD7696",
+    "supabase/functions/reconcile-account-deletions/handler.ts": "78AB539747CEDB1B6DFDB155C4D8E82559B5C97D9378DA72081DF55EC22AF5EB",
+    "supabase/functions/reconcile-account-deletions/handler_test.ts": "2B22E0BC2329B945939CA6B288B8CCC946394016A020A10EC60BEF7391E2EB1F",
+    "docs/stage4/stage4_phase4_2_deletion_lifecycle_and_retention_design.md": "F5569BF1BB206C1CB1D9975F0A1050014AD4CBA6B396D160D99364A2D02E8527",
+    ".github/workflows/reconcile_account_deletions.yml": "3F1721715DCDC681616485096FBD630DF0A2C900ABED17323F1C5C693F2B83E2",
+    "supabase/migrations/20261225120000_phase4_2_def03_def04_remediation.sql": "9885E22F7A96CB8BE330A483F3B7CCC200998958632712D9DC14EA6AC62E29CD",
+    "supabase/tests/verify_stage4_phase4_2_def03_def04.sql": "985F458D78D3BDA16DFA531D8DB6B10AF8ECDEE9B2B2C89CA514731E091ADBCB"
+  }
+}
