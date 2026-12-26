@@ -1,0 +1,95 @@
+{
+  "phase": "Stage 4 Phase 4.1 (CLS-01) Live GoTrue Onboarding and MFA Verification",
+  "date_utc": "2026-12-25",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "base_git_head": "4af0fd1fd4b3a0241996b355450af9be72f5443a",
+  "git_branch": "main",
+  "final_verdict": "PASS",
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "local_protected_supabase_db_local_exchange": {
+      "status": "untouched",
+      "migrations_count": 29
+    },
+    "lex_stg_p3_containers": "untouched",
+    "native_postgresql_18_4": "untouched",
+    "phase_4_2_working_tree_changes_preserved": true
+  },
+  "isolated_stack": {
+    "containers": [
+      "lex_cls01_pg17 (public.ecr.aws/supabase/postgres:17.12.0.002)",
+      "lex_cls01_gotrue (public.ecr.aws/supabase/gotrue:v2.199.0)",
+      "lex_cls01_postgrest (public.ecr.aws/supabase/postgrest:v16.6)",
+      "lex_cls01_kong (public.ecr.aws/supabase/kong:2.8.1 @ 127.0.0.1:54531->8000/tcp)"
+    ],
+    "network": "lex_cls01_net",
+    "volume": "lex_cls01_pgvol",
+    "teardown_verified": {
+      "remaining_containers": 0,
+      "remaining_networks": 0,
+      "remaining_volumes": 0
+    }
+  },
+  "migrations_applied": {
+    "passed": 39,
+    "total": 39,
+    "target_migration": "supabase/migrations/20261224120000_phase4_1_moderator_onboarding_hardening.sql",
+    "target_migration_sha256": "1D89691CDFF561DDA8FBA706AD2667247F1CBFA47A8126729529C301D171F81A"
+  },
+  "live_gotrue_onboarding_mfa_e2e": {
+    "script": "supabase/tests/verify_stage4_phase4_1_gotrue_onboarding_mfa.ps1",
+    "script_sha256": "FC36B5E74E739695871C6B43AE6B06F67F3051881980CCAB0CE6FE4D84A223FE",
+    "exit_code": 0,
+    "status": "PASS",
+    "steps": [
+      "CLS01_GOTRUE_HEALTH: 200 v2.199.0",
+      "STEP_P3_1_ORDINARY_USER: role=user reason=not_moderator queue=403 intents=200",
+      "STEP_P3_2_NO_EMAIL_REJECTED: 403 STAFF_EMAIL_REQUIRED",
+      "STEP_P3_3_UNVERIFIED_EMAIL_REJECTED: 403 STAFF_EMAIL_UNVERIFIED",
+      "STEP_P3_4_UNAUTH_OPERATORS: user=403 aal1_admin=403",
+      "STEP_P3_5_SELF_AND_ADMIN_ESCALATION: self=403 admin_esc=403",
+      "STEP_P3_6_STAFF_ELEVATED: 200 new_role=moderator staff_email_verified=true via AAL2 admin",
+      "STEP_P3_7_GRANT_AUDIT_OK: role.granted domain=local.test raw_email_leaked=false",
+      "STEP_P4_1_AAL1_GATED: aal=aal1 reason=mfa_required queue=403",
+      "STEP_P4_2_TOTP_ENROLLED: 200 POST /auth/v1/factors",
+      "STEP_P4_3_WRONG_TOTP_REJECTED: 422",
+      "STEP_P4_4_AAL2_VERIFIED: aal=aal2 factor_status=verified",
+      "STEP_P4_5_AAL2_ALLOWED: reason=authorized can_access=true totp=true queue=200",
+      "STEP_P5_1_REVOKED: 200 prev=moderator new=user",
+      "STEP_P5_2_REVOKE_AUDIT_OK: role.revoked ticket=CLS01-LIVE-002",
+      "STEP_P5_3_OLD_AAL2_DENIED: role=user reason=not_moderator queue=403 on previously valid AAL2 JWT",
+      "STEP_P5_4_ORDINARY_PHONE_OTP_OK: aal=aal1 intents=200"
+    ]
+  },
+  "checks": {
+    "sql_phase4_1_suite": {
+      "file": "supabase/tests/verify_stage4_phase4_1_moderator_onboarding.sql",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    "flutter_moderation_tests": {
+      "command": "flutter test --no-pub --no-test-assets -j 1 test/features/moderation/",
+      "status": "PASS",
+      "passed": 30,
+      "total": 30,
+      "exit_code": 0
+    },
+    "git_diff_check": {
+      "status": "PASS",
+      "exit_code": 0
+    },
+    "container_log_secret_pii_audit": {
+      "status": "PASS",
+      "has_jwt_in_logs": false,
+      "has_totp_uri_in_logs": false,
+      "has_service_key_in_logs": false,
+      "has_anon_key_in_logs": false,
+      "has_pg_pass_in_logs": false,
+      "has_bearer_header_in_logs": false
+    },
+    "android_apk_ui_walkthrough": {
+      "status": "NOT_VERIFIED_IN_THIS_RUN",
+      "reason": "Not requested/executed in this CLI/Docker verification pass; backend GoTrue protocol + 30/30 Flutter moderation tests verified"
+    }
+  }
+}
