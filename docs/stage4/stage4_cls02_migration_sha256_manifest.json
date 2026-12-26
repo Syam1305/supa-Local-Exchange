@@ -1,0 +1,217 @@
+﻿[
+    {
+        "idx":  1,
+        "file":  "202611270001_extensions_and_helpers.sql",
+        "sha256":  "0B8C2D25493FED26676057B6415145D1158BD92CF4F25E80EBF39C15507F7F5E"
+    },
+    {
+        "idx":  2,
+        "file":  "202611270002_identity_and_liquidity_tables.sql",
+        "sha256":  "F4609AE664B892941093E564B44246CB1D68531D6F5AAB24E3CC7FDFCF5AB66D"
+    },
+    {
+        "idx":  3,
+        "file":  "202611270003_matching_and_coordination_tables.sql",
+        "sha256":  "0D82610FD47E5C885EAA0956255819EB435D710B2506CCD5D10CE39F5ECD6DB6"
+    },
+    {
+        "idx":  4,
+        "file":  "202611270004_communication_trust_and_ops_tables.sql",
+        "sha256":  "BDCECF3EE631C3F071A3F94CD71E3FF05F3ECFFBCB19EBA2A77A851392C12B9A"
+    },
+    {
+        "idx":  5,
+        "file":  "202611270005_security_helpers_and_rls.sql",
+        "sha256":  "30FD4209BDBA847C2BA36075DBD159DEC8412C31F1A6BC3C9FDC78DBC24EE306"
+    },
+    {
+        "idx":  6,
+        "file":  "202611300001_identity_provisioning_and_profile_rpcs.sql",
+        "sha256":  "1C397DB434F0F7B082DD224EB144A482790B0BC6C9F30F5A813A1DC05987AC0D"
+    },
+    {
+        "idx":  7,
+        "file":  "202611300002_revoke_authenticated_identity_writes.sql",
+        "sha256":  "1F1418BEEF13C8A177EC7977199E20229A8DA88A6A7127D78EF4BFC3F33A4F94"
+    },
+    {
+        "idx":  8,
+        "file":  "202611300003_liquidity_intent_rpcs.sql",
+        "sha256":  "801983B047FEEDED357F488A67F7A2119FC8A2C1E819F046A4626211B5DA9131"
+    },
+    {
+        "idx":  9,
+        "file":  "202612020001_intent_discovery_rpc.sql",
+        "sha256":  "6AC88B1E0AF3AF41C8AD380F3AB2E36603C5A2FBCF07F29DEC383AA40D3E730F"
+    },
+    {
+        "idx":  10,
+        "file":  "202612020002_match_requests_and_allocations.sql",
+        "sha256":  "7E730CFEE6D630141FF7B73EBFCE637E2685A3613FEDE07A985EAF424EF61900"
+    },
+    {
+        "idx":  11,
+        "file":  "202612020003_lifecycle_expiry_and_cancel_allocation.sql",
+        "sha256":  "FCF567AAA772D215321A64E551D3BE66EE97D4EB3B75251106A7EE63CD3824FD"
+    },
+    {
+        "idx":  12,
+        "file":  "202612020004_phase6_security_and_reputation_fixes.sql",
+        "sha256":  "7635D0545A0E691F2BFFC569FA1D8A01EF2C9EC6624636751BB389225425DCA5"
+    },
+    {
+        "idx":  13,
+        "file":  "202612020005_discovery_coarse_zone_coords.sql",
+        "sha256":  "7DE43AF77BD99044675D8B958EAB908A4F4C633C0372379B3D7C6DF4B47A230B"
+    },
+    {
+        "idx":  14,
+        "file":  "20261205072725_fix_overdue_liquidity_intent_validation.sql",
+        "sha256":  "15C1AC4A935E105FB09BE363D91B9049AAE33B07C51F149D686F55517135E2C1"
+    },
+    {
+        "idx":  15,
+        "file":  "20261206033449_exchange_session_lifecycle_rpcs.sql",
+        "sha256":  "C6B3666102C077BC309E81CF279C3DAE7D63629290BD6D579F1A5B64F631B392"
+    },
+    {
+        "idx":  16,
+        "file":  "20261206082200_fix_location_proposal_ordering.sql",
+        "sha256":  "748AE2464C43F2D70E702872F82AAE9D976F66A8F2F9E4FF6E7A57639B3FB905"
+    },
+    {
+        "idx":  17,
+        "file":  "20261206102611_harden_notification_events_update_grant.sql",
+        "sha256":  "AF529B7221AF19D7340BEC190C02DE26FE62FA1C429229D3970735366FAC2B43"
+    },
+    {
+        "idx":  18,
+        "file":  "20261207100825_enable_postgis_extensions_schema.sql",
+        "sha256":  "5BABF33C3AD4268BF4C1DA9FDBC7835FB20DE8E2ED61DD7D15FABDD483A3504D"
+    },
+    {
+        "idx":  19,
+        "file":  "20261207100919_enable_pg_cron.sql",
+        "sha256":  "334FA028C2775539AEC724587167DAAEE1D74E4A08CE0BDCFBAC561C8E40DC92"
+    },
+    {
+        "idx":  20,
+        "file":  "20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql",
+        "sha256":  "5911DE3F5C629464F6D5E237BF01B7D095A02B1BB62E64280B54A3031B45E7AC"
+    },
+    {
+        "idx":  21,
+        "file":  "20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql",
+        "sha256":  "929CC86E6F4CDBD24DF064AAC13C5B5F952FE34487F1E3393CE7427663B12E81"
+    },
+    {
+        "idx":  22,
+        "file":  "20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql",
+        "sha256":  "77093C57F85CBF99FC3985B01DB2E2ABFAEF1070E293BDE95F74175AF1C114F6"
+    },
+    {
+        "idx":  23,
+        "file":  "20261210150000_stage_4_40_intent_lifecycle_idempotency.sql",
+        "sha256":  "2E1E561A286531CF87DD53936F52D1521A0F1AAA818E5837A2F22FD58BEC72D0"
+    },
+    {
+        "idx":  24,
+        "file":  "20261210160000_stage_4_42_idempotency_retention_and_sha256.sql",
+        "sha256":  "B8D625353C2908E0C72F2B3E10F284DA2BAD1F5A80F8B9B97A22847D7F9AE46B"
+    },
+    {
+        "idx":  25,
+        "file":  "20261211120000_stage_4_45_m1_moderator_security_hardening.sql",
+        "sha256":  "A5EBFD552494DE6D1B660730F06F7E6BB95310267E7F1C1983C7F6FD9DDD755E"
+    },
+    {
+        "idx":  26,
+        "file":  "20261211130000_stage_4_45_m2_moderator_rpcs.sql",
+        "sha256":  "7D1839EFC943867FBF2AD848556147E3118DB4A7CE8F8A73F763ACA2D229E426"
+    },
+    {
+        "idx":  27,
+        "file":  "20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql",
+        "sha256":  "3521242889134A5AA6DA0AC934FF3C4C1620C890D744E4955EFD8547861996CD"
+    },
+    {
+        "idx":  28,
+        "file":  "20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql",
+        "sha256":  "4E2A3F04D4D682A9948514CCE93C7A1350D03C2F38A5631B25A99E85ED9FDE75"
+    },
+    {
+        "idx":  29,
+        "file":  "20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql",
+        "sha256":  "672BDAA32F764BF80350C81E4034085F5D137D332DD19C83405AAE8952AAD712"
+    },
+    {
+        "idx":  30,
+        "file":  "20261218000000_stage_4_2_f_cld_03_option_a.sql",
+        "sha256":  "EE0F74BF7999602A58506F5B3CC878FF5599590094D121F8CC816829EC84E7E0"
+    },
+    {
+        "idx":  31,
+        "file":  "20261220150000_day3_conversations_and_chat_rpcs.sql",
+        "sha256":  "A52AC841C1F5EE0AC4119D14E3CC7853CDA5352632E867D9C830229BA6B5F47F"
+    },
+    {
+        "idx":  32,
+        "file":  "20261221120000_day3_messages_security_remediation.sql",
+        "sha256":  "C7F1C8C47A10B655E018310C2C86122E6C5CC53881D0547463A5109BB503E657"
+    },
+    {
+        "idx":  33,
+        "file":  "20261222120000_day6_7_trust_block_report_foundation.sql",
+        "sha256":  "C067794B70736EB7FCD26C6E585D79024A3242E4EA477CF4FF266CB626467D45"
+    },
+    {
+        "idx":  34,
+        "file":  "20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql",
+        "sha256":  "9B26BB6FD7E2D2023C91202CEC85FE1D3D16E77E9A1D8EC51F58589695C4373D"
+    },
+    {
+        "idx":  35,
+        "file":  "20261222200000_day6_7_sec_db_02_enumeration_remediation.sql",
+        "sha256":  "FDFA15644B614B05A9A844A67AF7E70CD49AF90EBDF33A2B1FBB464A1C9BED97"
+    },
+    {
+        "idx":  36,
+        "file":  "20261224120000_phase4_1_moderator_onboarding_hardening.sql",
+        "sha256":  "1D89691CDFF561DDA8FBA706AD2667247F1CBFA47A8126729529C301D171F81A"
+    },
+    {
+        "idx":  37,
+        "file":  "20261224140000_phase4_2_account_deletion_anonymization.sql",
+        "sha256":  "418E8DC5B3C390A73B713355CD9B9247F6C1325130357F197726C69A940A0791"
+    },
+    {
+        "idx":  38,
+        "file":  "20261224180000_phase4_2_security_remediation.sql",
+        "sha256":  "42E5BBC8DCF5127499FD75E37497404B1B4CC35668171D39DEF6436AF8978A14"
+    },
+    {
+        "idx":  39,
+        "file":  "20261225120000_phase4_2_def03_def04_remediation.sql",
+        "sha256":  "9885E22F7A96CB8BE330A483F3B7CCC200998958632712D9DC14EA6AC62E29CD"
+    },
+    {
+        "idx":  40,
+        "file":  "20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql",
+        "sha256":  "5981C8BA4305F0FE1D90681659ABF17E0DCEAFA279C75F73C11C9505E3A7DEBA"
+    },
+    {
+        "idx":  41,
+        "file":  "20261226140000_phase4_3_migration40_security_remediation.sql",
+        "sha256":  "EBCC146F5A6BBEDC2443DD3487EBFA1DC495206546F49E98A90671CCCEF528B2"
+    },
+    {
+        "idx":  42,
+        "file":  "20261226160000_phase4_3_r02_messages_allocation_alignment.sql",
+        "sha256":  "90AB84F23CC8D3ECAB39052922BA8713E860FC3E0258FBE84713EB5F3B15B8AD"
+    },
+    {
+        "idx":  43,
+        "file":  "20261226180000_phase4_3_cls02_utc_serialization.sql",
+        "sha256":  "3B364B44037E9FD6EC06891F1B6452E5DD1D31B845AA503BC4EB1547840B73CD"
+    }
+]

@@ -1,0 +1,27 @@
+{
+  "milestone": "Milestone 1 - CLS-02 Database Runtime Acceptance",
+  "date_utc": "2026-12-25",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "branch": "main",
+  "head": "4af0fd1fd4b3a0241996b355450af9be72f5443a",
+  "final_verdict": "PASS — CLS-02 DATABASE RUNTIME VERIFIED",
+  "migration_manifest_path": "docs/stage4/stage4_cls02_migration_sha256_manifest.json",
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "supabase_db_local_exchange": { "status": "untouched", "applied_migrations": 29 },
+    "native_pg_18_4": "untouched",
+    "lex_stg_p3_stack": "untouched",
+    "git_index": "untouched"
+  },
+  "checks": [
+    { "id": "MIGRATION_REPLAY", "status": "PASS", "applied_count": 43, "total_count": 43, "exit_code": 0 },
+    { "id": "CLS02_SQL_SUITE", "status": "PASS", "script": "supabase/tests/verify_stage4_cls02_part2_admin_user_reports.sql", "exit_code": 0, "timezones_verified": ["UTC", "Asia/Kolkata", "America/New_York"] },
+    { "id": "CLS02_GOTRUE_HTTP_AAL2", "status": "PASS", "script": "supabase/tests/verify_stage4_cls02_part2_gotrue_aal2.ps1", "exit_code": 0, "marker": "CLS02_PART2_GOTRUE_AAL2_E2E_PASS" },
+    { "id": "CLS02_TWO_SESSION_CONCURRENCY", "status": "PASS", "script": "supabase/tests/verify_stage4_cls02_part2_concurrency.ps1", "exit_code": 0, "marker": "CLS02_PART2_CONCURRENCY_PASS" },
+    { "id": "QUEUE_EXPLAIN_PLANS", "status": "PASS", "seeded_rows": 870, "priority_desc_ms": 0.381, "submitted_newest_ms": 0.053, "category_cursor_ms": 0.185 },
+    { "id": "SQL_REGRESSION_SUITES", "status": "PASS", "passed": 12, "failed": 0 },
+    { "id": "CLS01_GOTRUE_REGRESSION", "status": "PASS", "script": "supabase/tests/verify_stage4_phase4_1_gotrue_onboarding_mfa.ps1", "exit_code": 0 },
+    { "id": "LOG_AND_SECRET_AUDIT", "status": "PASS", "has_jwt": false, "has_bearer": false, "has_svckey": false, "has_anon": false, "has_otpauth": false },
+    { "id": "DISPOSABLE_CLEANUP", "status": "PASS", "remaining_containers": 0, "remaining_networks": 0, "remaining_volumes": 0 }
+  ]
+}

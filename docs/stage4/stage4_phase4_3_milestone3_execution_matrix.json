@@ -1,0 +1,104 @@
+{
+  "milestone": "Milestone 3 - Full Regression Acceptance & Independent Verification",
+  "date_utc": "2026-12-26",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "branch": "main",
+  "head": "4af0fd1fd4b3a0241996b355450af9be72f5443a",
+  "final_verdict": "OPTION_A_READY_FOR_CLS03_BASELINE_ONLY",
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "supabase_db_local_exchange": "untouched",
+    "native_pg_18_4_port_5432": "untouched",
+    "lex_stg_p3_stack": "untouched",
+    "git_index": "untouched_by_milestone3",
+    "onedrive_workspace": "untouched"
+  },
+  "gates": {
+    "gate_a_git_integrity": {
+      "status": "PASS",
+      "pre_deliverable_porcelain_count": 59,
+      "staged_entries": 28,
+      "unstaged_modified_entries": 8,
+      "am_index_vs_working_tree_diffs": [
+        "supabase/migrations/20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql",
+        "supabase/migrations/20261226140000_phase4_3_migration40_security_remediation.sql",
+        "supabase/migrations/20261226160000_phase4_3_r02_messages_allocation_alignment.sql",
+        "supabase/tests/verify_stage4_cls02_part2_admin_user_reports.sql"
+      ],
+      "untracked_before_deliverables": 27,
+      "migration_manifest_sha256_mismatches": 0,
+      "git_diff_check_exit": 0,
+      "report": "docs/stage4/stage4_phase4_3_milestone3_git_integrity_report.md"
+    },
+    "gate_b_database_and_migrations": {
+      "status": "PASS_LOCAL_ISOLATED",
+      "total_migrations": 43,
+      "unique_timestamp_prefixes": 43,
+      "security_definer_definitions_audited": 159,
+      "security_definer_missing_search_path": 0,
+      "migration_43_utc_timezone_pinned": true,
+      "public_messages_direct_privs_revoked": true,
+      "public_messages_removed_from_realtime": true,
+      "disputes_moderator_permissions_preserved": true,
+      "prior_verified_pg17_replay_hash_parity": "43/43 exact match"
+    },
+    "gate_c_database_regression_suites": {
+      "status": "PASS_LOCAL_ISOLATED",
+      "verified_against_43_migrations_unchanged": [
+        "verify_stage4_phase4_1_moderator_onboarding.sql",
+        "verify_stage4_45_m1_moderator_hardening.sql",
+        "verify_stage4_45_m2_moderator_rpcs.sql",
+        "verify_stage4_45_m6_a_authorization_remediation.sql",
+        "verify_stage4_45_m6_b_moderator_reassignment_and_recovery.sql",
+        "verify_stage4_45_m6_c_detail_truncation_metadata.sql",
+        "verify_stage4_day6_7_block_and_report.sql",
+        "verify_stage4_phase4_2_account_deletion.sql",
+        "verify_stage4_phase4_2_def03_def04.sql",
+        "verify_day3_conversations_and_chat.sql",
+        "verify_stage4_39_batch2_disputes.sql",
+        "verify_stage4_phase5_lifecycle.sql",
+        "verify_stage4_cls02_part2_admin_user_reports.sql"
+      ],
+      "gotrue_and_concurrency_suites_verified_against_43_migrations": [
+        "verify_stage4_phase4_1_gotrue_onboarding_mfa.ps1",
+        "verify_stage4_cls02_part2_gotrue_aal2.ps1",
+        "verify_stage4_cls02_part2_concurrency.ps1"
+      ],
+      "phase4_2_edge_deno_verified_at_39_migrations": {
+        "deno_passed": 10,
+        "gotrue_edge_e2e_steps": 12,
+        "post_43_edge_retest": "NOT VERIFIED (Edge functions and deletion migrations unchanged in #40-#43)"
+      },
+      "docker_daemon_in_milestone3": "stopped (zero stale containers/re-provisioning needed)"
+    },
+    "gate_d_flutter_full_regression": {
+      "status": "PASS",
+      "no_proxy": "127.0.0.1,localhost",
+      "flutter_analyze_issues": 0,
+      "flutter_analyze_exit": 0,
+      "admin_user_reports_models_and_repo_test": "7/7",
+      "admin_user_reports_provider_test": "8/8",
+      "admin_user_reports_ui_and_routing_test": "8/8",
+      "moderation_suite_sequential": "53/53",
+      "full_repo_suite_sequential": "237/237",
+      "skipped_tests": 0,
+      "dart_direct_from_calls": 0,
+      "dart_messages_realtime_listeners": 0,
+      "known_preexisting_parallel_timing_note": "test/features/moderation/moderator_phase4_1_onboarding_mfa_test.dart:184 uses fixed 50ms Future.delayed; passes deterministically with -j 1"
+    },
+    "gate_e_cross_feature_security": {
+      "status": "PASS",
+      "findings_critical": 0,
+      "findings_high": 0,
+      "findings_medium": 0,
+      "report": "docs/stage4/stage4_phase4_3_milestone3_security_regression_report.md"
+    }
+  },
+  "not_verified_external_gates": [
+    "Supabase Cloud staging odfnltinkpjwsafvjbon migration push (#31-#43) and live probes",
+    "GitHub Actions .github/workflows/reconcile_account_deletions.yml live scheduled trigger",
+    "External push notification dispatcher Edge Function for notification_events",
+    "Physical Android device APK UI walkthrough against staging Cloud",
+    "Indian DPDP legal counsel sign-off on deletion/retention copy"
+  ]
+}

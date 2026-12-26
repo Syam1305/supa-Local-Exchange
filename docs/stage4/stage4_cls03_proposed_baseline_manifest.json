@@ -1,0 +1,271 @@
+{
+  "phase": "CLS-03 Phase 1 - Read-Only Git Reconciliation & Baseline Inventory",
+  "date_utc": "2026-12-26",
+  "repository": "https://github.com/Syam1305/supa-Local-Exchange.git",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "branch": "main",
+  "head": "4af0fd1fd4b3a0241996b355450af9be72f5443a",
+  "verdict": "B_BASELINE_READY_WITH_OWNER_DECISIONS",
+  "git_index": {
+    "size_bytes": 66888,
+    "last_modified_utc": "2026-12-25T13:39:36Z",
+    "sha256": "D3FC6F7669CE0C07B977881139549F115D0D98B633B41102F2ED1D2617E09500"
+  },
+  "git_status_counts_before_cls03_deliverables": {
+    "total_porcelain_entries": 63,
+    "staged_total": 28,
+    "staged_added": 21,
+    "staged_modified": 7,
+    "staged_deleted": 0,
+    "unstaged_modified_total": 8,
+    "unstaged_am_divergent_from_index": 4,
+    "unstaged_tracked_flutter_modifications": 4,
+    "untracked_non_ignored": 31,
+    "renames": 0,
+    "copies": 0,
+    "conflicts": 0,
+    "ignored_files_count": 11574
+  },
+  "migration_manifest_verification": {
+    "manifest_path": "docs/stage4/stage4_cls02_migration_sha256_manifest.json",
+    "total_migrations": 43,
+    "mismatches_against_working_tree": 0,
+    "all_43_working_tree_migrations": [
+      { "idx": 1, "file": "202611270001_extensions_and_helpers.sql", "sha256": "0B8C2D25493FED26676057B6415145D1158BD92CF4F25E80EBF39C15507F7F5E" },
+      { "idx": 2, "file": "202611270002_identity_and_liquidity_tables.sql", "sha256": "F4609AE664B892941093E564B44246CB1D68531D6F5AAB24E3CC7FDFCF5AB66D" },
+      { "idx": 3, "file": "202611270003_matching_and_coordination_tables.sql", "sha256": "0D82610FD47E5C885EAA0956255819EB435D710B2506CCD5D10CE39F5ECD6DB6" },
+      { "idx": 4, "file": "202611270004_communication_trust_and_ops_tables.sql", "sha256": "BDCECF3EE631C3F071A3F94CD71E3FF05F3ECFFBCB19EBA2A77A851392C12B9A" },
+      { "idx": 5, "file": "202611270005_security_helpers_and_rls.sql", "sha256": "30FD4209BDBA847C2BA36075DBD159DEC8412C31F1A6BC3C9FDC78DBC24EE306" },
+      { "idx": 6, "file": "202611300001_identity_provisioning_and_profile_rpcs.sql", "sha256": "1C397DB434F0F7B082DD224EB144A482790B0BC6C9F30F5A813A1DC05987AC0D" },
+      { "idx": 7, "file": "202611300002_revoke_authenticated_identity_writes.sql", "sha256": "1F1418BEEF13C8A177EC7977199E20229A8DA88A6A7127D78EF4BFC3F33A4F94" },
+      { "idx": 8, "file": "202611300003_liquidity_intent_rpcs.sql", "sha256": "801983B047FEEDED357F488A67F7A2119FC8A2C1E819F046A4626211B5DA9131" },
+      { "idx": 9, "file": "202612020001_intent_discovery_rpc.sql", "sha256": "6AC88B1E0AF3AF41C8AD380F3AB2E36603C5A2FBCF07F29DEC383AA40D3E730F" },
+      { "idx": 10, "file": "202612020002_match_requests_and_allocations.sql", "sha256": "7E730CFEE6D630141FF7B73EBFCE637E2685A3613FEDE07A985EAF424EF61900" },
+      { "idx": 11, "file": "202612020003_lifecycle_expiry_and_cancel_allocation.sql", "sha256": "FCF567AAA772D215321A64E551D3BE66EE97D4EB3B75251106A7EE63CD3824FD" },
+      { "idx": 12, "file": "202612020004_phase6_security_and_reputation_fixes.sql", "sha256": "7635D0545A0E691F2BFFC569FA1D8A01EF2C9EC6624636751BB389225425DCA5" },
+      { "idx": 13, "file": "202612020005_discovery_coarse_zone_coords.sql", "sha256": "7DE43AF77BD99044675D8B958EAB908A4F4C633C0372379B3D7C6DF4B47A230B" },
+      { "idx": 14, "file": "20261205072725_fix_overdue_liquidity_intent_validation.sql", "sha256": "15C1AC4A935E105FB09BE363D91B9049AAE33B07C51F149D686F55517135E2C1" },
+      { "idx": 15, "file": "20261206033449_exchange_session_lifecycle_rpcs.sql", "sha256": "C6B3666102C077BC309E81CF279C3DAE7D63629290BD6D579F1A5B64F631B392" },
+      { "idx": 16, "file": "20261206082200_fix_location_proposal_ordering.sql", "sha256": "748AE2464C43F2D70E702872F82AAE9D976F66A8F2F9E4FF6E7A57639B3FB905" },
+      { "idx": 17, "file": "20261206102611_harden_notification_events_update_grant.sql", "sha256": "AF529B7221AF19D7340BEC190C02DE26FE62FA1C429229D3970735366FAC2B43" },
+      { "idx": 18, "file": "20261207100825_enable_postgis_extensions_schema.sql", "sha256": "5BABF33C3AD4268BF4C1DA9FDBC7835FB20DE8E2ED61DD7D15FABDD483A3504D" },
+      { "idx": 19, "file": "20261207100919_enable_pg_cron.sql", "sha256": "334FA028C2775539AEC724587167DAAEE1D74E4A08CE0BDCFBAC561C8E40DC92" },
+      { "idx": 20, "file": "20261209064322_stage_4_35_harden_reports_maintain_and_partial_expiry.sql", "sha256": "5911DE3F5C629464F6D5E237BF01B7D095A02B1BB62E64280B54A3031B45E7AC" },
+      { "idx": 21, "file": "20261209154000_stage_4_39_batch1_security_and_lifecycle_fixes.sql", "sha256": "929CC86E6F4CDBD24DF064AAC13C5B5F952FE34487F1E3393CE7427663B12E81" },
+      { "idx": 22, "file": "20261209162000_stage_4_39_batch2_exchange_dispute_lifecycle.sql", "sha256": "77093C57F85CBF99FC3985B01DB2E2ABFAEF1070E293BDE95F74175AF1C114F6" },
+      { "idx": 23, "file": "20261210150000_stage_4_40_intent_lifecycle_idempotency.sql", "sha256": "2E1E561A286531CF87DD53936F52D1521A0F1AAA818E5837A2F22FD58BEC72D0" },
+      { "idx": 24, "file": "20261210160000_stage_4_42_idempotency_retention_and_sha256.sql", "sha256": "B8D625353C2908E0C72F2B3E10F284DA2BAD1F5A80F8B9B97A22847D7F9AE46B" },
+      { "idx": 25, "file": "20261211120000_stage_4_45_m1_moderator_security_hardening.sql", "sha256": "A5EBFD552494DE6D1B660730F06F7E6BB95310267E7F1C1983C7F6FD9DDD755E" },
+      { "idx": 26, "file": "20261211130000_stage_4_45_m2_moderator_rpcs.sql", "sha256": "7D1839EFC943867FBF2AD848556147E3118DB4A7CE8F8A73F763ACA2D229E426" },
+      { "idx": 27, "file": "20261216150000_stage_4_45_m6_a_database_authorization_remediation.sql", "sha256": "3521242889134A5AA6DA0AC934FF3C4C1620C890D744E4955EFD8547861996CD" },
+      { "idx": 28, "file": "20261216160000_stage_4_45_m6_b_moderator_reassignment_and_recovery.sql", "sha256": "4E2A3F04D4D682A9948514CCE93C7A1350D03C2F38A5631B25A99E85ED9FDE75" },
+      { "idx": 29, "file": "20261216170000_stage_4_45_m6_c_detail_truncation_metadata.sql", "sha256": "672BDAA32F764BF80350C81E4034085F5D137D332DD19C83405AAE8952AAD712" },
+      { "idx": 30, "file": "20261218000000_stage_4_2_f_cld_03_option_a.sql", "sha256": "EE0F74BF7999602A58506F5B3CC878FF5599590094D121F8CC816829EC84E7E0" },
+      { "idx": 31, "file": "20261220150000_day3_conversations_and_chat_rpcs.sql", "sha256": "A52AC841C1F5EE0AC4119D14E3CC7853CDA5352632E867D9C830229BA6B5F47F" },
+      { "idx": 32, "file": "20261221120000_day3_messages_security_remediation.sql", "sha256": "C7F1C8C47A10B655E018310C2C86122E6C5CC53881D0547463A5109BB503E657" },
+      { "idx": 33, "file": "20261222120000_day6_7_trust_block_report_foundation.sql", "sha256": "C067794B70736EB7FCD26C6E585D79024A3242E4EA477CF4FF266CB626467D45" },
+      { "idx": 34, "file": "20261222180000_day6_7_sec_db_01_trust_permission_hardening.sql", "sha256": "9B26BB6FD7E2D2023C91202CEC85FE1D3D16E77E9A1D8EC51F58589695C4373D" },
+      { "idx": 35, "file": "20261222200000_day6_7_sec_db_02_enumeration_remediation.sql", "sha256": "FDFA15644B614B05A9A844A67AF7E70CD49AF90EBDF33A2B1FBB464A1C9BED97" },
+      { "idx": 36, "file": "20261224120000_phase4_1_moderator_onboarding_hardening.sql", "sha256": "1D89691CDFF561DDA8FBA706AD2667247F1CBFA47A8126729529C301D171F81A" },
+      { "idx": 37, "file": "20261224140000_phase4_2_account_deletion_anonymization.sql", "sha256": "418E8DC5B3C390A73B713355CD9B9247F6C1325130357F197726C69A940A0791" },
+      { "idx": 38, "file": "20261224180000_phase4_2_security_remediation.sql", "sha256": "42E5BBC8DCF5127499FD75E37497404B1B4CC35668171D39DEF6436AF8978A14" },
+      { "idx": 39, "file": "20261225120000_phase4_2_def03_def04_remediation.sql", "sha256": "9885E22F7A96CB8BE330A483F3B7CCC200998958632712D9DC14EA6AC62E29CD" },
+      { "idx": 40, "file": "20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql", "sha256": "5981C8BA4305F0FE1D90681659ABF17E0DCEAFA279C75F73C11C9505E3A7DEBA" },
+      { "idx": 41, "file": "20261226140000_phase4_3_migration40_security_remediation.sql", "sha256": "EBCC146F5A6BBEDC2443DD3487EBFA1DC495206546F49E98A90671CCCEF528B2" },
+      { "idx": 42, "file": "20261226160000_phase4_3_r02_messages_allocation_alignment.sql", "sha256": "90AB84F23CC8D3ECAB39052922BA8713E860FC3E0258FBE84713EB5F3B15B8AD" },
+      { "idx": 43, "file": "20261226180000_phase4_3_cls02_utc_serialization.sql", "sha256": "3B364B44037E9FD6EC06891F1B6452E5DD1D31B845AA503BC4EB1547840B73CD" }
+    ],
+    "critical_migrations": [
+      {
+        "idx": 40,
+        "path": "supabase/migrations/20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql",
+        "status": "AM",
+        "staged_sha256": "8DBFEF0FD574AA055564B7227AAA7F7736C419936A4B78AC52804E5C0C401513",
+        "working_tree_sha256": "5981C8BA4305F0FE1D90681659ABF17E0DCEAFA279C75F73C11C9505E3A7DEBA",
+        "verified_runtime_source": "working_tree",
+        "reconciliation_reason": "4 pg_catalog.greatest/least -> GREATEST/LEAST fixes for PG 17 SQLSTATE 42883"
+      },
+      {
+        "idx": 41,
+        "path": "supabase/migrations/20261226140000_phase4_3_migration40_security_remediation.sql",
+        "status": "AM",
+        "staged_sha256": "FB9163A0104D44F9FA0959629BAAC77CE62291D2BFE55D09ACEEE5D30DDF6245",
+        "working_tree_sha256": "EBCC146F5A6BBEDC2443DD3487EBFA1DC495206546F49E98A90671CCCEF528B2",
+        "verified_runtime_source": "working_tree",
+        "reconciliation_reason": "2 pg_catalog.least/greatest -> LEAST/GREATEST fixes for PG 17 SQLSTATE 42883"
+      },
+      {
+        "idx": 42,
+        "path": "supabase/migrations/20261226160000_phase4_3_r02_messages_allocation_alignment.sql",
+        "status": "AM",
+        "staged_sha256": "25952094B6A8D816A2F0A707191F00C248E1BC8C0E6CC7F02678FF563A3B21C9",
+        "working_tree_sha256": "90AB84F23CC8D3ECAB39052922BA8713E860FC3E0258FBE84713EB5F3B15B8AD",
+        "verified_runtime_source": "working_tree",
+        "reconciliation_reason": "1 pg_catalog.least -> LEAST fix for PG 17 SQLSTATE 42883"
+      },
+      {
+        "idx": 43,
+        "path": "supabase/migrations/20261226180000_phase4_3_cls02_utc_serialization.sql",
+        "status": "??",
+        "staged_sha256": null,
+        "working_tree_sha256": "3B364B44037E9FD6EC06891F1B6452E5DD1D31B845AA503BC4EB1547840B73CD",
+        "verified_runtime_source": "working_tree",
+        "reconciliation_reason": "Pins TimeZone='UTC' on all 5 CLS-02 Part 2 RPCs; passed 43/43 PG 17.12 replay"
+      }
+    ]
+  },
+  "secret_scan_summary": {
+    "scanned_non_ignored_paths": 63,
+    "service_role_jwts_found": 0,
+    "jwt_tokens_found": 0,
+    "postgres_credential_urls_found": 0,
+    "private_keys_found": 0,
+    "platform_tokens_found": 0,
+    "user_home_paths_found": 0,
+    "env_var_reference_notes": [
+      {
+        "path": "supabase/tests/verify_stage4_cls02_part2_concurrency.ps1",
+        "category": "runtime_env_var_lookup",
+        "severity": "NONE",
+        "note": "Reads $env:LEX_TEST_PG_PASSWORD at test runtime; zero hardcoded credentials"
+      }
+    ],
+    "ignored_sensitive_files_present": [
+      { "path": "android/key.properties", "category": "android_signing_config", "size_bytes": 203, "gitignored": true },
+      { "path": "env.cloud.local.json", "category": "local_env_secrets", "size_bytes": 239, "gitignored": true },
+      { "path": "env.dev.local.json", "category": "local_env_secrets", "size_bytes": 133, "gitignored": true },
+      { "path": "env.staging.local.json", "category": "local_env_secrets", "size_bytes": 428, "gitignored": true },
+      { "path": "supabase/.temp/start-secrets/supabase_edge_runtime_local_exchange/env/docker.env", "category": "cli_temp_secrets", "size_bytes": 1256, "gitignored": true }
+    ]
+  },
+  "reconciliation_list": [
+    {
+      "path": "supabase/migrations/20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql",
+      "current_status": "AM",
+      "selected_blob_source": "working_tree",
+      "selected_sha256": "5981C8BA4305F0FE1D90681659ABF17E0DCEAFA279C75F73C11C9505E3A7DEBA",
+      "action": "Re-stage working tree to replace pre-42883 staged blob"
+    },
+    {
+      "path": "supabase/migrations/20261226140000_phase4_3_migration40_security_remediation.sql",
+      "current_status": "AM",
+      "selected_blob_source": "working_tree",
+      "selected_sha256": "EBCC146F5A6BBEDC2443DD3487EBFA1DC495206546F49E98A90671CCCEF528B2",
+      "action": "Re-stage working tree to replace pre-42883 staged blob"
+    },
+    {
+      "path": "supabase/migrations/20261226160000_phase4_3_r02_messages_allocation_alignment.sql",
+      "current_status": "AM",
+      "selected_blob_source": "working_tree",
+      "selected_sha256": "90AB84F23CC8D3ECAB39052922BA8713E860FC3E0258FBE84713EB5F3B15B8AD",
+      "action": "Re-stage working tree to replace pre-42883 staged blob"
+    },
+    {
+      "path": "supabase/tests/verify_stage4_cls02_part2_admin_user_reports.sql",
+      "current_status": "AM",
+      "selected_blob_source": "working_tree",
+      "selected_sha256": "17DD7CA27C4F19A96D4B13544DEA78EB20809C782A216FB4550F4EF6C18C8185",
+      "action": "Re-stage working tree to include Milestone 1 fixture and Check 6b UTC/IST/EST fixes"
+    }
+  ],
+  "proposed_include_list": [
+    { "path": ".github/workflows/reconcile_account_deletions.yml", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "3F1721715DCDC681616485096FBD630DF0A2C900ABED17323F1C5C693F2B83E2", "reason": "Phase 4.2 DEF-03 automated reconciliation workflow (statically verified)" },
+    { "path": "lib/app/router/app_router.dart", "current_status": " M", "proposed_blob_source": "working_tree", "sha256": "5A35BB7CFD69343337E2D93532EF3E3F79F5C232DA9D5E7E1062D162267FB813", "reason": "CLS-02 admin-only routes and admin sub-guard" },
+    { "path": "lib/app/router/route_names.dart", "current_status": " M", "proposed_blob_source": "working_tree", "sha256": "BB2B9316A87C5036560E1CE43D91AFF637F43530D94E3E7EB3B61EFB8496E0AD", "reason": "CLS-02 admin report route constants" },
+    { "path": "lib/features/identity/presentation/account_deletion_provider.dart", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "27D2301950D5ADBA5DD6DB33FFC2D1980D75D3B4C226E2A8B44226ED390FA8AC", "reason": "Phase 4.2 DEF-04 cancellation identity refresh fix" },
+    { "path": "lib/features/identity/presentation/delete_account_screen.dart", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "F82668D573307427BD6D1998B559AF68BD414840DCC854EB629E730F228E9CE1", "reason": "Phase 4.2 DEF-04 cancellation non-restoration disclosures" },
+    { "path": "lib/features/moderation/data/admin_user_reports_repository.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "8D7633E14E38E3A36E38216C8AB7A3B900EB0A4E87E4AA554ACF1E6977FA36DB", "reason": "CLS-02 Part 2 RPC repository (0 direct table queries)" },
+    { "path": "lib/features/moderation/domain/admin_user_report_action.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "D354A08458AC79B02F57BFF4056CE89ECD4A3D7A160D12C261CBA49F4D9FE447", "reason": "CLS-02 resolution action models and validation" },
+    { "path": "lib/features/moderation/domain/admin_user_report_detail.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "D7F4983EA1C933428BE4328C1D927EBD7CC94B6D0D4E400207532B9E9C0E1358", "reason": "CLS-02 detail projection models" },
+    { "path": "lib/features/moderation/domain/admin_user_report_messages.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "A082DC9F50AE4FF1A960AB37A1E92DD769C211EC6D95C66EE084BFB4C528D368", "reason": "CLS-02 message models enforcing D2 deleted-body nullification" },
+    { "path": "lib/features/moderation/domain/admin_user_report_queue.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "F790A380E350DC87DDF077CA276DF2A221B8A191CCF2E0CCBAD6175B36725A00", "reason": "CLS-02 queue models and D4 appeal exclusion" },
+    { "path": "lib/features/moderation/domain/admin_user_reports_state.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "F2D31B4C42D338DC50850CAC035C519DCD09924EC9821FDF18B764FCF181E5E2", "reason": "CLS-02 state splitting capability vs report access denial" },
+    { "path": "lib/features/moderation/presentation/admin_user_report_detail_screen.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "0AE9FEF52B8C756C8CDABC419E5D18FFF1B5D4F68BBC63740CCEB1F1159D4D0F", "reason": "CLS-02 detail UI with UTC timestamps and stale-detail guard" },
+    { "path": "lib/features/moderation/presentation/admin_user_reports_provider.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "152DC6E262372D425BE811E59C139A80F1784DDBEE272FD16737C090A66875EA", "reason": "CLS-02 queue and detail Riverpod notifiers" },
+    { "path": "lib/features/moderation/presentation/admin_user_reports_queue_screen.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "4EAD9CC524F72DA87690C20093AF09AD0AB92E5E28DE16456BC60C4FDFC9F3CB", "reason": "CLS-02 queue UI with server priority badges and filter keys" },
+    { "path": "lib/features/moderation/presentation/moderation_dashboard_screen.dart", "current_status": " M", "proposed_blob_source": "working_tree", "sha256": "74AC150740F4D03130E67429FA6C3241AF513B9EA71A1630E117D1E80899E929", "reason": "Admin-gated User Reports card on Moderation Dashboard" },
+    { "path": "lib/features/moderation/presentation/moderation_provider.dart", "current_status": " M", "proposed_blob_source": "working_tree", "sha256": "7590E8FC4140438BBD660173850AAEFB0F7B88B6F9EDE0AA40F6A2778029254A", "reason": "ModerationRouterListenable isAdmin tracking & forbidden_admin_only revocation" },
+    { "path": "lib/features/moderation/presentation/widgets/admin_user_report_card.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "F19A6C7BC45672FDFE04338780C1F6DB976BA146946B3B94F21F40C6F30454F4", "reason": "Queue item card with UTC formatting" },
+    { "path": "lib/features/moderation/presentation/widgets/admin_user_report_messages_card.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "56FB9B2BE86150592B161265AA712E9FD5FF8D67F062ED1AD30A980AEE995973", "reason": "D2/D3/D6 message card and canonical formatAdminReportUtcTimestamp helper" },
+    { "path": "lib/features/moderation/presentation/widgets/admin_user_report_resolve_sheet.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "8780252F5E8E9ABEE2C51512EE888AF0B7658E97A41F06BE5458A56198577F11", "reason": "Two-step resolution sheet enforcing D4 generic outcome copy" },
+    { "path": "supabase/functions/reconcile-account-deletions/handler.ts", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "78AB539747CEDB1B6DFDB155C4D8E82559B5C97D9378DA72081DF55EC22AF5EB", "reason": "Phase 4.2 DEF-03 lease-guarded reconciliation handler" },
+    { "path": "supabase/functions/reconcile-account-deletions/handler_test.ts", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "2B22E0BC2329B945939CA6B288B8CCC946394016A020A10EC60BEF7391E2EB1F", "reason": "Deno unit tests for reconciliation worker (5/5 passed)" },
+    { "path": "supabase/functions/reconcile-account-deletions/index.ts", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "423174B2FC311A6B9CC484553BA38244020E89CEF8B40AAC8D547148D3CD7696", "reason": "Edge runtime entry point with constant-time auth check" },
+    { "path": "supabase/migrations/20261225120000_phase4_2_def03_def04_remediation.sql", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "9885E22F7A96CB8BE330A483F3B7CCC200998958632712D9DC14EA6AC62E29CD", "reason": "Migration #39 (DEF-03/04 canonical lock order & worker leases)" },
+    { "path": "supabase/migrations/20261226120000_phase4_3_cls02_part2_admin_user_reports_triage.sql", "current_status": "AM", "proposed_blob_source": "working_tree", "sha256": "5981C8BA4305F0FE1D90681659ABF17E0DCEAFA279C75F73C11C9505E3A7DEBA", "reason": "Migration #40 remediated for PG 17 (CLS-02 Part 2 triage)" },
+    { "path": "supabase/migrations/20261226140000_phase4_3_migration40_security_remediation.sql", "current_status": "AM", "proposed_blob_source": "working_tree", "sha256": "EBCC146F5A6BBEDC2443DD3487EBFA1DC495206546F49E98A90671CCCEF528B2", "reason": "Migration #41 remediated for PG 17 (F-01..F-05 hardening)" },
+    { "path": "supabase/migrations/20261226160000_phase4_3_r02_messages_allocation_alignment.sql", "current_status": "AM", "proposed_blob_source": "working_tree", "sha256": "90AB84F23CC8D3ECAB39052922BA8713E860FC3E0258FBE84713EB5F3B15B8AD", "reason": "Migration #42 remediated for PG 17 (R-02 message allocation alignment)" },
+    { "path": "supabase/migrations/20261226180000_phase4_3_cls02_utc_serialization.sql", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "3B364B44037E9FD6EC06891F1B6452E5DD1D31B845AA503BC4EB1547840B73CD", "reason": "Migration #43 (UTC TimeZone pinning on CLS-02 RPCs)" },
+    { "path": "supabase/tests/verify_stage4_cls02_part2_admin_user_reports.sql", "current_status": "AM", "proposed_blob_source": "working_tree", "sha256": "17DD7CA27C4F19A96D4B13544DEA78EB20809C782A216FB4550F4EF6C18C8185", "reason": "CLS-02 SQL verification suite (updated & passed PG 17)" },
+    { "path": "supabase/tests/verify_stage4_cls02_part2_concurrency.ps1", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "E6A7ED3C7939676105BB5B0C1A35BF1F462380FDFD74D8E52668B589505D554A", "reason": "CLS-02 two-session PG 17 concurrency verification script" },
+    { "path": "supabase/tests/verify_stage4_cls02_part2_gotrue_aal2.ps1", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "D776F94B30884A719FFC23366D3606D3793ACDF9DF61A94973BA1E596080315E", "reason": "CLS-02 live GoTrue AAL2 E2E script" },
+    { "path": "supabase/tests/verify_stage4_phase4_1_gotrue_onboarding_mfa.ps1", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "FC36B5E74E739695871C6B43AE6B06F67F3051881980CCAB0CE6FE4D84A223FE", "reason": "CLS-01 live GoTrue onboarding & MFA E2E script" },
+    { "path": "supabase/tests/verify_stage4_phase4_2_def03_def04.sql", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "985F458D78D3BDA16DFA531D8DB6B10AF8ECDEE9B2B2C89CA514731E091ADBCB", "reason": "Phase 4.2 DEF-03/04 concurrency & lease SQL verification suite" },
+    { "path": "test/features/identity/account_deletion_test.dart", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "E70AED4CEB6B55BAF550F03A4AF257D96D07807CECB14E96CCEBB875AABF9172", "reason": "Phase 4.2 DEF-04 Flutter cancellation regression tests" },
+    { "path": "test/features/moderation/admin_user_reports_models_and_repo_test.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "D0500D517DC26DD923412E8043116493C48EC8BA69997F504852CEA616C969E8", "reason": "CLS-02 models, repo, UTC helper unit tests (7/7 pass)" },
+    { "path": "test/features/moderation/admin_user_reports_provider_test.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "86B0787E00E671576E3AAD0C2137A110FE4626125B22EF36C78DAE4B97C76C9E", "reason": "CLS-02 providers, auth revocation & concurrency tests (8/8 pass)" },
+    { "path": "test/features/moderation/admin_user_reports_ui_and_routing_test.dart", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "F077AD098D18BD83C376E0D62D842F6D2EEC68FC84FFB65D32C68291F705C63F", "reason": "CLS-02 UI, D2/D3/D4/D6 privacy & GoRouter tests (8/8 pass)" },
+    { "path": "docs/stage4/stage4_phase4_2_deletion_lifecycle_and_retention_design.md", "current_status": "M ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "F5569BF1BB206C1CB1D9975F0A1050014AD4CBA6B396D160D99364A2D02E8527", "reason": "Updated DEF-03/04 architecture specification" },
+    { "path": "docs/stage4/stage4_phase4_2_runtime_verification_report.md", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "D4A04947BB5D283B7C50DFB11B4FE286567FB2A0E3F78FF5D98EE643F58DB0A3", "reason": "Phase 4.2 isolated runtime verification report" },
+    { "path": "docs/stage4/stage4_phase4_2_runtime_execution_matrix.json", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "BD4C9D97673BC31AA4C969D6E2738CBAE44382E802ABE4CBB9E91A5564E16FAC", "reason": "Phase 4.2 runtime execution matrix" },
+    { "path": "docs/stage4/stage4_phase4_1_live_gotrue_acceptance_report.md", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "0511DFC08E934EE8D8BF448CCDD88448DF97A36867B30FA91A1BD9F9C3A00F82", "reason": "CLS-01 live GoTrue acceptance report" },
+    { "path": "docs/stage4/stage4_phase4_1_live_gotrue_execution_matrix.json", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "7F417A08C1E70D153668B929687116D5626F269FD496C4A19693C3BD51275DBE", "reason": "CLS-01 execution matrix" },
+    { "path": "docs/stage4/stage4_cls02_part2_admin_user_reports_implementation_plan.md", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "F6F968067A572F78FEF28C5C7556BD17D86EAEA2B9D4CDD385B6D0DCA4650B42", "reason": "Final D1-D6 owner-approved implementation plan" },
+    { "path": "docs/stage4/stage4_phase4_3_migration40_remediation_report.md", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "D6306C6B5F636B2690E3CC92972F581469C438866B2044AF2E5AF7C1A4409F3F", "reason": "Migration #41 remediation report" },
+    { "path": "docs/stage4/stage4_phase4_3_migration42_independent_security_review.md", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "B5FF24BDC5A1D54BC061219D9E47E26FA2AD55EF08530693B951CA4DD2918D7D", "reason": "Migration #42 pre-runtime independent review" },
+    { "path": "docs/stage4/stage4_phase4_3_pre_runtime_hardening_report.md", "current_status": "A ", "proposed_blob_source": "staged_index_equals_working_tree", "sha256": "E839B46415CC981A5442D964866057E4E19782AD5C622E06A71C3EF1711EEB12", "reason": "Pre-runtime R-02/R-03 hardening report" },
+    { "path": "docs/stage4/stage4_cls02_migration_sha256_manifest.json", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "3EFEE39BCCBEF6B5A63C52CB95C9F74571F1490E4C6C059CA64907CC9AE6FC0D", "reason": "43/43 migration SHA-256 baseline manifest" },
+    { "path": "docs/stage4/stage4_cls02_postgres_42883_remediation_report.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "A5F399F6DE1E9074C367C486A6E5C19067552DC8A5480FB36B96DE55AA4F704E", "reason": "Records in-place PG 17 42883 fix across #40-#42" },
+    { "path": "docs/stage4/stage4_phase4_3_cls02_runtime_verification_report.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "1B1FAA39E6F039DB7CC2912FA98E10259BD33D443C6AB898041AFFBAD4964700", "reason": "Milestone 1 43/43 runtime acceptance report" },
+    { "path": "docs/stage4/stage4_phase4_3_cls02_runtime_execution_matrix.json", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "0B8539C6C5EA94954CDA7E43985A124501F0875D242F72ED7ACF422D7B9D040A", "reason": "Milestone 1 execution matrix" },
+    { "path": "docs/stage4/stage4_phase4_3_flutter_admin_moderation_architecture_audit.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "8DEF910B677144D328FBF3EF194921AC285474E9E02FD7049E763C7C0EAB917D", "reason": "Milestone 2 Flutter architecture audit" },
+    { "path": "docs/stage4/stage4_phase4_3_flutter_admin_moderation_remediation_report.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "FB8427BFB8B0D9C775F2A129424B1B3FB7E89970403EFC21D86FAFFFE8676D2A", "reason": "Milestone 2 ADV-F01..F06 remediation & test report" },
+    { "path": "docs/stage4/stage4_phase4_3_milestone3_git_integrity_report.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "63464D082E31F3429838C321027B47996F3AE5F2874B21ABF3E44CDE46346375", "reason": "Milestone 3 Gate A Git integrity report" },
+    { "path": "docs/stage4/stage4_phase4_3_milestone3_security_regression_report.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "CBD2B9833090B47F93EB1C6F6FC12F4438DD7CA0603E26325A47B011257F0F69", "reason": "Milestone 3 Gate E cross-feature security report" },
+    { "path": "docs/stage4/stage4_phase4_3_milestone3_full_regression_report.md", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "009B5E5F178924718C7CF08CCB1F18D404013F69FF401E66668F0BC8D9D76365", "reason": "Milestone 3 final acceptance report" },
+    { "path": "docs/stage4/stage4_phase4_3_milestone3_execution_matrix.json", "current_status": "??", "proposed_blob_source": "working_tree", "sha256": "B647BA5645D68630A00E2C3770879B01395D5436434518F0A1753A283CF605DA", "reason": "Milestone 3 execution matrix" }
+  ],
+  "proposed_exclude_list": [
+    { "path": "android/key.properties", "reason": "Gitignored Android release signing configuration" },
+    { "path": "env.cloud.local.json", "reason": "Gitignored local Cloud environment configuration" },
+    { "path": "env.dev.local.json", "reason": "Gitignored local dev environment configuration" },
+    { "path": "env.staging.local.json", "reason": "Gitignored local staging environment configuration" },
+    { "path": "supabase/.temp/**", "reason": "Gitignored Supabase CLI temporary metadata and local container env secrets" },
+    { "path": ".dart_tool/**", "reason": "Gitignored Dart/Flutter build caches" },
+    { "path": "build/**", "reason": "Gitignored Flutter build outputs" }
+  ],
+  "owner_decision_list": [
+    {
+      "id": "CLS03-DEC-01",
+      "category": "interim_and_diagnostic_stage4_docs",
+      "question": "Should CLS-03 commit the 8 point-in-time diagnostic and superseded interim Stage 4 reports alongside final evidence (matching the 125 already-tracked docs/stage4 history files), or exclude them from the baseline commit?",
+      "files": [
+        { "path": "docs/stage4/stage4_cls02_unexpected_git_staging_investigation.md", "status": "??", "sha256": "98AF972F069780E05435A6613F0601792969D0F5C31F8E523FBB149D16459660", "classification": "temporary_diagnostic_artifact" },
+        { "path": "docs/stage4/stage4_final_evidence_and_working_tree_review.md", "status": "A ", "sha256": "13112534DFD41BAF1BA11F5EF72CB1613EC15EFC23F1BFFC4BBFBA59422FF292", "classification": "superseded_milestone_snapshot" },
+        { "path": "docs/stage4/stage4_phase4_2_def03_def04_remediation_report.md", "status": "A ", "sha256": "F9223C763D2F16CE24320942794941CDE710D3349E9E8A0AB1CCC57639F88001", "classification": "superseded_by_runtime_report" },
+        { "path": "docs/stage4/stage4_phase4_2_def03_def04_execution_matrix.json", "status": "A ", "sha256": "0899FC05DA45A345F56DF2197C8F6D8BCE50084940BB240496314D7B8AE46ED1", "classification": "superseded_by_runtime_matrix" },
+        { "path": "docs/stage4/stage4_phase4_3_migration40_independent_security_review.md", "status": "A ", "sha256": "8ABF6ED1E6AFCF02B3B51688624DF805612AFDD697F242D6554441AEF73DD063", "classification": "interim_review_remediated_by_m41" },
+        { "path": "docs/stage4/stage4_phase4_3_migration41_independent_security_review.md", "status": "A ", "sha256": "B36A8359A6CFE674236E6E6E967B99B42C98937E8FB5CDEDB72DAE01EA94F7F3", "classification": "interim_review_remediated_by_m42" },
+        { "path": "docs/stage4/stage4_phase4_3_flutter_admin_moderation_implementation_report.md", "status": "??", "sha256": "14C2A15A3B8DCABE1B9F9CA966D47811072EBAD02AA78006302005B665421EF6", "classification": "superseded_by_adv_remediation_report" },
+        { "path": "docs/stage4/stage4_phase4_3_flutter_admin_moderation_independent_review.md", "status": "??", "sha256": "8AE2FD8DB1DFEA94CDCE13AA43EA435D903DF3E12BB3CD76C30D600A153A6B45", "classification": "interim_review_remediated_by_m2_p4" }
+      ]
+    },
+    {
+      "id": "CLS03-DEC-02",
+      "category": "historical_completion_matrix",
+      "question": "Tracked docs/stage4/stage4_final_completion_matrix.json dates from 2026-12-21 (31 migrations, 176 tests) and is superseded by Milestone 3 execution matrix. Leave untouched in HEAD or update separately?",
+      "files": [
+        { "path": "docs/stage4/stage4_final_completion_matrix.json", "status": "tracked_unmodified", "sha256": null, "classification": "historical_tracked_artifact" }
+      ]
+    },
+    {
+      "id": "CLS03-DEC-03",
+      "category": "commit_granularity",
+      "question": "Commit all approved baseline files in one Stage 4 closure baseline commit or split into logical milestone commits (Phase 4.1+4.2 / CLS-02 DB+tests / CLS-02 Flutter+tests / docs)? Also confirm whether to stage the two new CLS-03 Phase 1 deliverables.",
+      "files": [
+        { "path": "docs/stage4/stage4_cls03_phase1_git_reconciliation_report.md", "status": "??_new_cls03", "classification": "cls03_reconciliation_report" },
+        { "path": "docs/stage4/stage4_cls03_proposed_baseline_manifest.json", "status": "??_new_cls03", "classification": "cls03_proposed_baseline_manifest" }
+      ]
+    }
+  ]
+}
