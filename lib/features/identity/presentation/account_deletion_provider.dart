@@ -255,7 +255,7 @@ class AccountDeletionNotifier extends Notifier<AccountDeletionUiState> {
       if (_disposed || _generation != gen) return false;
       state = state.copyWith(isSubmitting: false, lastOutcome: outcome);
       await refreshStatus(expectedGeneration: gen);
-      await ref.read(identityProvider.notifier).refreshIdentity();
+      await ref.read(identityProvider.notifier).refreshIdentity(silent: false);
       return true;
     } on AppException catch (err) {
       if (_disposed || _generation != gen) return false;

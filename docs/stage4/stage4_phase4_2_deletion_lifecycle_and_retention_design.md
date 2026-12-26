@@ -81,9 +81,41 @@ To avoid overclaiming "complete unlinkability" across internal operational ledge
 
 ---
 
-## 4. Atomicity, Concurrency & Failure Recovery (DEF-02 & DEF-03)
+## 4. Atomicity, Concurrency & Failure Recovery (DEF-02, DEF-03, DEF-04)
 
-1. **Advisory Locking + Partial Unique Index:** `request_account_deletion` acquires `pg_advisory_xact_lock(hashtextextended('account_deletion:' || auth_uid, 0))` and enforces `uq_account_deletion_active_per_user` so double-taps and concurrent requests serialize safely.
+1. **Canonical Lock Hierarchy (`DEF-04`):** All five deletion mutation RPCs (`start_account_deletion_reauth`, `request_account_deletion`, `cancel_my_account_deletion_request`, `process_pending_account_deletion`, `complete_account_deletion_auth_cleanup`) follow one invariant lock order:
+   - Non-locking lookup of `v_pu_id` (`platform_user_id`),
+   - `pg_advisory_xact_lock(hashtextextended('account_deletion_user:' || v_pu_id::text, 0))`,
+   - Row lock #1: `public.platform_users` (`FOR UPDATE`),
+   - Row lock #2: `public.account_deletion_requests` (`FOR UPDATE`),
+   - Row lock #3: `public.account_deletion_reauth_challenges` (`FOR UPDATE`).
+   Enforces mutual exclusion between user cancellation and background retention processing, eliminating lock-order deadlocks and rejecting cancellation (`DELETION_ALREADY_FINALIZED`) as soon as `account_status = 'deleted'` or request status enters `anonymized_pending_auth` / `completed`.
 2. **DB-First Irreversible Boundary:** DB anonymization runs in a single ACID transaction (`anonymized_pending_auth`, `account_status = 'deleted'`), *before* `supabaseAdmin.auth.admin.deleteUser(...)` executes in `request-account-deletion`.
 3. **Checked Finalization RPC (`DEF-02`):** `request-account-deletion` inspects the response of `complete_account_deletion_auth_cleanup()`. If finalization fails after Auth deletion succeeds, the function refuses to return `completed` and instead emits HTTP `503` (`code: 'auth_cleanup_finalization_pending'`, `retry_pending: true`, `auth_deleted: true`).
-4. **JWT-Independent Recovery Worker (`DEF-03`):** `reconcile-account-deletions` (authenticated exclusively with `SUPABASE_SERVICE_ROLE_KEY`, zero user JWT dependency) queries `public.list_account_deletions_pending_auth()`, checks live GoTrue existence via `admin.getUserById()`, retries `admin.deleteUser()` when the Auth identity still exists, recognizes already-missing Auth identities (`404` or `auth_user_id_snapshot IS NULL`), and idempotently finishes DB state via `complete_account_deletion_auth_cleanup()` without logging credentials or PII.
+4. **JWT-Independent Recovery Worker (`DEF-03`):** `reconcile-account-deletions` (authenticated exclusively with `SUPABASE_SERVICE_ROLE_KEY`, zero user JWT dependency) acquires a short-TTL distributed lease (`acquire_account_deletion_worker_lease`), processes eligible `pending_retention` requests via `list_pending_retention_account_deletions()` + `process_pending_account_deletion()`, and reconciles `anonymized_pending_auth` requests via `admin.getUserById()` -> `admin.deleteUser()` -> `complete_account_deletion_auth_cleanup()`.
+
+---
+
+## 5. Automatic Recovery Scheduler Architecture, Deployment & Monitoring (`DEF-03`)
+
+### 5.1 Two Supported Automatic Triggers (Zero Committed Secrets)
+1. **Recommended Scheduled External Trigger (GitHub Actions — [reconcile_account_deletions.yml](file:///C:/Projects/LocalExchange/.github/workflows/reconcile_account_deletions.yml)):**
+   - Schedule: `*/5 * * * *` (plus `workflow_dispatch`), with workflow-level `concurrency` (`cancel-in-progress: false`).
+   - Authentication: reads `${{ secrets.SUPABASE_URL }}` and `${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}` solely from encrypted CI secrets; fails if secrets are unset, HTTP status != `200`, or response `ok != true`.
+2. **Database-Native `pg_cron` + `pg_net` + Supabase Vault Bridge (`invoke_account_deletion_reconcile_edge_worker()`):**
+   - Defined in Migration `#39`; reads `local_exchange_supabase_url` and `local_exchange_service_role_key` from `vault.decrypted_secrets` at runtime (`pg_net` `net.http_post`) only when both extensions and Vault secrets are configured by an operator.
+   - Never hardcodes credentials in SQL migrations and returns a sanitized `{ dispatched: false, reason }` payload if prerequisites are absent.
+
+### 5.2 Overlap & Concurrency Safety
+- Distributed lease row in `public.account_deletion_worker_leases` (`holder_run_id`, `expires_at`, default TTL `120s`, clamped `15s..900s`) prevents concurrent scheduler ticks from double-scanning; overlapping invocations exit cleanly with `200 { skipped: true, reason: "worker_lease_active" }`.
+- Lease release in `finally` is strictly scoped (`WHERE job_name = ... AND holder_run_id = p_run_id`), and worker crash auto-recovers at TTL expiry.
+- Per-user canonical advisory/row locks prevent race corruption even between a slow worker and an active user's cancellation or retry.
+
+### 5.3 Deployment Checklist & Operational Monitoring
+1. Apply Migration `#39` (`20261225120000_phase4_2_def03_def04_remediation.sql`) after review.
+2. Deploy Edge Function: `supabase functions deploy reconcile-account-deletions --no-verify-jwt` *(function performs constant-time `SUPABASE_SERVICE_ROLE_KEY` verification internally; clients without the key receive `401`)*.
+3. Configure secrets in GitHub Environment/Repo Secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) **and/or** insert Vault secrets (`local_exchange_supabase_url`, `local_exchange_service_role_key`) and schedule `cron.schedule('lex_reconcile_account_deletions', '*/5 * * * *', $$SELECT public.invoke_account_deletion_reconcile_edge_worker();$$)`.
+4. Verify via one manual trigger (`workflow_dispatch` or authorized `POST`), inspect non-PII worker output, and monitor:
+   - Workflow exit status / HTTP `207` partial-failure alerts (`failed > 0` or `retention_failed > 0`).
+   - SQL operational query (`service_role`/DBA only): check aged `anonymized_pending_auth` rows (`auth_cleanup_attempts >= 3` or age `> 15 minutes`) and `last_auth_cleanup_error`.
+   - Confirm zero PII/tokens/credentials appear in CI logs or `audit_logs`.

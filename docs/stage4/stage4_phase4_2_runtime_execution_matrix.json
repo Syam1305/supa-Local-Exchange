@@ -1,0 +1,120 @@
+{
+  "phase": "Stage 4 Phase 4.2 Isolated Runtime Verification",
+  "date_utc": "2026-12-25",
+  "workspace": "C:\\Projects\\LocalExchange",
+  "base_git_head": "4af0fd1fd4b3a0241996b355450af9be72f5443a",
+  "git_branch": "main",
+  "final_verdict": "PASS_LOCAL_ISOLATED_WITH_SCHEDULER_CLOUD_PENDING",
+  "protected_environments": {
+    "supabase_cloud_odfnltinkpjwsafvjbon": "untouched",
+    "local_protected_supabase_db_local_exchange": "untouched",
+    "prior_lex_stg_p3_containers": "untouched",
+    "native_postgresql_18_4": "untouched"
+  },
+  "isolated_stack": {
+    "containers": [
+      "lex_p4v_pg17 (public.ecr.aws/supabase/postgres:17.12.0.002)",
+      "lex_p4v_gotrue (public.ecr.aws/supabase/gotrue:v2.199.0)",
+      "lex_p4v_postgrest (public.ecr.aws/supabase/postgrest:v16.6)",
+      "lex_p4v_edge (public.ecr.aws/supabase/edge-runtime:v1.80.0)",
+      "lex_p4v_kong (public.ecr.aws/supabase/kong:2.8.1 @ 127.0.0.1:54521->8000/tcp)"
+    ],
+    "network": "lex_p4v_net",
+    "volume": "lex_p4v_pgvol",
+    "teardown_verified": {
+      "remaining_containers": 0,
+      "remaining_networks": 0,
+      "remaining_volumes": 0
+    }
+  },
+  "phase_results": {
+    "phase_1_pre_inspection": {
+      "status": "PASS",
+      "disk_free_gb": 4.53,
+      "total_ram_kb": 16179812,
+      "port_54521_free": true
+    },
+    "phase_2_provision_isolated": {
+      "status": "PASS",
+      "auth_health_http": 200,
+      "rest_root_http": 200,
+      "edge_unauth_http": 401
+    },
+    "phase_3_migrations_and_invariants": {
+      "status": "PASS",
+      "migrations_applied": 39,
+      "migrations_total": 39,
+      "rls_disabled_public_tables": 0,
+      "unpinned_security_definer": 0,
+      "authenticated_lease_or_worker_privs": false,
+      "service_role_worker_privs": true
+    },
+    "phase_4_sql_and_concurrency": {
+      "sql_suites_status": "PASS",
+      "sql_suites_passed": 27,
+      "sql_suites_total": 27,
+      "initial_def03_def04_sql_bug_fixed": "pg_catalog.substring(text FROM int) replaced with pg_catalog.substring(text, int)",
+      "verify_def03_def04_sha256": "985F458D78D3BDA16DFA531D8DB6B10AF8ECDEE9B2B2C89CA514731E091ADBCB",
+      "multi_session_concurrency": {
+        "status": "PASS",
+        "cancel_holds_vs_process": "PASS (U1=active:cancelled:Race Cancel Wins; process rejected INVALID_DELETION_STATE)",
+        "process_holds_vs_cancel": "PASS (U2=deleted:anonymized_pending_auth:Deleted User; cancel rejected DELETION_ALREADY_FINALIZED)",
+        "two_parallel_workers": "PASS (U3=deleted:anonymized_pending_auth:anon_logs=1)",
+        "two_parallel_leases": "PASS (D1 acquired=true, D2 acquired=false)"
+      }
+    },
+    "phase_5_gotrue_and_edge": {
+      "live_gotrue_e2e_status": "PASS",
+      "scenarios_passed": [
+        "1_otp_auth_and_provision",
+        "2_ordinary_login_S1_rejected_403_reauthentication_required",
+        "3_auth_isolation_401_checks",
+        "4_post_challenge_S1_rejected_403",
+        "5_fresh_S2_otp_request_account_deletion_completed_200",
+        "6_real_gotrue_admin_get_404_and_revoked_jwt_403_401",
+        "7_post_auth_delete_db_cleanup_fault_503_auth_cleanup_finalization_pending",
+        "8_reconcile_recovers_already_missing_gotrue_404",
+        "9_pending_retention_still_blocked_skipped_safely",
+        "10_blocker_cleared_reconcile_transitions_deletes_gotrue_404_and_completes",
+        "11_idempotent_repeat_reconcile_0_scanned",
+        "12_edge_logs_zero_pii_zero_secrets"
+      ],
+      "deno_unit_tests": {
+        "status": "PASS",
+        "runtime": "public.ecr.aws/supabase/edge-runtime:v1.80.0 (Deno 2.1.4)",
+        "passed": 10,
+        "total": 10,
+        "request_account_deletion_passed": 5,
+        "reconcile_account_deletions_passed": 5
+      }
+    },
+    "phase_6_scheduler": {
+      "static_workflow_status": "PASS",
+      "workflow_path": ".github/workflows/reconcile_account_deletions.yml",
+      "cron": "*/5 * * * *",
+      "checks": {
+        "has_cron_every_5m": true,
+        "has_workflow_dispatch": true,
+        "has_concurrency_no_cancel": true,
+        "uses_secret_url": true,
+        "uses_secret_svc_key": true,
+        "targets_endpoint": true,
+        "checks_http_200": true,
+        "checks_ok_true": true,
+        "has_hardcoded_jwt": false
+      },
+      "deployment_state": {
+        "implemented": true,
+        "configured_in_repository": true,
+        "secrets_provisioned": false,
+        "deployed": false,
+        "runtime_verified_in_github_actions": "NOT VERIFIED"
+      }
+    },
+    "phase_7_regression": {
+      "git_diff_check": { "status": "PASS", "exit_code": 0 },
+      "flutter_analyze": { "status": "PASS", "issues": 0, "duration_seconds": 182.8, "exit_code": 0 },
+      "flutter_test": { "status": "PASS", "passed": 214, "total": 214, "baseline": "214/214", "exit_code": 0 }
+    }
+  }
+}

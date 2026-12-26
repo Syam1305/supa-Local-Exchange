@@ -1,0 +1,59 @@
+name: Reconcile Account Deletions
+
+on:
+  schedule:
+    # Runs every 5 minutes to process eligible pending_retention deletions
+    # and recover anonymized_pending_auth GoTrue/DB cleanups.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lex-reconcile-account-deletions
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    name: Invoke reconcile-account-deletions Edge Function
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate required repository secrets are configured
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "ERROR: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets must be configured."
+            exit 1
+          fi
+
+      - name: Trigger reconcile-account-deletions worker
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          ENDPOINT="${SUPABASE_URL%/}/functions/v1/reconcile-account-deletions"
+          RESP_FILE=$(mktemp)
+          HTTP_CODE=$(curl -sS -m 60 -o "$RESP_FILE" -w "%{http_code}" \
+            -X POST "$ENDPOINT" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{"limit":50,"leaseSeconds":120,"includeRetention":true}')
+
+          # Log only sanitized aggregate counts (never log raw tokens or PII)
+          jq -c '{ok, skipped, reason, run_id, retention_scanned, retention_transitioned, retention_still_blocked, retention_failed, scanned, completed, already_missing_completed, retry_pending, failed}' "$RESP_FILE" || true
+
+          if [ "$HTTP_CODE" -ne 200 ]; then
+            echo "ERROR: reconcile-account-deletions returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+          OK=$(jq -r '.ok // false' "$RESP_FILE")
+          if [ "$OK" != "true" ]; then
+            echo "WARNING: Worker completed with retry_pending or partial failure items; alert on repeated failures."
+            exit 1
+          fi

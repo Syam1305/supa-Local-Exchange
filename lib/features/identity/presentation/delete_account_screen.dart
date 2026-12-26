@@ -12,6 +12,7 @@ import '../../auth/domain/phone_validator.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../domain/account_deletion_state.dart';
 import 'account_deletion_provider.dart';
+import 'identity_provider.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
   const DeleteAccountScreen({super.key});
@@ -121,7 +122,22 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await ref.read(accountDeletionProvider.notifier).cancelPendingRequest();
+    final ok = await ref
+        .read(accountDeletionProvider.notifier)
+        .cancelPendingRequest();
+    if (!ok || !mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Account deletion request cancelled. Account access and profile preserved.',
+        ),
+      ),
+    );
+
+    if (!Navigator.of(context).canPop() && ref.read(identityProvider).isReady) {
+      context.go(RouteNames.homePath);
+    }
   }
 
   @override

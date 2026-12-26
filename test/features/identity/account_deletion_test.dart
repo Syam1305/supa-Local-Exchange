@@ -615,5 +615,176 @@ void main() {
         expect(delRepo.statusCalls, statusCallsBeforeSubmit);
       },
     );
+
+    testWidgets(
+      'DEF-04 logout + login with account_pending_deletion cancels and refreshes identityProvider to ready cleanly',
+      (tester) async {
+        final identityRepo = FakeIdentityRepository(
+          initialIdentity: FakeIdentityRepository.createDefaultIdentity(
+            platformUserId: 'pu-del-rec',
+            publicId: 'LEX-DELREC',
+            profileCompleted: true,
+            displayName: 'Recovery User',
+            preferredCity: 'Bengaluru',
+          ),
+          failProvision: true,
+          provisionError: const AuthFailureException(
+            'Account deletion is pending retention review.',
+            code: 'account_pending_deletion',
+          ),
+        );
+        final (container, authRepo, _, delRepo) = _buildDeletionTestApp(
+          identityRepoOverride: identityRepo,
+          initialSnapshot: const AccountDeletionSnapshot(
+            accountStatus: AccountStatus.pendingDeletion,
+            reauthFresh: true,
+            reauthWindowSeconds: 900,
+            blockerSummary: DeletionBlockerSummary(openDisputeCount: 1),
+            hasActiveRequest: true,
+            latestRequestId: 'req-pend-rec',
+            latestRequestStatus: AccountDeletionRequestStatus.pendingRetention,
+          ),
+        );
+        addTearDown(() async {
+          container.dispose();
+          await authRepo.dispose();
+        });
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const LocalExchangeApp(),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        // Starts locked at IdentitySetupScreen because account is pending_deletion
+        expect(find.text('Account Deletion Pending'), findsOneWidget);
+        expect(find.text('View Deletion Status'), findsOneWidget);
+        final provisionsBeforeCancel = identityRepo.provisionCallCount;
+
+        // Open DeleteAccountScreen from the pending-deletion gate
+        await tester.tap(find.text('View Deletion Status'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DeleteAccountScreen), findsOneWidget);
+        expect(
+          find.text('Deletion Requested — Pending Retention'),
+          findsOneWidget,
+        );
+
+        // Backend cancels deletion and allows normal provisioning again
+        delRepo.cancelHandler = () async {
+          identityRepo.failProvision = false;
+          delRepo.snapshot = const AccountDeletionSnapshot(
+            accountStatus: AccountStatus.active,
+            reauthFresh: true,
+            reauthWindowSeconds: 900,
+            blockerSummary: DeletionBlockerSummary(),
+            hasActiveRequest: false,
+            latestRequestId: 'req-pend-rec',
+            latestRequestStatus: AccountDeletionRequestStatus.cancelled,
+          );
+          return const AccountDeletionOutcome(
+            status: AccountDeletionRequestStatus.cancelled,
+            accountStatus: AccountStatus.active,
+            requestId: 'req-pend-rec',
+          );
+        };
+
+        await tester.scrollUntilVisible(
+          find.text('Cancel Deletion Request'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Cancel Deletion Request'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm Cancellation'));
+        await tester.pumpAndSettle();
+
+        expect(delRepo.cancelCalls, 1);
+        expect(
+          identityRepo.provisionCallCount,
+          greaterThan(provisionsBeforeCancel),
+        );
+        expect(find.text('Account Deletion Pending'), findsNothing);
+        expect(find.byType(DeleteAccountScreen), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'DEF-04 cancelling pending deletion for previously suspended user refreshes to account_suspended lock cleanly',
+      (tester) async {
+        final identityRepo = FakeIdentityRepository(
+          failProvision: true,
+          provisionError: const AuthFailureException(
+            'Account deletion is pending retention review.',
+            code: 'account_pending_deletion',
+          ),
+        );
+        final (container, authRepo, _, delRepo) = _buildDeletionTestApp(
+          identityRepoOverride: identityRepo,
+          initialSnapshot: const AccountDeletionSnapshot(
+            accountStatus: AccountStatus.pendingDeletion,
+            reauthFresh: true,
+            reauthWindowSeconds: 900,
+            blockerSummary: DeletionBlockerSummary(openInvestigationCount: 1),
+            hasActiveRequest: true,
+            latestRequestId: 'req-susp-rec',
+            latestRequestStatus: AccountDeletionRequestStatus.pendingRetention,
+          ),
+        );
+        addTearDown(() async {
+          container.dispose();
+          await authRepo.dispose();
+        });
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const LocalExchangeApp(),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('View Deletion Status'));
+        await tester.pumpAndSettle();
+
+        delRepo.cancelHandler = () async {
+          identityRepo.provisionError = const AuthFailureException(
+            'This account is suspended.',
+            code: 'account_suspended',
+          );
+          delRepo.snapshot = const AccountDeletionSnapshot(
+            accountStatus: AccountStatus.suspended,
+            reauthFresh: true,
+            reauthWindowSeconds: 900,
+            blockerSummary: DeletionBlockerSummary(),
+            hasActiveRequest: false,
+            latestRequestId: 'req-susp-rec',
+            latestRequestStatus: AccountDeletionRequestStatus.cancelled,
+          );
+          return const AccountDeletionOutcome(
+            status: AccountDeletionRequestStatus.cancelled,
+            accountStatus: AccountStatus.suspended,
+            requestId: 'req-susp-rec',
+          );
+        };
+
+        await tester.scrollUntilVisible(
+          find.text('Cancel Deletion Request'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Cancel Deletion Request'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm Cancellation'));
+        await tester.pumpAndSettle();
+
+        expect(delRepo.cancelCalls, 1);
+        expect(find.text('Account Not Active'), findsOneWidget);
+      },
+    );
   });
 }
