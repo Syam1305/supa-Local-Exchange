@@ -1,0 +1,215 @@
+{
+  "audit_metadata": {
+    "phase": "CLS-05A",
+    "title": "Supa LocalExchange Production Baseline Audit",
+    "audit_date": "2026-12-27",
+    "audit_mode": "read_only",
+    "authoritative_workspace": "C:\\Projects\\LocalExchange",
+    "github_repo": "https://github.com/Syam1305/supa-Local-Exchange.git",
+    "branch": "main",
+    "local_head": "acb0310109c4c63c6af8692367476bc6fa196119",
+    "remote_head": "acb0310109c4c63c6af8692367476bc6fa196119",
+    "working_tree_clean": true,
+    "supabase_project_ref": "odfnltinkpjwsafvjbon",
+    "postgres_version": "17.12.0.002",
+    "report_path": "docs/stage5/cls05a_production_baseline_audit.md",
+    "summary_path": "docs/stage5/cls05a_findings_summary.json"
+  },
+  "overall_production_readiness": {
+    "status": "NOT_READY",
+    "database_schema_status": "READY_CLS04_CLOSED_44_OF_44",
+    "critical_blockers": [
+      "CLS05A-CRIT-01: Supabase Cloud PITR/managed backups disabled (pitr_enabled=false, backups=[]) and no post-CLS-04 (44/44) snapshot exists.",
+      "CLS05A-HIGH-01: 0/3 Edge Functions deployed to odfnltinkpjwsafvjbon (account deletion broken live).",
+      "CLS05A-HIGH-02: Real +91 Indian SMS OTP delivery via GoTrue/Twilio/TRAI DLT unverified and 2 remote auth.sms.test_otp overrides active on Cloud.",
+      "CLS05A-HIGH-03: GitHub Actions deletion scheduler inactive (Edge Function + secrets missing) and zero CI workflows.",
+      "CLS05A-HIGH-04: Deno tests (8) unexecuted on host, host flutter test blocked by proxy loopback 403, env.prod.local.json absent, and signed release APK/AAB unverified on physical device.",
+      "CLS05A-HIGH-05: No release crash telemetry, automated operational alerting, notification dispatcher, or unified incident-response playbook."
+    ]
+  },
+  "baseline_verification": {
+    "migrations_local_count": 44,
+    "migrations_cloud_applied": 44,
+    "migrations_cloud_pending": 0,
+    "migrations_cloud_drift": 0,
+    "pub_tables_total": 29,
+    "pub_tables_rls_enabled": 29,
+    "secdef_total": 97,
+    "secdef_unpinned": 0,
+    "blocking_queries": 0,
+    "deployed_edge_functions": 0,
+    "pitr_enabled": false,
+    "managed_backups_count": 0,
+    "vault_secrets_count": 0,
+    "active_cron_jobs_count": 2,
+    "cron_jobs_recent_status": "succeeded",
+    "auth_users_count": 6,
+    "auth_phone_confirmed_count": 4,
+    "auth_email_confirmed_count": 0,
+    "auth_mfa_factors_count": 0,
+    "active_admins_count": 0,
+    "active_moderators_count": 0,
+    "flutter_analyze_exit_code": 0,
+    "flutter_analyze_issues": 0,
+    "flutter_test_files_count": 43,
+    "deno_present_on_host": false,
+    "env_prod_local_exists": false,
+    "android_key_properties_exists": true
+  },
+  "severity_counts": {
+    "CRITICAL": 1,
+    "HIGH": 5,
+    "MEDIUM": 2,
+    "LOW": 1,
+    "INFO": 1
+  },
+  "findings": [
+    {
+      "finding_id": "CLS05A-CRIT-01",
+      "severity": "CRITICAL",
+      "area": "Backup and disaster recovery readiness",
+      "description": "Supabase Cloud PITR and automated managed backups are disabled on odfnltinkpjwsafvjbon, and no post-CLS-04 (44/44) backup snapshot exists.",
+      "evidence": "supabase backups list returns walg_enabled=true, pitr_enabled=false, backups=[]; local snapshot C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350 was taken at baseline #30 prior to #31-#44.",
+      "risk": "Zero automated point-in-time recovery across production Auth, matching, dispute, and audit tables after data corruption or operational error.",
+      "recommended_remediation": "Enable Cloud PITR/automated backups, capture a verified post-#44 custom-format + CLI backup outside Git, and test isolated restore compatibility.",
+      "dependencies": [
+        "Supabase Cloud plan tier / owner dashboard access",
+        "Postgres owner credentials for optional pg_dump -Fc capture"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-HIGH-01",
+      "severity": "HIGH",
+      "area": "Edge Functions deployment and configuration",
+      "description": "Zero Edge Functions (0/3) are deployed to Supabase Cloud project odfnltinkpjwsafvjbon.",
+      "evidence": "supabase functions list --remote=odfnltinkpjwsafvjbon returned {\"functions\":[]}; local supabase/functions/ contains expire-stale-allocations, request-account-deletion, and reconcile-account-deletions.",
+      "risk": "Flutter self-service account deletion (request-account-deletion) fails on Cloud, and scheduled retention/auth cleanup cannot run.",
+      "recommended_remediation": "Pass Deno unit-test gate in CI, deploy all 3 Edge Functions to odfnltinkpjwsafvjbon with SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY secrets, and verify endpoints.",
+      "dependencies": [
+        "CLS05A-HIGH-04 (Deno test CI execution)",
+        "Cloud Edge secrets",
+        "Owner deployment approval"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-HIGH-02",
+      "severity": "HIGH",
+      "area": "Supabase Auth, OTP and Indian SMS production readiness",
+      "description": "Live Indian +91 OTP SMS delivery via Cloud GoTrue/Twilio is unverified on physical device, 2 remote auth.sms.test_otp overrides are active on Cloud, and auth.site_url is http://localhost:3000.",
+      "evidence": "supabase config diff reports 2 remote_only test_otp entries, site_url=http://localhost:3000, and Twilio SIDs configured; stage4_47_real_otp_delivery_verification_report.md documents Twilio Trial + US +1 sender and BLOCKED live device verification.",
+      "risk": "Indian carriers/TRAI DLT or Twilio trial limits may block production OTPs, while active test_otp bypasses allow static-PIN login for configured numbers on production Auth.",
+      "recommended_remediation": "Configure TRAI DLT compliant Indian SMS provider/Send SMS Hook, verify real OTP delivery on physical Android hardware, remove all remote auth.sms.test_otp entries, and update auth.site_url to HTTPS.",
+      "dependencies": [
+        "Twilio / Indian SMS DLT approval",
+        "Supabase Auth Dashboard access",
+        "Physical Android device + staging release APK"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-HIGH-03",
+      "severity": "HIGH",
+      "area": "GitHub Actions and CI/CD readiness",
+      "description": "Account deletion reconciliation workflow lacks deployed Edge Function/secrets, and zero automated CI workflows exist for Flutter, Deno, or SQL checks.",
+      "evidence": ".github/workflows/ contains only reconcile_account_deletions.yml; Cloud has 0 Edge Functions and 0 vault.secrets.",
+      "risk": "Pending retention deletions and auth cleanup retries never run automatically; regressions can land on main without automated CI verification.",
+      "recommended_remediation": "Configure GitHub repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY after deploying Edge Functions, verify manual workflow_dispatch 200 ok=true, and add CI workflows for flutter analyze, flutter test -j 1, and deno test.",
+      "dependencies": [
+        "CLS05A-HIGH-01",
+        "GitHub repository admin access"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-HIGH-04",
+      "severity": "HIGH",
+      "area": "Flutter static analysis and automated test status",
+      "description": "Host lacks Deno (8 Edge unit tests unrun), host flutter test was blocked by proxy loopback WebSocket 403, env.prod.local.json does not exist, and signed Android release APK/AAB + restricted MAPS_API_KEY_RELEASE remain unverified on device.",
+      "evidence": "flutter analyze --no-pub passed (0 issues, 138.7s); DENO_PRESENT=False; prior host flutter test failed loading 43/43 files with WebSocketException HTTP 403 (Milestone 3 historical 237/237 ran with NO_PROXY); env.prod.local.json exists=False; key.properties lacks separate MAPS_API_KEY_RELEASE.",
+      "risk": "Unverified Edge TypeScript unit logic, incomplete local post-commit Flutter test run, unverified production release signing/R8 artifact, and unverified release Maps API key restrictions.",
+      "recommended_remediation": "Run deno test and flutter test -j 1 in clean CI/non-proxied environment; verify upload keystore fingerprints, separate restricted MAPS_API_KEY_RELEASE, create gitignored env.prod.local.json, and build/test signed release APK/AAB on physical hardware.",
+      "dependencies": [
+        "Clean CI runner / Linux Deno",
+        "Google Cloud Console API key restriction",
+        "Physical Android device"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-HIGH-05",
+      "severity": "HIGH",
+      "area": "Monitoring, logging and incident-response readiness",
+      "description": "Release mobile builds have no crash/error telemetry (logs disabled outside kDebugMode), no automated Cloud/Auth/cron/Edge alerts exist, notification_events lacks an FCM delivery pipeline, and no unified production incident-response playbook exists.",
+      "evidence": "pubspec.yaml lacks crash reporting or firebase_messaging SDKs; AppLogger logs strictly in kDebugMode; Cloud holds 7 notification_events and 0 device_tokens; EnvConfig disables diagnostics in release/prod.",
+      "risk": "Production outages (SMS failures, cron errors, Edge retries, app crashes) occur silently without alerting; offline users do not receive exchange/dispute push notifications.",
+      "recommended_remediation": "Set up Supabase log/cron/Auth error alerts, integrate privacy-redacted release crash telemetry, publish a unified incident-response playbook, and build device_tokens + dispatch-notifications FCM pipeline.",
+      "dependencies": [
+        "Telemetry/alerting tooling selection",
+        "FCM credentials",
+        "DPDP privacy review"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-MEDIUM-01",
+      "severity": "MEDIUM",
+      "area": "Supabase Auth and Cloud API configuration",
+      "description": "Cloud Auth leaked password protection is disabled (WARN), api.schemas exposes graphql_public instead of extensions parity, and zero admins/moderators or MFA factors exist on Cloud.",
+      "evidence": "Phase 4A advisor review notes auth_leaked_password_protection disabled; config diff shows api.schemas=[public,graphql_public]; Cloud query shows admins=0, moderators=0, email_confirmed=0, auth_mfa_factors=0.",
+      "risk": "Staff accounts lack leaked-password protection, unused GraphQL schema is exposed on Data API, and live moderation triage cannot operate without onboarded TOTP-enrolled staff.",
+      "recommended_remediation": "Enable Leaked Password Protection, remove unused graphql_public from exposed API schemas if unneeded, and onboard initial verified staff + TOTP MFA per moderator_provisioning_and_revocation_runbook.md.",
+      "dependencies": [
+        "Supabase Cloud Dashboard access",
+        "Verified organizational staff email identities"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-MEDIUM-02",
+      "severity": "MEDIUM",
+      "area": "Database security, RLS, grants and SECURITY DEFINER functions",
+      "description": "public.user_reports retains direct authenticated SELECT RLS (user_reports_select_reporter_or_mod) plus an unused INSERT policy object despite revoked INSERT grant, and platform_users_select_own omits (SELECT auth.uid()) optimization.",
+      "evidence": "Live Cloud pg_policies confirms user_reports_select_reporter_or_mod and user_reports_insert_reporter; Phase 4A advisor notes auth_rls_initplan WARN on platform_users_select_own.",
+      "risk": "Direct PostgREST SELECT on user_reports bypasses RPC projection shaping for reporters' own rows (AAL2 still enforced for admins); per-row auth.uid() re-evaluation impacts scan efficiency at scale.",
+      "recommended_remediation": "Create additive migration #45 to wrap (SELECT auth.uid()) in platform_users_select_own, drop unused user_reports_insert_reporter policy, and evaluate revoking direct user_reports SELECT grant if unused by clients.",
+      "dependencies": [
+        "New additive SQL migration (#45)",
+        "PG17 regression run + Cloud push authorization"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-LOW-01",
+      "severity": "LOW",
+      "area": "Supabase Cloud project hygiene and release metadata",
+      "description": "Cloud project odfnltinkpjwsafvjbon holds staging fixture records (6 auth users, 4 platform users, 7 notification events, 21 audit logs) alongside 49 INFO advisor notices, while pubspec.yaml stays at version 1.0.0+1.",
+      "evidence": "Live Cloud query counts; Phase 4A INFO advisor counts (28 unindexed FKs, 21 unused indexes); pubspec.yaml line 19.",
+      "risk": "Risk of mixing staging test records with live launch users if staging and production are not cleanly separated or purged; release build versioning needs formal increment before store upload.",
+      "recommended_remediation": "Separate staging (odfnltinkpjwsafvjbon) from a clean dedicated production Supabase project or purge synthetic test rows before GA; bump versionName/versionCode per release policy.",
+      "dependencies": [
+        "Environment separation decision"
+      ],
+      "explicit_authorization_required": true
+    },
+    {
+      "finding_id": "CLS05A-INFO-01",
+      "severity": "INFO",
+      "area": "Git repository and core CLS-04 database baseline",
+      "description": "Authoritative repo C:\\Projects\\LocalExchange (main @ acb03101) is clean and synchronized with GitHub; Cloud runs 44/44 applied migrations, 29/29 RLS, 97/97 pinned SECURITY DEFINER, 14/14 matching RPC contracts, and 2/2 succeeding pg_cron jobs.",
+      "evidence": "Verified live 2026-12-27 via git log/ls-remote, supabase migration list --remote, cls05a_cloud_snapshot, cron_job2_check, and flutter analyze (EXIT=0).",
+      "risk": "None for core database schema integrity (ensure subsequent Antigravity sessions open C:\\Projects\\LocalExchange directly rather than the stale OneDrive folder).",
+      "recommended_remediation": "Maintain current append-only migration/verification workflow and open CLS-05B work in an Antigravity session directly rooted at C:\\Projects\\LocalExchange.",
+      "dependencies": [],
+      "explicit_authorization_required": false
+    }
+  ],
+  "cls05b_priorities": [
+    "1. Enable Supabase Cloud PITR/managed backups, decide staging vs dedicated production project topology, and capture a fresh verified post-#44 backup snapshot (CLS05A-CRIT-01, CLS05A-LOW-01).",
+    "2. Add clean CI workflow running deno test (8/8) and flutter test -j 1 (43 files), deploy all 3 Edge Functions with secrets, and configure + verify reconcile_account_deletions.yml (CLS05A-HIGH-01, CLS05A-HIGH-03, CLS05A-HIGH-04).",
+    "3. Configure TRAI DLT Indian SMS routing / Send SMS Hook, verify real +91 OTP on physical device, strip Cloud auth.sms.test_otp overrides, update auth.site_url to HTTPS, enable Leaked Password Protection, and onboard initial verified staff + TOTP MFA (CLS05A-HIGH-02, CLS05A-MEDIUM-01).",
+    "4. Restrict separate MAPS_API_KEY_RELEASE, create gitignored env.prod.local.json, and build/verify signed release APK & AAB on physical hardware (CLS05A-HIGH-04).",
+    "5. Implement Cloud/Auth/cron/Edge alerting, privacy-safe crash reporting, incident playbook, notification push dispatcher, and optional Migration #45 RLS/advisor hygiene (CLS05A-HIGH-05, CLS05A-MEDIUM-02)."
+  ]
+}

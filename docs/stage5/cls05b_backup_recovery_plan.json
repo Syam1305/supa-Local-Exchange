@@ -1,0 +1,198 @@
+{
+  "assessment_metadata": {
+    "phase": "CLS-05B",
+    "title": "Supa LocalExchange Backup and Disaster Recovery Plan",
+    "assessment_date": "2026-12-27",
+    "mode": "read_only_assessment_and_planning",
+    "workspace": "C:\\Projects\\LocalExchange",
+    "branch": "main",
+    "head_sha": "acb0310109c4c63c6af8692367476bc6fa196119",
+    "supabase_project_ref": "odfnltinkpjwsafvjbon",
+    "postgres_version": "17.12.0.002",
+    "critical_finding_addressed": "CLS05A-CRIT-01"
+  },
+  "current_backup_status": {
+    "live_cloud": {
+      "region": "ap-south-1",
+      "db_name": "postgres",
+      "db_size_bytes": 28759731,
+      "applied_migrations": 44,
+      "latest_migration": "20261226180000",
+      "public_tables": 29,
+      "auth_tables": 27,
+      "storage_tables": 10,
+      "realtime_publications": [
+        "public.conversations"
+      ],
+      "active_cron_jobs": [
+        "lex_expire_stale_lifecycle_records",
+        "lex_cleanup_expired_idempotency_keys"
+      ],
+      "vault_secrets": 0,
+      "walg_enabled": true,
+      "pitr_enabled": false,
+      "managed_backups_count": 0
+    },
+    "latest_offline_snapshot": {
+      "path": "C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350",
+      "baseline_migrations": 30,
+      "captures_post_cls04_migrations_31_to_44": false,
+      "verified_hashes_match": true,
+      "artifacts": [
+        {
+          "file": "roles.sql",
+          "bytes": 297,
+          "sha256": "25873CEC56A2CC6514E204F420231777F85C03DA818CAA7090CDCDFA89776ECD"
+        },
+        {
+          "file": "schema.sql",
+          "bytes": 379007,
+          "sha256": "09BC94A060F16324AEDF4A3DA4C4B1A299A43B242F1C2DC3D2D73C83CB1EB6E3"
+        },
+        {
+          "file": "data.sql",
+          "bytes": 43727,
+          "sha256": "261DD1F648E1DD4EDC6295E80D375AFC8907060353EB4904527F2D14C7C1A4A7"
+        },
+        {
+          "file": "platform_excluded_metadata.json",
+          "bytes": 8940,
+          "sha256": "9AF2E2724048E85CF159C1D108A5DFE436C6F9094B37BB187775D807446E47D0"
+        }
+      ]
+    },
+    "other_local_backup_items": {
+      "backup_root": "C:\\LocalExchangeBackups",
+      "pre_stage413b_fc_dump": "localexchange_stage413b_gate1_20261220_073301.dump (1564378 bytes)",
+      "stage4_git_tree_backup": "localexchange_stage4_safety_20261221_210913 (209 files)",
+      "historical_zero_byte_dump_present": "localexchange_cloud_pre_stage4_20261207_153331.dump"
+    }
+  },
+  "backup_gaps": [
+    {
+      "id": "GAP-DR-01",
+      "severity": "CRITICAL",
+      "summary": "No post-migration-#44 snapshot exists; latest verified backup captures baseline #30 before #31-#44."
+    },
+    {
+      "id": "GAP-DR-02",
+      "severity": "CRITICAL",
+      "summary": "Cloud PITR and automated daily managed backups are disabled (pitr_enabled=false, backups=[])."
+    },
+    {
+      "id": "GAP-DR-03",
+      "severity": "HIGH",
+      "summary": "Local backups are stored unencrypted on a single Windows host volume with zero off-site geo-redundant copy."
+    },
+    {
+      "id": "GAP-DR-04",
+      "severity": "HIGH",
+      "summary": "CLI split dumps (roles/schema/data) lack single-transaction consistency across auth.users and public tables under concurrent writes."
+    },
+    {
+      "id": "GAP-DR-05",
+      "severity": "HIGH",
+      "summary": "Non-DB assets (Auth SMS/TOTP Dashboard settings, Edge Functions + secrets, GitHub Actions secrets, Vault, signing keystore, Maps keys, env configs) are excluded from Postgres backups."
+    },
+    {
+      "id": "GAP-DR-06",
+      "severity": "MEDIUM",
+      "summary": "Existing recovery runbook (stage4_cls04_phase3b_recovery_runbook.md) reflects pre-CLS-04 (#30) and omits 8 critical post-#44 restore steps and recurring drill cadence."
+    }
+  ],
+  "missing_recovery_runbook_steps": [
+    "Update schema expectations from 30 migrations / 26 tables / 57 functions to post-CLS-04 44 migrations (incl. 20261226132352) / 29 tables / 97 pinned SECURITY DEFINER functions.",
+    "Clear initdb pg_default_acl grants in public schema prior to running CLI schema.sql to prevent excess authenticated table grants.",
+    "Pre-create CREATE ROLE supabase_realtime_admin WITH NOINHERIT NOLOGIN when restoring pg_dump -Fc archives into OSS postgres:17.12.0.002.",
+    "Explicitly restore and verify supabase_realtime publication on public.conversations ONLY (excluding public.messages).",
+    "Add Cloud PITR rollback runbook procedure (freeze writes/schedules, supabase backups restore, post-PITR validation).",
+    "Run reconcile-account-deletions after recovery to reconcile any anonymized_pending_auth states with GoTrue auth.users.",
+    "Encrypt off-Cloud dump/SQL artifacts at rest, replicate off-site, and purge 0-byte failed dump files.",
+    "Document offline escrow verification for C:\\LocalExchangeSigning\\localexchange-upload.jks and replacement-project client cutover."
+  ],
+  "rpo_rto_recommendations": {
+    "staging_pre_launch": {
+      "target_rpo": "24h (plus mandatory pre/post-migration snapshot)",
+      "target_rto": "4h",
+      "mechanism": "Encrypted pg_dump -Fc + isolated/new project rebuild"
+    },
+    "closed_pilot_up_to_1000_mau": {
+      "target_rpo": "24h minimum (Pro daily) / <= 1m recommended (7-day PITR)",
+      "target_rto": "2h",
+      "mechanism": "Supabase Pro (+ recommended 7-day PITR) + encrypted -Fc snapshots"
+    },
+    "public_production_mvp": {
+      "target_rpo": "<= 1m (seconds-level WAL-G)",
+      "target_rto": "30-60m (in-place Cloud PITR) / 2-4h (cross-project DR rebuild)",
+      "mechanism": "Supabase Pro + 7-day (scaling to 14-day) PITR + weekly/pre-migration encrypted off-site pg_dump -Fc"
+    }
+  },
+  "recovery_architecture": {
+    "tier_1_primary": "Supabase Managed Cloud WAL-G PITR (7-day MVP -> 14-day Growth)",
+    "tier_2_sovereign_portable": "Single-transaction pg_dump -Fc (PGSSLMODE=require, lock_timeout guarded) + companion JSON ledger/cron/publication snapshot + SHA-256 + at-rest encryption + off-site object storage",
+    "tier_3_external_assets_escrow": "Git (migrations, Edge code, workflows, Flutter source) + offline password-manager/HSM escrow (upload keystore .jks, MAPS_API_KEY_RELEASE, SMS DLT templates, service_role/GitHub secrets, env.prod.local.json)"
+  },
+  "backup_schedule_and_verification": [
+    {
+      "cadence": "continuous",
+      "type": "Supabase Cloud WAL-G PITR",
+      "retention": "7 days (14 days growth)",
+      "verification": "Dashboard WAL health check + monthly restore drill"
+    },
+    {
+      "cadence": "pre_and_post_every_migration",
+      "type": "Encrypted pg_dump -Fc + metadata JSON",
+      "retention": "Last 10 migration checkpoints",
+      "verification": "Non-zero size check, pg_restore --list, SHA-256 manifest, encryption check"
+    },
+    {
+      "cadence": "weekly",
+      "type": "Encrypted pg_dump -Fc off-site sync",
+      "retention": "4 weekly + 3 monthly",
+      "verification": "pg_restore --list + SHA-256 + off-site upload checksum verification"
+    },
+    {
+      "cadence": "monthly_and_post_major_release",
+      "type": "Isolated Docker PG 17.12 + GoTrue v2.199.0 + Storage-API v1.103.0 full restore drill",
+      "retention": "Audit report archived in docs/",
+      "verification": "phase4b_post_deployment_validation.sql + 28 SQL suites + aggregate count parity + measured RTO"
+    }
+  ],
+  "isolated_restore_test_procedure": [
+    "Recompute SHA-256 checksums and decrypt dump/bundle into isolated ephemeral directory.",
+    "Start disposable postgres:17.12.0.002 (cron.database_name set), gotrue:v2.199.0, and storage-api:v1.103.0 on isolated bridge network with zero host exposure.",
+    "Pre-create supabase_realtime_admin (NOINHERIT NOLOGIN) for -Fc restore OR clear initdb pg_default_acl before schema.sql for CLI dump restore.",
+    "Execute pg_restore (or roles.sql -> schema.sql -> data.sql + schema_migrations + cron.job + ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations) with ON_ERROR_STOP=1.",
+    "Run stage4_cls04_phase4b_post_deployment_validation.sql and verify 44/44 migrations, 29/29 RLS, 97/97 pinned SecDef, 14/14 RPC contracts, and 2/2 active pg_cron jobs.",
+    "Run all 28 rollback-isolated supabase/tests/*.sql suites and confirm aggregate row-count parity without printing PII.",
+    "Teardown all disposable containers, volumes, networks, and temporary decrypted artifacts."
+  ],
+  "cost_and_plan_dependencies": {
+    "free_tier_usd_month": 0,
+    "free_tier_backup_capability": "None (0 automatic backups; pauses after 7d inactivity)",
+    "pro_plan_base_usd_month": 25,
+    "pro_plan_daily_backups_retention": "7 days (no PITR granularity)",
+    "pitr_7d_addon_usd_month": "~100 ($0.137/hr, per project, excluded from Spend Cap)",
+    "pitr_14d_addon_usd_month": "~200 ($0.274/hr, per project, excluded from Spend Cap)",
+    "pitr_28d_addon_usd_month": "~400 ($0.55/hr, per project, excluded from Spend Cap)",
+    "recommended_mvp_prod_baseline_usd_month": "~125 (Pro $25 + 7-day PITR ~$100, excl. compute/SMS/LiveKit)"
+  },
+  "security_considerations": [
+    "All backups containing auth.users/public PII must be encrypted at rest and never committed to Git.",
+    "Never embed Cloud Postgres passwords in scripts or persistent .pgpass files; retain SecureString + transient 0600 overwrite cleanup.",
+    "Ensure isolated supabase_realtime_admin has NOINHERIT NOLOGIN NOSUPERUSER and verify messages/private revocations post-restore."
+  ],
+  "required_authorizations": [
+    "Owner authorization for Supabase Pro ($25/mo) + 7-day PITR (~$100/mo) billing activation (and dedicated prod vs staging project decision).",
+    "Owner authorization + interactive password entry to run post-CLS-04 (#44) pg_dump -Fc capture.",
+    "Owner approval of encrypted off-site storage destination and encryption key custody.",
+    "Owner approval to update recovery runbook docs and backup script in C:\\Projects\\LocalExchange and C:\\LocalExchangeBackups."
+  ],
+  "implementation_sequence": [
+    "1. Finalize staging vs dedicated production Supabase project decision.",
+    "2. Capture verified post-CLS-04 (44/44) pg_dump -Fc + metadata JSON + SHA-256 manifest, encrypted and synced off-site.",
+    "3. Enable Supabase Pro + 7-day PITR on target production project and verify via supabase backups list.",
+    "4. Execute isolated post-#44 PG 17.12 + GoTrue + Storage-API restore drill and record measured RTO.",
+    "5. Update recovery runbook to post-#44 baseline, verify keystore/secret offline escrow, and retire/clean obsolete 0-byte artifact."
+  ]
+}

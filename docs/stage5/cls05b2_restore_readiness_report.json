@@ -1,0 +1,126 @@
+{
+  "verification_metadata": {
+    "phase": "CLS-05B.2",
+    "title": "Independent Offline Backup Verification and Restore Readiness Report",
+    "verification_date": "2026-12-27",
+    "mode": "offline_readonly",
+    "workspace": "C:\\Projects\\LocalExchange",
+    "branch": "main",
+    "head_sha": "acb0310109c4c63c6af8692367476bc6fa196119",
+    "backup_dir": "C:\\LocalExchangeBackups\\localexchange_cloud_post_cls04_20261227",
+    "previous_backup_dir": "C:\\LocalExchangeBackups\\localexchange_cloud_pre_cls04_20261226_091350"
+  },
+  "overall_readiness_verdict": {
+    "status": "NOT_READY",
+    "default_acl_acceptance_gate": "BLOCKED",
+    "plan_remediation_review_status": "READY_FOR_INDEPENDENT_RE_REVIEW",
+    "summary": "COMPLETED: Phase 1 backup integrity hashes (4/4 post-CLS-04 and 4/4 prior #30 pre-CLS-04), UTF-8 no-BOM SHA256SUMS.txt, LEXENCv1 header/alignment, cached local Docker images (postgres:17.12.0.002, gotrue:v2.199.0, storage-api:v1.103.0, postgrest:v16.6, kong:2.8.1), operator interactive backup decryption with temp plaintext removal and untouched encrypted backup preservation, and independent pg_restore --list (exit code 0, 1,907 total TOC output lines = 15 header/comment lines + 1,892 active TOC entries). Observed C: free disk headroom is ~6.33 GB (6,793,875,456 bytes free); a fresh disk-space check (>= 2.0 GB) is required immediately before any future execution. BLOCKED: Default ACL acceptance gate remains blocked pending authoritative post-#44 DEFAULT ACL evidence and isolated PG 17.12 pre/post-reset capture review ($Post44DefaultAclEvidenceVerified = $false; diagnostic defacl_*.log captures preserved outside $drillTmp). PLAN STATUS: All 17 CLS-05B.2 audit findings remediated in cls05b2_isolated_restore_drill_plan.md (CLS-05B.2 Audit-Remediated) and reproducible offline tests in cls05b2_static_validation_tests.ps1 — READY FOR INDEPENDENT RE-REVIEW without execution authorization. PENDING AUTHORIZED DRILL: Live drill-time re-decryption into ACL-locked staging, live roles_filtered.sql parsing against decrypted roles.sql, isolated --internal pg_restore into lex_cls05b2_restore_db and clean regression twin lex_cls05b2_test_db (pg_cron-race isolated), fail-closed 03_assert_invariants.sql validation, and 27 + inner-4.13A SQL regression execution with >= 68 table digests."
+  },
+  "expected_baseline": {
+    "postgres_version": "17.12",
+    "database": "postgres",
+    "migrations_count": 44,
+    "latest_migration": "20261226180000",
+    "public_tables_count": 29,
+    "expected_dump_sha256": "DA7A35074948ACA0772B1EBB96DDCBEB493198FD5D5D6B61EFA3616B8B60BC13",
+    "expected_roles_sha256": "B0D46359DA21B2A335C55557570AF8C02829DEE7528252DB5320F18CC529C981"
+  },
+  "verified_artifacts": [
+    {
+      "name": "localexchange_cloud_post_cls04_20261227.dump.enc",
+      "bytes": 2044060,
+      "mtime_utc": "2026-12-27T06:57:26.2732615Z",
+      "sha256": "DA7A35074948ACA0772B1EBB96DDCBEB493198FD5D5D6B61EFA3616B8B60BC13",
+      "matches_expected_and_manifest": true,
+      "lexencv1_header": {
+        "magic": "LEXENCv1",
+        "kdf_iterations": 600000,
+        "ciphertext_bytes": 2043968,
+        "aes_cbc_block_aligned": true,
+        "manifest_plaintext_bytes": 2043967
+      }
+    },
+    {
+      "name": "roles.sql.enc",
+      "bytes": 6268,
+      "mtime_utc": "2026-12-27T06:57:35.7424497Z",
+      "sha256": "B0D46359DA21B2A335C55557570AF8C02829DEE7528252DB5320F18CC529C981",
+      "matches_expected_and_manifest": true,
+      "lexencv1_header": {
+        "magic": "LEXENCv1",
+        "kdf_iterations": 600000,
+        "ciphertext_bytes": 6176,
+        "aes_cbc_block_aligned": true,
+        "manifest_plaintext_bytes": 6173
+      }
+    },
+    {
+      "name": "backup_manifest.json",
+      "bytes": 2476,
+      "mtime_utc": "2026-12-27T06:57:49.2583283Z",
+      "sha256": "3DFB0A104939FF58852864BC4283C8836CA6E171F436152D0650BA856A6AB668",
+      "has_utf8_bom": false,
+      "manifest_recorded_verification": {
+        "project_ref": "odfnltinkpjwsafvjbon",
+        "database_version": "17.12",
+        "capture_timestamp_utc": "2026-12-27T06:57:12Z",
+        "migration_count": 44,
+        "latest_migration": "20261226180000",
+        "public_tables_count": 29,
+        "cron_jobs_count": 2,
+        "realtime_publications": ["public.conversations"],
+        "decryption_verified": true,
+        "pg_restore_list_exit_code": 0,
+        "pg_restore_toc_entries": 1892
+      }
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 195,
+      "mtime_utc": "2026-12-27T06:57:35.7794480Z",
+      "sha256": "8FA6B0A1FAF9601046E7F47DC731989CE9C531BECEAB8FF7DBB2C969E2F5B066",
+      "has_utf8_bom": false,
+      "linux_sha256sum_exit_code": 0
+    }
+  ],
+  "host_environment_observation": {
+    "observed_date": "2026-12-27",
+    "c_drive_used_bytes": 503943372800,
+    "c_drive_free_bytes": 6793875456,
+    "c_drive_free_gb_approx": 6.33,
+    "minimum_preflight_free_gb": 2.0,
+    "fresh_disk_check_required_before_execution": true
+  },
+  "phase_checks": [
+    { "id": "P1-01", "phase": "Phase 1", "check": "Backup directory exists", "status": "COMPLETED" },
+    { "id": "P1-02", "phase": "Phase 1", "check": "Artifact inventory and manifest schema validation", "status": "COMPLETED" },
+    { "id": "P1-03", "phase": "Phase 1", "check": "Backup integrity hashes (4/4 post-CLS-04 and SHA256SUMS.txt)", "status": "COMPLETED" },
+    { "id": "P1-04", "phase": "Phase 1", "check": "UTF-8 no-BOM and Linux docker sha256sum -c verification", "status": "COMPLETED" },
+    { "id": "P1-05", "phase": "Phase 1", "check": "Zero unexpected plaintext dumps or credentials in backup directory", "status": "COMPLETED" },
+    { "id": "P1-06", "phase": "Phase 1", "check": "Prior pre-CLS-04 backup integrity checks (4/4 SHA-256 match)", "status": "COMPLETED" },
+    { "id": "P1-07", "phase": "Phase 1", "check": "Cached Docker image verification (no pulls required)", "status": "COMPLETED" },
+    { "id": "P2-01", "phase": "Phase 2", "check": "CLS-05B.1 script encryption design and LEXENCv1 binary header framing", "status": "COMPLETED" },
+    { "id": "P2-02", "phase": "Phase 2", "check": "Operator backup decryption and temporary plaintext removal", "status": "COMPLETED", "evidence": "Both encrypted artifacts decrypted cleanly by operator with temporary plaintext removed and original encrypted backup untouched; drill-time re-decryption requires separate execution authorization (PENDING AUTHORIZED DRILL)." },
+    { "id": "P2-03", "phase": "Phase 2", "check": "Independent pg_restore --list TOC breakdown on decrypted dump", "status": "COMPLETED", "evidence": "pg_restore --list returned exit code 0 with 1,907 total lines (15 ';'-prefixed PostgreSQL header/comment lines + 1,892 active TOC entries matching backup_manifest.json)." },
+    { "id": "P2-04", "phase": "Phase 2", "check": "Live drill-time roles.sql non-secret filtering (roles_filtered.sql / roles_filtered_test.sql) & restore into lex_cls05b2_restore_db + lex_cls05b2_test_db", "status": "PENDING_AUTHORIZED_DRILL", "reason": "Decrypted roles.sql from prior operator run was cleanly deleted without saving plaintext/logs; pre-#44 roles.sql syntax inspected and offline static/parser tests passed in docs/stage5/cls05b2_static_validation_tests.ps1, while live filtering + isolated pg_restore execution awaits separate drill authorization." },
+    { "id": "P2-05", "phase": "Phase 2", "check": "Zero temporary plaintext files created or left behind", "status": "COMPLETED" },
+    { "id": "P3-01", "phase": "Phase 3", "check": "Post-#44 recovery readiness, missing runbook steps, and external dependencies documented", "status": "COMPLETED" },
+    { "id": "P4-01", "phase": "Phase 4", "check": "Isolated PG 17.12 restore drill plan defect-remediated (17/17 CLS-05B.2 audit findings addressed in cls05b2_isolated_restore_drill_plan.md & cls05b1_capture_post44_backup.ps1) without executing drill", "status": "READY_FOR_INDEPENDENT_RE_REVIEW" },
+    { "id": "P4-02", "phase": "Phase 4", "check": "Default ACL acceptance gate ($Post44DefaultAclEvidenceVerified = $false) pending authoritative post-#44 DEFAULT ACL and live PG 17.12 pre/post-reset captures", "status": "BLOCKED" }
+  ],
+  "local_docker_images_ready": [
+    "public.ecr.aws/supabase/postgres:17.12.0.002",
+    "public.ecr.aws/supabase/gotrue:v2.199.0",
+    "public.ecr.aws/supabase/storage-api:v1.103.0",
+    "public.ecr.aws/supabase/postgrest:v16.6",
+    "public.ecr.aws/supabase/kong:2.8.1"
+  ],
+  "missing_recovery_steps_and_external_dependencies": [
+    "Update stage4_cls04_phase3b_recovery_runbook.md from pre-CLS-04 (30 migrations / 26 tables / 57 functions) to 44 migrations / 29 public tables / 97 pinned SECURITY DEFINER functions.",
+    "Pre-create CREATE ROLE supabase_realtime_admin WITH NOINHERIT NOLOGIN in isolated OSS postgres:17.12 containers before pg_restore.",
+    "Filter cluster-wide Supabase-managed role statements from roles.sql when replaying onto OSS Docker Postgres or pre-initialized Cloud targets.",
+    "Run pg_restore into clean DB configured with cron.database_name matching target database (or restore against pre-initialized gotrue/storage only with conflict-safe schema handling).",
+    "Verify post-restore client privilege locks (pg_default_acl / public.messages revoked / public.user_reports ACL) and explicitly confirm supabase_realtime includes public.conversations only.",
+    "Reconfigure external non-Postgres dependencies separately: Cloud Auth SMS/TRAI DLT + TOTP MFA + HTTPS site_url, 3 Edge Functions + runtime secrets, GitHub Actions secrets, Vault secrets (currently 0), Storage objects (currently 0), env.*.local.json, restricted Google Maps keys, and C:\\LocalExchangeSigning\\localexchange-upload.jks."
+  ]
+}
