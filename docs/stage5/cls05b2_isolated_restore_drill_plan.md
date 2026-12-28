@@ -1,7 +1,7 @@
 # LocalExchange — CLS-05B.2: Isolated Post-#44 Restore Drill Plan (Defect-Remediated)
 
 **Status:** **NOT READY FOR FULL DRILL SIGN-OFF — DEFAULT ACL ACCEPTANCE GATE `BLOCKED` (MISSING AUTHORITATIVE POST-`#44` & ISOLATED PG `17.12` LIFECYCLE EVIDENCE); REQUIRES INDEPENDENT FINAL REVIEW & SEPARATE EXPLICIT OWNER AUTHORIZATION BEFORE EXECUTION**  
-**Authoritative Repository:** `C:\Projects\LocalExchange` (`main` @ `acb0310109c4c63c6af8692367476bc6fa196119`)  
+**Authoritative Repository:** `C:\Projects\LocalExchange` (`main` @ `98e7b43a7a789e769518ad2cc9f96d971b970c2c`)  
 **Target Backup Source:** `C:\LocalExchangeBackups\localexchange_cloud_post_cls04_20261227`  
 **Expected Baseline:** PostgreSQL `17.12` (`170012`), `44/44` migrations (`202611270001` – `20261226180000`, incl. `#41` `20261226132352`), `29` `public` tables (`29/29` RLS), `97` pinned `SECURITY DEFINER` functions (`86` `public`, `11` `private`), `7` extensions (`pg_cron 1.6.4`, `pg_stat_statements 1.11`, `pgcrypto 1.3`, `plpgsql 1.0`, `postgis 3.3.7`, `supabase_vault 0.3.2`, `uuid-ossp 1.1`), `2` active `pg_cron` jobs, `supabase_realtime` = `["public.conversations"]`.  
 **Host Shell Runtime:** Windows PowerShell `5.1` (zero PowerShell 7+ syntax; Win32-quoted argv builder `Format-Win32CommandLineArgument` inside `Invoke-NativeChecked`; SQL/shell helpers staged in ACL-locked BOM-free UTF-8 files under `$drillTmp`).  
@@ -87,11 +87,11 @@ Inside an **interactive local Windows PowerShell `5.1` console** (never passing 
      ```
    - **Boilerplate & PG `17.12` `pg_dumpall` Framing (`SKIP`):** Empty lines, standalone `--` comments, `\restrict` / `\unrestrict` directives (no `;`/comments), safe `SET ... = ...;` / `RESET ALL;`, and exact `SELECT pg_catalog.set_config('search_path', '<safe>', <bool>);`.
    - **Built-In / Excluded Cluster Roles (`postgres`, `supabase_admin`, `rdsadmin`, `pg_*`):** Validate role attributes (rejecting `PASSWORD` / `ENCRYPTED PASSWORD` / `UNENCRYPTED PASSWORD` and unsupported attributes symmetrically on `CREATE ROLE` and `ALTER ROLE [WITH]`), then skip statements targeting excluded superusers/system roles. Reject `PUBLIC` as a `CREATE ROLE` / `ALTER ROLE` target.
-   - **Declared & Quoted Hyphenated Roles (`CREATE ROLE <ident> ...`):** Parse double-quoted (`"role-name"`, `"my""role"`) and valid unquoted identifiers (`[A-Za-z_][A-Za-z0-9_\$]*` — **unquoted hyphens `-` rejected fail-closed**). Validate all role attribute tokens (`Test-SafeRoleOptionTokens`), strip `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `BYPASSRLS`, `REPLICATION`, `INHERIT`, `LOGIN`, and emit an idempotent `IF NOT EXISTS ... NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOLOGIN NOBYPASSRLS NOREPLICATION` placeholder into `$declaredRoles`. Skip safe no-op `ALTER ROLE <declared> [WITH] ...` clauses, while failing closed on `PASSWORD` or unsupported attributes.
+   - **Declared & Quoted Hyphenated Roles (`CREATE ROLE <ident> ...`):** Parse double-quoted (`"role-name"`, `"my""role"`) and valid unquoted identifiers (`[A-Za-z_][A-Za-z0-9_\$]*` — **unquoted hyphens `-` rejected fail-closed**). Validate all role attribute tokens (`Test-SafeRoleAttributeTail`), strip `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `BYPASSRLS`, `REPLICATION`, `INHERIT`, `LOGIN`, and emit an idempotent `IF NOT EXISTS ... NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOLOGIN NOBYPASSRLS NOREPLICATION` placeholder into `$declaredRoles`. Skip safe no-op `ALTER ROLE <declared> [WITH] ...` clauses, while failing closed on `PASSWORD` or unsupported attributes.
    - **Session GUCs (`ALTER ROLE <ident> [IN DATABASE <db>] SET|RESET ...`):**
      - For `ALTER ROLE <ident> SET|RESET ...` (cluster-wide): allowlist `anon`, `authenticated`, `authenticator`, `service_role`, `supabase_auth_admin`, `supabase_storage_admin` (recording `postgres`, `supabase_admin`, `rdsadmin`, `pg_*` in `skipped_managed_roles` only after full `Resolve-SafeGucClause` validation).
      - For `ALTER ROLE <ident> IN DATABASE <db> SET|RESET ...`: parse and validate both role and database identifiers; reject `PUBLIC`, null identifiers, and `pg_*` roles fail-closed; require the source database to be strictly `postgres` (`-cne 'postgres'`); validate the GUC clause via `Resolve-SafeGucClause` **before** deciding whether to skip; record excluded managed roles (`postgres`, `supabase_admin`, `rdsadmin`) in `skipped_managed_roles` and emit no SQL; enforce `$safeGucRoles` allowlist (`anon`, `authenticated`, `authenticator`, `service_role`, `supabase_auth_admin`, `supabase_storage_admin`) for all other roles; and rewrite `IN DATABASE "postgres"` cleanly to `"$TargetDatabase"` (`lex_cls05b2_restore_db` in `roles_filtered.sql`; `lex_cls05b2_test_db` in `roles_filtered_test.sql`).
-     - Unified `Resolve-SafeGucClause` restricts GUC keys (`statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`, `search_path`, `TimeZone`, `pgrst.*`) and supports `RESET ALL`, `RESET <guc>`, `'...'`, signed integers (`-?[0-9]+`), case-insensitive `on|off|true|false|DEFAULT`, and multi-schema `search_path` lists (excluding `pg_temp`).
+     - Unified `Resolve-SafeGucClause` restricts GUC keys (`statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`, `search_path`, `TimeZone`, `pgrst.*`) and supports `RESET ALL`, `RESET <guc>`, `'...'`, signed integers (`-?[0-9]+`), case-insensitive `on|off|true|false|DEFAULT`, and multi-schema `search_path` lists (excluding `pg_temp` and `pg_toast`, and rejecting empty segments).
    - **Role Membership (`GRANT <src> TO <dst> [WITH ...] [GRANTED BY <grantor>];`):** Validate **both** `$src` and `$dst` AND fully validate all `GRANT` options **before** skipping grants to `postgres` / `supabase_admin`:
      - Explicitly fail closed if `$src`, `$dst`, or `GRANTED BY` role is `PUBLIC` (`REJECTED_PUBLIC_ROLE_MEMBERSHIP` / `REJECTED_GRANTED_BY_ROLE`).
      - Validate strict comma-separated `WITH` options (reject leading/trailing/empty/missing commas, duplicate keys, and unsupported `INHERIT OPTION`/`SET OPTION`; reject `ADMIN OPTION`/`ADMIN TRUE` for non-admin destinations) and validate `GRANTED BY <grantor>` **before any privileged-destination skip logic** strictly against approved grantors `postgres` and `supabase_admin` (rejecting `rdsadmin`, `PUBLIC`, `pg_*`, non-admin declared roles, and undeclared roles — never silently skipping an invalid `rdsadmin` grantor statement).
@@ -119,7 +119,7 @@ Inside an **interactive local Windows PowerShell `5.1` console** (never passing 
    - If creation succeeds (`CreationSucceeded = $true`) or fails partially and subsequent `inspect` fails, lacks a matching `CreateOutputId`, or lacks verified `Id`/`Name` + matching `owner` + `run_id`, deletion is **strictly refused** and the resource is marked `UnresolvedPartial = $true` so `finally` emits an explicit `UNRESOLVED_PARTIAL_RESOURCE (MANUAL_CLEANUP_REQUIRED)` cleanup error.
    - During teardown (`Remove-OwnedDrillResources`, reverse order `Helpers -> Container -> Volume -> Network`), every `OwnershipVerified` resource undergoes live pre-delete resource-specific `inspect` verification, `rm` execution, and **independent per-resource post-removal absence verification**. Docker inspection failures (anything other than `No such ...`/`not found`) are reported as `UNRESOLVED_CLEANUP_STATUS` errors, while `$primaryError` is preserved alongside all `$CleanupErrors` (and `Assert-BackupHashesIntact` + independent per-file temp cleanup in `finally` are protected from masking `$primaryError`).
 5. **Verify TCP PostgreSQL `17.12` (`170012`) Readiness, Managed Superusers & Create Clean `lex_cls05b2_restore_db`:**
-   - Wait inside a bounded `45s` `Stopwatch` loop checking container running state, `pg_isready -h localhost -p 5432 -U supabase_admin -d postgres -t 2` (same TCP path used by subsequent `psql` commands, avoiding Unix-socket `initdb` false readiness), **and** a live TCP `psql` query probe (`SELECT CASE WHEN NOT pg_catalog.pg_is_in_recovery() THEN 1 ELSE 0 END;` returning `1`) before executing preparation SQL.
+   - Wait inside a bounded `45s` `Stopwatch` loop checking container running state, `pg_isready -h localhost -p 5432 -U supabase_admin -d postgres -t 2` (same TCP path used by subsequent `psql` commands, avoiding Unix-socket `initdb` false readiness), **and** a live TCP `psql` query probe (`SELECT CASE WHEN pg_catalog.pg_is_in_recovery() THEN 0 ELSE 1 END;` returning `1`) before executing preparation SQL.
    - Execute `/drill/00_check_ver.sql` (`170012`), `/drill/00a_check_superusers.sql` (documented runtime preflight gate verifying `postgres` and `supabase_admin` exist in `pg_catalog.pg_roles` with `rolsuper = true`), and `/drill/01_createdb.sql` (`CREATE DATABASE lex_cls05b2_restore_db TEMPLATE template0 ENCODING 'UTF8';`).
 6. **Apply Filtered Roles, Capture `pg_default_acl` Lifecycle Evidence Outside `$drillTmp` & Execute Pre-Restore Reset (`02_acl_reset.sql`):**
    - Execute `/drill/roles_filtered.sql` against `lex_cls05b2_restore_db` (`ON_ERROR_STOP=1`).
@@ -191,7 +191,7 @@ Every validation step runs strictly **read-only** (`ON_ERROR_STOP=1`) and **fail
      - **`[TBL]`** signatures across **all** base/partitioned tables in `public` (`29`), `private`, `auth` (`27`), `storage` (`10`), `vault`, `supabase_migrations`, and `cron.job` (`>= 68` tables) computing **`count(*)` AND deterministic per-row sorted SHA-256(`row_to_json(t)::text`)** (detecting in-place `UPDATE`s with zero PII emitted);
      - Separate `[CRON_BG]` telemetry (`cron.job_run_details` count/max(`runid`) + `cron.runid_seq`). Any `CATALOG`, `SEQUENCES`, or `TBL` digest/count drift (or unexpected `CRON_BG` activity inside `lex_cls05b2_test_db`) aborts immediately naming the exact diverging artifact.
      - **Read-Only (`1`):** `verify_stage2_schema.sql` (`DO $$` catalog check only, `0` DML/DDL, `0` `BEGIN`/`COMMIT`, compatible with `>= 25` tables).
-     - **Transactionally Rolled Back (`26`):** `verify_day3_conversations_and_chat.sql` and all `25` non-4.13A `verify_stage4_*` files (`BEGIN; ... ROLLBACK;`, `0` `COMMIT;`, `0` post-`ROLLBACK;` queries; `4` use tx-local `TEMP TABLE`s, `1` creates/drops tx-local `pg_temp` functions & `notification_events` triggers inside `BEGIN...ROLLBACK`, `2` guard `cron.schedule` behind `IF NOT EXISTS`). Note `verify_stage4_phase4_2_def03_def04.sql` only mentions HTTP in negative assertions verifying zero Vault/pg_net secret dispatch.
+     - **Transactionally Rolled Back (`26`):** `verify_day3_conversations_and_chat.sql` and all `25` non-4.13A `verify_stage4_*` files (`BEGIN; ... ROLLBACK;`, `0` `COMMIT;`, `0` post-`ROLLBACK;` queries; `4` use tx-local `TEMP TABLE`s, `1` creates/drops tx-local `pg_temp` functions & `notification_events` triggers inside `BEGIN...ROLLBACK`, `2` guard `cron.schedule` behind `IF NOT EXISTS`). Note `verify_stage4_phase4_2_def03_def04.sql` only mentions HTTP in negative assertions verifying zero Vault/pg_net secret dispatch, and `verify_stage4_phase4_2_account_deletion.sql` only passes a literal error-code string (`'http_503'`) to `complete_account_deletion_auth_cleanup(...)` with zero outbound HTTP calls.
      - **`BLOCKED` Verbatim on Populated Snapshot (`1`):** [verify_stage4_13_a_fixtures.sql](file:///C:/Projects/LocalExchange/supabase/tests/verify_stage4_13_a_fixtures.sql) runs transactional tests at `L1–L697` ending in `ROLLBACK;` at `L698`, **but** appends an empty-database zero-row assertion at `L700–L726` (`'0|0|...|0'` across `11` tables) that deterministically fails on populated Cloud snapshots. Verbatim file execution is explicitly **`BLOCKED`**; the safe isolated alternative extracts `L1..L698` into `$drillTmp\inner_413a.sql` (bracketed by pre/post `04_row_sig.sql` checks), combines `stdout` + `stderr`, and asserts all **`24`** `STAGE413A_PASS|<key>|` checks (`ID-SETUP`, `SCN-D-DISCOVERY`, `SCN-D-PROPOSAL`, `SCN-D-TTL-CHECK`, `SCN-D-SHARES`, `SCN-E-NEG-DIRECT-SEL`, `SCN-E-NEG-OUTSIDER`, `SCN-E-NEG-DIRECT-INS`, `SCN-E-NEG-EMPTY`, `SCN-E-NEG-2001`, `SCN-C-E-BLOCKED-MSG`, `SCN-C-HELPERS`, `SCN-C-MATCH-DISC`, `SCN-C-UNBLOCK`, `SCN-E-IDEMPOTENT`, `SCN-B-E-READONLY`, `SCN-B-CASCADE`, `SCN-A-PARTICIPANT`, `SCN-F-AAL1-CLAIM`, `SCN-F-UNASSIGNED`, `SCN-F-SELF-GUARD`, `SCN-F-AAL2-FLOW`, `SCN-F-IMMUT-AUDIT`, `SCN-F-IMMUT-HIST`) pass with intact `04_row_sig.sql` core state. Full unmodified `L1–L726` execution is separately safe only on an empty pre-data `--schema-only` clone.
 4. **Measured RTO:** Log total drill duration against `<= 60m` / `<= 4h` targets.
 
@@ -1099,12 +1099,12 @@ function Resolve-SafeGucClause {
         if ($valExpr -match "^'((?:[^']|'')*)'$") {
             $innerSearch = $Matches[1].Replace("''", "'")
             $items = @($innerSearch -split ',' | ForEach-Object { $_.Trim() })
-            if ($items.Count -eq 0 -or ($items | Where-Object { $_ -eq '' })) {
+            if ($items.Count -eq 0 -or @($items | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
                 throw "REJECTED_UNSAFE_GUC_VALUE: Malformed search_path string at line $LineNumber."
             }
             foreach ($spItem in $items) {
-                if ($spItem -match '(?i)^"?pg_temp') {
-                    throw "REJECTED_UNSAFE_GUC_VALUE: pg_temp is disallowed in role search_path at line $LineNumber."
+                if ($spItem -match '(?i)^"?pg_(?:temp|toast)') {
+                    throw "REJECTED_UNSAFE_GUC_VALUE: pg_temp and pg_toast are disallowed in role search_path at line $LineNumber."
                 }
             }
             return "SET $qGuc TO $valExpr"
@@ -1154,7 +1154,7 @@ function Resolve-SafeGucClause {
             }
             if ($tok -match "^'((?:[^']|'')*)'$") {
                 $inner = $Matches[1].Replace("''", "'")
-                if ($inner -eq '' -or $inner -match '(?i)^pg_temp') {
+                if ([string]::IsNullOrWhiteSpace($inner) -or $inner -match '(?i)^"?pg_(?:temp|toast)') {
                     throw "REJECTED_UNSAFE_GUC_VALUE: Disallowed search_path element at line $LineNumber."
                 }
                 $normSp.Add($tok)
@@ -1318,7 +1318,7 @@ function ConvertTo-FilteredRoleScript {
             $attrTail = if ($Matches[2]) { $Matches[2] } else { '' }
             if (-not $rn -or $rn -eq 'PUBLIC') { throw "REJECTED_CREATE_ROLE: Invalid or PUBLIC role identifier at line $lineNo." }
             Test-SafeRoleAttributeTail -Tail $attrTail -LineNumber $lineNo
-            if ($excludedManagedRoles -contains $rn -or $rn -like 'pg_*') {
+            if ($excludedManagedRoles -ccontains $rn -or $rn -like 'pg_*') {
                 if ($summary.skipped_managed_roles -notcontains $rn) { $summary.skipped_managed_roles.Add($rn) }
                 continue
             }
@@ -1363,13 +1363,13 @@ function ConvertTo-FilteredRoleScript {
             $op = $Matches[2].ToUpperInvariant()
             $tail = $Matches[3].Trim()
             if (-not $rn -or $rn -eq 'PUBLIC') { throw "REJECTED_ALTER_ROLE_GUC: Invalid or PUBLIC target at line $lineNo." }
-            if ($excludedManagedRoles -contains $rn -or $rn -like 'pg_*') {
+            if ($excludedManagedRoles -ccontains $rn -or $rn -like 'pg_*') {
                 # Still validate clause fail-closed before skipping managed roles
                 [void](Resolve-SafeGucClause -Op $op -Tail $tail -SafeGucNamePattern $safeGucNamePattern -LineNumber $lineNo)
                 if ($summary.skipped_managed_roles -notcontains $rn) { $summary.skipped_managed_roles.Add($rn) }
                 continue
             }
-            if (-not ($safeGucRoles -contains $rn)) {
+            if (-not ($safeGucRoles -ccontains $rn)) {
                 throw "REJECTED_ROLE_GUC_TARGET: Role '$rn' outside GUC allowlist at line $lineNo."
             }
             $clause = Resolve-SafeGucClause -Op $op -Tail $tail -SafeGucNamePattern $safeGucNamePattern -LineNumber $lineNo
@@ -1383,7 +1383,7 @@ function ConvertTo-FilteredRoleScript {
             $attrTail = $Matches[2]
             if (-not $rn -or $rn -eq 'PUBLIC') { throw "REJECTED_ALTER_ROLE: Invalid or PUBLIC target at line $lineNo." }
             Test-SafeRoleAttributeTail -Tail $attrTail -LineNumber $lineNo
-            if ($excludedManagedRoles -contains $rn -or $rn -like 'pg_*') {
+            if ($excludedManagedRoles -ccontains $rn -or $rn -like 'pg_*') {
                 if ($summary.skipped_managed_roles -notcontains $rn) { $summary.skipped_managed_roles.Add($rn) }
                 continue
             }
@@ -1402,7 +1402,7 @@ function ConvertTo-FilteredRoleScript {
                 throw "REJECTED_ROLE_GRANT: Malformed role identifier in GRANT at line $lineNo."
             }
             if ($srcRole -eq 'PUBLIC' -or $dstRole -eq 'PUBLIC') {
-                throw "REJECTED_PUBLIC_ROLE_MEMBERSHIP: PUBLIC cannot participate in role GRANT at line $LineNo."
+                throw "REJECTED_PUBLIC_ROLE_MEMBERSHIP: PUBLIC cannot participate in role GRANT at line $lineNo."
             }
             if ($dstRole -eq 'rdsadmin' -or $dstRole -like 'pg_*') {
                 throw "REJECTED_UNSUPPORTED_ROLE_DESTINATION: Destination '$dstRole' is not permitted in isolated OSS drill at line $lineNo."

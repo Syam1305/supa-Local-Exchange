@@ -182,63 +182,63 @@ Add-TestResult -Id 'T05' -Name 'Role parser preserves WITH INHERIT/SET FALSE, AD
 
 Add-TestResult -Id 'T06' -Name 'Role parser fails closed on ADMIN OPTION, malformed commas, bad GRANTED BY, and pre-skip bypasses' {
     $badGrantCases = @(
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT OPTION;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH SET OPTION;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH ADMIN OPTION;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH ADMIN TRUE;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH , INHERIT FALSE;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE ,;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE ,, SET FALSE;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE SET FALSE;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE , GRANTED BY postgres;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE, INHERIT TRUE;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator GRANTED BY bad-grantor;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator GRANTED BY PUBLIC;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticator GRANTED BY rdsadmin;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO postgres WITH INHERIT OPTION;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO postgres WITH INHERIT FALSE,;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO supabase_admin GRANTED BY bad-role;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO PUBLIC;')
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT OPTION;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH SET OPTION;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH ADMIN OPTION;'); Expect = 'REJECTED_ADMIN_OPTION_GRANT' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH ADMIN TRUE;'); Expect = 'REJECTED_ADMIN_OPTION_GRANT' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH , INHERIT FALSE;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE ,;'); Expect = 'REJECTED_MALFORMED_GRANT_COMMA' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE ,, SET FALSE;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE SET FALSE;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE , GRANTED BY postgres;'); Expect = 'REJECTED_MALFORMED_GRANT_COMMA' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator WITH INHERIT FALSE, INHERIT TRUE;'); Expect = 'REJECTED_DUPLICATE_GRANT_OPTION' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator GRANTED BY bad-grantor;'); Expect = 'REJECTED_MALFORMED_GRANTED_BY' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator GRANTED BY PUBLIC;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticator GRANTED BY rdsadmin;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO postgres WITH INHERIT OPTION;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO postgres WITH INHERIT FALSE,;'); Expect = 'REJECTED_MALFORMED_GRANT_COMMA' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO supabase_admin GRANTED BY bad-role;'); Expect = 'REJECTED_MALFORMED_GRANTED_BY' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO PUBLIC;'); Expect = 'REJECTED_PUBLIC_ROLE_MEMBERSHIP' }
     )
-    foreach ($caseLines in $badGrantCases) {
-        $threw = $false
+    foreach ($c in $badGrantCases) {
+        $threwCode = ''
         try {
-            [void](ConvertTo-FilteredRoleScript -RawLines $caseLines)
+            [void](ConvertTo-FilteredRoleScript -RawLines $c.Lines)
         } catch {
-            $threw = $true
+            $threwCode = $_.Exception.Message
         }
-        if (-not $threw) {
-            throw "Malformed or unsafe GRANT unexpectedly succeeded: $($caseLines[-1])"
+        if ($threwCode -notmatch [regex]::Escape($c.Expect)) {
+            throw "Malformed or unsafe GRANT did not fail with '$($c.Expect)' ($($c.Lines[-1])): got [$threwCode]"
         }
     }
 }
 
 Add-TestResult -Id 'T07' -Name 'Role parser rejects multi-statements, comments, unquoted hyphens, and asymmetric PASSWORD/GUC vectors' {
     $badSqlCases = @(
-        'CREATE ROLE bad-hyphen;',
-        'CREATE ROLE r1; DROP TABLE users;',
-        'SET default_transaction_read_only = off; SELECT pg_sleep(1);',
-        'CREATE ROLE r1; -- trailing inline comment',
-        'CREATE ROLE /* comment */ r1;',
-        'CREATE ROLE $tag$r1$tag$;',
-        "CREATE ROLE r1 PASSWORD 'secret';",
-        "CREATE ROLE r1 WITH ENCRYPTED PASSWORD 'secret';",
-        "ALTER ROLE authenticator PASSWORD 'secret';",
-        "ALTER ROLE authenticator WITH UNENCRYPTED PASSWORD 'secret';",
-        'ALTER ROLE authenticator IN ROLE supabase_admin;',
-        'ALTER ROLE authenticator IN DATABASE postgres SET search_path TO pg_temp, public;',
-        "ALTER ROLE authenticator SET search_path TO 'pg_temp, public';",
-        'ALTER ROLE authenticator IN DATABASE otherdb SET statement_timeout TO 0;'
+        @{ Sql = 'CREATE ROLE bad-hyphen;'; Expect = 'UNSUPPORTED_ROLES_SQL_STATEMENT' },
+        @{ Sql = 'CREATE ROLE r1; DROP TABLE users;'; Expect = 'REJECTED_MULTI_STATEMENT' },
+        @{ Sql = 'SET default_transaction_read_only = off; SELECT pg_sleep(1);'; Expect = 'REJECTED_MULTI_STATEMENT' },
+        @{ Sql = 'CREATE ROLE r1; -- trailing inline comment'; Expect = 'REJECTED_INLINE_COMMENT' },
+        @{ Sql = 'CREATE ROLE /* comment */ r1;'; Expect = 'REJECTED_BLOCK_COMMENT' },
+        @{ Sql = 'CREATE ROLE $tag$r1$tag$;'; Expect = 'REJECTED_DOLLAR_QUOTING' },
+        @{ Sql = "CREATE ROLE r1 PASSWORD 'secret';"; Expect = 'REJECTED_PASSWORD_LITERAL' },
+        @{ Sql = "CREATE ROLE r1 WITH ENCRYPTED PASSWORD 'secret';"; Expect = 'REJECTED_PASSWORD_LITERAL' },
+        @{ Sql = "ALTER ROLE authenticator PASSWORD 'secret';"; Expect = 'REJECTED_PASSWORD_LITERAL' },
+        @{ Sql = "ALTER ROLE authenticator WITH UNENCRYPTED PASSWORD 'secret';"; Expect = 'REJECTED_PASSWORD_LITERAL' },
+        @{ Sql = 'ALTER ROLE authenticator IN ROLE supabase_admin;'; Expect = 'REJECTED_UNSUPPORTED_ROLE_ATTRIBUTE' },
+        @{ Sql = 'ALTER ROLE authenticator IN DATABASE postgres SET search_path TO pg_temp, public;'; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator SET search_path TO 'pg_temp, public';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = 'ALTER ROLE authenticator IN DATABASE otherdb SET statement_timeout TO 0;'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' }
     )
-    foreach ($line in $badSqlCases) {
-        $threw = $false
+    foreach ($c in $badSqlCases) {
+        $threwCode = ''
         try {
-            [void](ConvertTo-FilteredRoleScript -RawLines @($line))
+            [void](ConvertTo-FilteredRoleScript -RawLines @($c.Sql))
         } catch {
-            $threw = $true
+            $threwCode = $_.Exception.Message
         }
-        if (-not $threw) {
-            throw "Unsafe statement unexpectedly accepted: $line"
+        if ($threwCode -notmatch [regex]::Escape($c.Expect)) {
+            throw "Unsafe statement did not fail with '$($c.Expect)' ($($c.Sql)): got [$threwCode]"
         }
     }
 }
@@ -526,16 +526,50 @@ Add-TestResult -Id 'T17' -Name 'SQL static checks: 02a EMPTY_ACL handling, pg_cr
     if ($sqlSuites.Count -ne 28) { throw "Expected 28 suites under supabase\tests, found $($sqlSuites.Count)." }
 }
 
-Add-TestResult -Id 'T18' -Name 'Stage 5 docs & JSON consistency: zero stale hashes/filenames/readiness states' {
-    $scanFiles = @(Get-ChildItem -LiteralPath $Stage5Dir -File | Where-Object { $_.Name -ne 'cls05b2_static_validation_tests.ps1' })
+function Test-Stage5DocAndJsonConsistency {
+    param(
+        [Parameter(Mandatory)][string]$TargetStage5Dir,
+        [AllowEmptyString()][AllowEmptyCollection()][Parameter(Mandatory)][string[]]$TargetPlanLines,
+        [Parameter(Mandatory)][string]$TargetReadinessJsonPath
+    )
+    $intendedImplFiles = @(
+        'cls05b1_capture_post44_backup.ps1',
+        'cls05b1_backup_script_review.md',
+        'cls05b1_security_remediation_report.md',
+        'cls05b2_1_decrypt_only_security_review.md',
+        'cls05b2_defect_remediation_report.md',
+        'cls05b2_independent_backup_verification.md',
+        'cls05b2_isolated_restore_drill_plan.md',
+        'cls05b2_restore_readiness_report.json'
+    )
+    $scanFiles = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    foreach ($fn in $intendedImplFiles) {
+        $fp = Join-Path $TargetStage5Dir $fn
+        if (-not (Test-Path -LiteralPath $fp -PathType Leaf)) {
+            throw "Missing required Stage 5 implementation/readiness file for T18 scan: $fp"
+        }
+        [void]$scanFiles.Add((Get-Item -LiteralPath $fp))
+    }
     $staleHits = @($scanFiles | Select-String -Pattern '1F132422CC9F967B8FA3122EF0E65257C543B2671D7E3C4|02b_capture_defacl|02c_')
     if ($staleHits.Count -gt 0) {
         throw "Found stale Stage 5 reference(s): $($staleHits[0].Filename):$($staleHits[0].LineNumber)"
     }
-    $planHdrHits = @($planLines | Where-Object { $_ -match '02a/02_acl_reset/02b|CLS-05B\.3\.4 Hardened' })
+
+    $cls05b4Plan = Join-Path $TargetStage5Dir 'cls05b4_2_default_acl_evidence_collection_plan.md'
+    if (Test-Path -LiteralPath $cls05b4Plan -PathType Leaf) {
+        $b4Stale = @(Select-String -LiteralPath $cls05b4Plan -Pattern '1F132422CC9F967B8FA3122EF0E65257C543B2671D7E3C4|(?<![A-Za-z0-9_])02b_capture_defacl\.sql\b|02c_|CLS-05B\.3\.4 Hardened')
+        if ($b4Stale.Count -gt 0) {
+            throw "Found stale Stage 5 reference(s) in collection plan: $($b4Stale[0].Filename):$($b4Stale[0].LineNumber)"
+        }
+    }
+
+    $planHdrHits = @($TargetPlanLines | Where-Object { $_ -match '02a/02_acl_reset/02b|CLS-05B\.3\.4 Hardened' })
     if ($planHdrHits.Count -gt 0) { throw 'Plan still contains stale 02a/02b or CLS-05B.3.4 label.' }
 
-    $j = Get-Content -LiteralPath $ReadJson -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not (Test-Path -LiteralPath $TargetReadinessJsonPath -PathType Leaf)) {
+        throw "Missing readiness report JSON: $TargetReadinessJsonPath"
+    }
+    $j = Get-Content -LiteralPath $TargetReadinessJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($j.overall_readiness_verdict.status -ne 'NOT_READY' -or $j.overall_readiness_verdict.default_acl_acceptance_gate -ne 'BLOCKED' -or $j.overall_readiness_verdict.plan_remediation_review_status -ne 'READY_FOR_INDEPENDENT_RE_REVIEW') {
         throw 'cls05b2_restore_readiness_report.json verdict flags do not reflect NOT_READY + BLOCKED + READY_FOR_INDEPENDENT_RE_REVIEW.'
     }
@@ -543,6 +577,71 @@ Add-TestResult -Id 'T18' -Name 'Stage 5 docs & JSON consistency: zero stale hash
     $p42 = @($j.phase_checks | Where-Object { $_.id -eq 'P4-02' })[0]
     if ($p41.status -ne 'READY_FOR_INDEPENDENT_RE_REVIEW' -or $p42.status -ne 'BLOCKED') {
         throw 'P4-01 or P4-02 phase_checks status invalid in readiness JSON.'
+    }
+}
+
+Add-TestResult -Id 'T18' -Name 'Stage 5 docs & JSON consistency: zero stale hashes/filenames/readiness states' {
+    Test-Stage5DocAndJsonConsistency -TargetStage5Dir $Stage5Dir -TargetPlanLines $planLines -TargetReadinessJsonPath $ReadJson
+
+    # Synthetic regression self-tests for T18 scoping (intended files only; no false positives from review reports)
+    $tmpT18 = Join-Path $env:TEMP ('lex_static_t18_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    try {
+        [void][System.IO.Directory]::CreateDirectory($tmpT18)
+        $synImpl = @(
+            'cls05b1_capture_post44_backup.ps1',
+            'cls05b1_backup_script_review.md',
+            'cls05b1_security_remediation_report.md',
+            'cls05b2_1_decrypt_only_security_review.md',
+            'cls05b2_defect_remediation_report.md',
+            'cls05b2_independent_backup_verification.md',
+            'cls05b2_isolated_restore_drill_plan.md'
+        )
+        foreach ($sf in $synImpl) {
+            [System.IO.File]::WriteAllText((Join-Path $tmpT18 $sf), "clean implementation text`n", $utf8NoBom)
+        }
+        $synJsonPath = Join-Path $tmpT18 'cls05b2_restore_readiness_report.json'
+        $synJsonBody = '{"overall_readiness_verdict":{"status":"NOT_READY","default_acl_acceptance_gate":"BLOCKED","plan_remediation_review_status":"READY_FOR_INDEPENDENT_RE_REVIEW"},"phase_checks":[{"id":"P4-01","status":"READY_FOR_INDEPENDENT_RE_REVIEW"},{"id":"P4-02","status":"BLOCKED"}]}'
+        [System.IO.File]::WriteAllText($synJsonPath, $synJsonBody, $utf8NoBom)
+        $synPlanPath = Join-Path $tmpT18 'cls05b4_2_default_acl_evidence_collection_plan.md'
+        [System.IO.File]::WriteAllText($synPlanPath, "02b_capture_defacl_extended.sql`n", $utf8NoBom)
+        $synReportPath = Join-Path $tmpT18 'cls05b4_7_independent_remediation_review.md'
+        $staleHashTok = '1F132422CC9F967B' + '8FA3122EF0E65257C543B2671D7E3C4'
+        $staleSqlTok  = '02b_capture_' + 'defacl.sql'
+        $staleCSqlTok = '02c_' + 'capture_defacl.sql'
+        [System.IO.File]::WriteAllText($synReportPath, "Review note discussing $staleSqlTok $staleCSqlTok $staleHashTok`n", $utf8NoBom)
+
+        # 1. Clean intended files + review report citing stale tokens -> must PASS
+        Test-Stage5DocAndJsonConsistency -TargetStage5Dir $tmpT18 -TargetPlanLines @('clean plan') -TargetReadinessJsonPath $synJsonPath
+
+        # 2. Missing intended file -> must FAIL
+        $b1Syn = Join-Path $tmpT18 'cls05b1_capture_post44_backup.ps1'
+        Remove-Item -LiteralPath $b1Syn -Force
+        $threwMiss = $false
+        try { Test-Stage5DocAndJsonConsistency -TargetStage5Dir $tmpT18 -TargetPlanLines @('clean') -TargetReadinessJsonPath $synJsonPath } catch { $threwMiss = ($_.Exception.Message -match 'Missing required Stage 5 implementation/readiness file') }
+        [System.IO.File]::WriteAllText($b1Syn, "clean`n", $utf8NoBom)
+        if (-not $threwMiss) { throw 'T18 failed to reject missing intended implementation file.' }
+
+        # 3. Regression in intended implementation file -> must FAIL
+        [System.IO.File]::WriteAllText($b1Syn, "stale $staleHashTok`n", $utf8NoBom)
+        $threwImplReg = $false
+        try { Test-Stage5DocAndJsonConsistency -TargetStage5Dir $tmpT18 -TargetPlanLines @('clean') -TargetReadinessJsonPath $synJsonPath } catch { $threwImplReg = ($_.Exception.Message -match 'Found stale Stage 5 reference') }
+        [System.IO.File]::WriteAllText($b1Syn, "clean`n", $utf8NoBom)
+        if (-not $threwImplReg) { throw 'T18 failed to detect regression in cls05b1 implementation file.' }
+
+        # 4. Regression in cls05b4_2 collection plan (legacy 02b .sql or 02c_) -> must FAIL
+        [System.IO.File]::WriteAllText($synPlanPath, "stale $staleSqlTok`n", $utf8NoBom)
+        $threwB4Reg = $false
+        try { Test-Stage5DocAndJsonConsistency -TargetStage5Dir $tmpT18 -TargetPlanLines @('clean') -TargetReadinessJsonPath $synJsonPath } catch { $threwB4Reg = ($_.Exception.Message -match 'Found stale Stage 5 reference.*collection plan') }
+        [System.IO.File]::WriteAllText($synPlanPath, "02b_capture_defacl_extended.sql`n", $utf8NoBom)
+        if (-not $threwB4Reg) { throw 'T18 failed to detect stale 02b SQL reference in collection plan.' }
+
+        # 5. Regression in PlanLines -> must FAIL
+        $threwPlan = $false
+        try { Test-Stage5DocAndJsonConsistency -TargetStage5Dir $tmpT18 -TargetPlanLines @('CLS-05B.3.4 Hardened') -TargetReadinessJsonPath $synJsonPath } catch { $threwPlan = ($_.Exception.Message -match 'Plan still contains stale') }
+        if (-not $threwPlan) { throw 'T18 failed to detect stale CLS-05B.3.4 plan header.' }
+    } finally {
+        if (Test-Path -LiteralPath $tmpT18) { Remove-Item -LiteralPath $tmpT18 -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -588,37 +687,37 @@ Add-TestResult -Id 'T20' -Name 'Role parser skips valid postgres and supabase_ad
 
 Add-TestResult -Id 'T21' -Name 'Role parser rejects pg_* roles, invalid GUCs, non-postgres DBs, and unapproved roles in ALTER ROLE IN DATABASE' {
     $rejectCases = @(
-        'ALTER ROLE pg_read_all_data IN DATABASE postgres SET statement_timeout TO ''10s'';',
-        'ALTER ROLE pg_stat_scan_tables IN DATABASE postgres RESET ALL;',
-        'ALTER ROLE "pg_monitor" IN DATABASE postgres SET lock_timeout TO 0;',
-        'ALTER ROLE "PG_custom" IN DATABASE postgres SET lock_timeout TO 0;',
-        'ALTER ROLE postgres IN DATABASE postgres SET work_mem TO ''64MB'';',
-        'ALTER ROLE postgres IN DATABASE postgres SET search_path TO pg_temp, public;',
-        'ALTER ROLE postgres IN DATABASE postgres RESET role;',
-        'ALTER ROLE supabase_admin IN DATABASE postgres SET log_statement TO ''all'';',
-        'ALTER ROLE supabase_admin IN DATABASE postgres SET search_path TO ''pg_temp, public'';',
-        'ALTER ROLE rdsadmin IN DATABASE postgres SET work_mem TO ''16MB'';',
-        'ALTER ROLE postgres IN DATABASE template1 SET statement_timeout TO ''30s'';',
-        'ALTER ROLE supabase_admin IN DATABASE otherdb RESET ALL;',
-        'ALTER ROLE rdsadmin IN DATABASE rdsadmin SET lock_timeout TO 0;',
-        'ALTER ROLE postgres IN DATABASE "Postgres" SET statement_timeout TO ''30s'';',
-        'ALTER ROLE postgres IN DATABASE PUBLIC SET statement_timeout TO ''30s'';',
-        'ALTER ROLE PUBLIC IN DATABASE postgres SET statement_timeout TO ''10s'';',
-        'ALTER ROLE "" IN DATABASE postgres SET statement_timeout TO ''10s'';',
-        'ALTER ROLE authenticator IN DATABASE "" SET statement_timeout TO ''10s'';',
-        'ALTER ROLE authenticator IN DATABASE otherdb SET statement_timeout TO ''10s'';',
-        'ALTER ROLE authenticator IN DATABASE postgres SET work_mem TO ''64MB'';',
-        'ALTER ROLE custom_app IN DATABASE postgres SET statement_timeout TO ''10s'';'
+        @{ Sql = 'ALTER ROLE pg_read_all_data IN DATABASE postgres SET statement_timeout TO ''10s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE pg_stat_scan_tables IN DATABASE postgres RESET ALL;'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE "pg_monitor" IN DATABASE postgres SET lock_timeout TO 0;'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE "PG_custom" IN DATABASE postgres SET lock_timeout TO 0;'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE postgres IN DATABASE postgres SET work_mem TO ''64MB'';'; Expect = 'REJECTED_UNSAFE_GUC' },
+        @{ Sql = 'ALTER ROLE postgres IN DATABASE postgres SET search_path TO pg_temp, public;'; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = 'ALTER ROLE postgres IN DATABASE postgres RESET role;'; Expect = 'REJECTED_UNSAFE_GUC' },
+        @{ Sql = 'ALTER ROLE supabase_admin IN DATABASE postgres SET log_statement TO ''all'';'; Expect = 'REJECTED_UNSAFE_GUC' },
+        @{ Sql = 'ALTER ROLE supabase_admin IN DATABASE postgres SET search_path TO ''pg_temp, public'';'; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = 'ALTER ROLE rdsadmin IN DATABASE postgres SET work_mem TO ''16MB'';'; Expect = 'REJECTED_UNSAFE_GUC' },
+        @{ Sql = 'ALTER ROLE postgres IN DATABASE template1 SET statement_timeout TO ''30s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE supabase_admin IN DATABASE otherdb RESET ALL;'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE rdsadmin IN DATABASE rdsadmin SET lock_timeout TO 0;'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE postgres IN DATABASE "Postgres" SET statement_timeout TO ''30s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE postgres IN DATABASE PUBLIC SET statement_timeout TO ''30s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE PUBLIC IN DATABASE postgres SET statement_timeout TO ''10s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE "" IN DATABASE postgres SET statement_timeout TO ''10s'';'; Expect = 'UNSUPPORTED_ROLES_SQL_STATEMENT' },
+        @{ Sql = 'ALTER ROLE authenticator IN DATABASE "" SET statement_timeout TO ''10s'';'; Expect = 'REJECTED_UNSUPPORTED_ROLE_ATTRIBUTE' },
+        @{ Sql = 'ALTER ROLE authenticator IN DATABASE otherdb SET statement_timeout TO ''10s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' },
+        @{ Sql = 'ALTER ROLE authenticator IN DATABASE postgres SET work_mem TO ''64MB'';'; Expect = 'REJECTED_UNSAFE_GUC' },
+        @{ Sql = 'ALTER ROLE custom_app IN DATABASE postgres SET statement_timeout TO ''10s'';'; Expect = 'REJECTED_ALTER_ROLE_IN_DATABASE' }
     )
-    foreach ($stmt in $rejectCases) {
-        $threw = $false
+    foreach ($c in $rejectCases) {
+        $threwCode = ''
         try {
-            [void](ConvertTo-FilteredRoleScript -RawLines @('CREATE ROLE custom_app;', $stmt) -TargetDatabase 'lex_cls05b2_restore_db')
+            [void](ConvertTo-FilteredRoleScript -RawLines @('CREATE ROLE custom_app;', $c.Sql) -TargetDatabase 'lex_cls05b2_restore_db')
         } catch {
-            $threw = $true
+            $threwCode = $_.Exception.Message
         }
-        if (-not $threw) {
-            throw "Unsafe/invalid ALTER ROLE IN DATABASE unexpectedly accepted: $stmt"
+        if ($threwCode -notmatch [regex]::Escape($c.Expect)) {
+            throw "ALTER ROLE IN DATABASE did not fail with '$($c.Expect)' ($($c.Sql)): got [$threwCode]"
         }
     }
 }
@@ -699,33 +798,33 @@ Add-TestResult -Id 'T24' -Name 'Role parser restricts GRANTED BY grantors to pos
     }
 
     $badCases = @(
-        @('CREATE ROLE r1;', 'CREATE ROLE r2;', 'GRANT r1 TO service_role GRANTED BY r2;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY authenticator;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY service_role;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY supabase_auth_admin;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY PUBLIC;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY pg_read_all_data;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY "Postgres";'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO postgres GRANTED BY authenticator;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO anon;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO authenticated;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO supabase_realtime_admin;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role WITH ADMIN OPTION GRANTED BY postgres;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role WITH ADMIN TRUE GRANTED BY supabase_admin;'),
-        @('CREATE ROLE r1;', 'GRANT r1 TO service_role WITH INHERIT OPTION GRANTED BY postgres;'),
-        @('GRANT postgres TO service_role;'),
-        @('GRANT supabase_admin TO authenticator;'),
-        @('GRANT rdsadmin TO authenticator;')
+        @{ Lines = @('CREATE ROLE r1;', 'CREATE ROLE r2;', 'GRANT r1 TO service_role GRANTED BY r2;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY authenticator;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY service_role;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY supabase_auth_admin;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY PUBLIC;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY pg_read_all_data;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role GRANTED BY "Postgres";'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO postgres GRANTED BY authenticator;'); Expect = 'REJECTED_GRANTED_BY_ROLE' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO anon;'); Expect = 'REJECTED_LEAST_PRIVILEGE_ROLE_DESTINATION' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO authenticated;'); Expect = 'REJECTED_LEAST_PRIVILEGE_ROLE_DESTINATION' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO supabase_realtime_admin;'); Expect = 'REJECTED_LEAST_PRIVILEGE_ROLE_DESTINATION' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role WITH ADMIN OPTION GRANTED BY postgres;'); Expect = 'REJECTED_ADMIN_OPTION_GRANT' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role WITH ADMIN TRUE GRANTED BY supabase_admin;'); Expect = 'REJECTED_ADMIN_OPTION_GRANT' },
+        @{ Lines = @('CREATE ROLE r1;', 'GRANT r1 TO service_role WITH INHERIT OPTION GRANTED BY postgres;'); Expect = 'REJECTED_UNSUPPORTED_GRANT_OPTIONS' },
+        @{ Lines = @('GRANT postgres TO service_role;'); Expect = 'REJECTED_PRIVILEGED_ROLE_ESCALATION' },
+        @{ Lines = @('GRANT supabase_admin TO authenticator;'); Expect = 'REJECTED_PRIVILEGED_ROLE_ESCALATION' },
+        @{ Lines = @('GRANT rdsadmin TO authenticator;'); Expect = 'REJECTED_PRIVILEGED_ROLE_ESCALATION' }
     )
-    foreach ($caseLines in $badCases) {
-        $threw = $false
+    foreach ($c in $badCases) {
+        $threwCode = ''
         try {
-            [void](ConvertTo-FilteredRoleScript -RawLines $caseLines -TargetDatabase 'lex_cls05b2_restore_db')
+            [void](ConvertTo-FilteredRoleScript -RawLines $c.Lines -TargetDatabase 'lex_cls05b2_restore_db')
         } catch {
-            $threw = $true
+            $threwCode = $_.Exception.Message
         }
-        if (-not $threw) {
-            throw "Disallowed grantor or privilege escalation unexpectedly succeeded: $($caseLines[-1])"
+        if ($threwCode -notmatch [regex]::Escape($c.Expect)) {
+            throw "Disallowed grantor or privilege escalation did not fail with '$($c.Expect)' ($($c.Lines[-1])): got [$threwCode]"
         }
     }
 }
@@ -756,6 +855,37 @@ Add-TestResult -Id 'T25' -Name 'Static plan includes documented runtime prefligh
     if ($eSelf.Count -ne 0) { throw "cls05b2_static_validation_tests.ps1 AST error count=$($eSelf.Count)" }
     $selfNonAscii = @([System.Text.Encoding]::UTF8.GetBytes($selfText) | Where-Object { $_ -gt 127 }).Count
     if ($selfNonAscii -ne 0) { throw "Non-ASCII bytes found in cls05b2_static_validation_tests.ps1: $selfNonAscii" }
+}
+
+Add-TestResult -Id 'T26' -Name 'Role parser rejects malformed single-quoted search_path, pg_toast, and mixed-case managed-role spoofing with expected codes' {
+    $badSearchPathCases = @(
+        @{ Sql = "ALTER ROLE authenticator SET search_path TO 'public, ';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator IN DATABASE postgres SET search_path TO 'public, ';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator SET search_path TO ', public';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator SET search_path TO '';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator IN DATABASE postgres SET search_path TO '';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator SET search_path TO 'public, pg_toast';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator IN DATABASE postgres SET search_path TO 'public, pg_toast';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = "ALTER ROLE authenticator SET search_path TO public, 'pg_toast';"; Expect = 'REJECTED_UNSAFE_GUC_VALUE' },
+        @{ Sql = 'ALTER ROLE "Postgres" SET statement_timeout TO ''10s'';'; Expect = 'REJECTED_ROLE_GUC_TARGET' },
+        @{ Sql = 'ALTER ROLE "Postgres" WITH NOLOGIN;'; Expect = 'REJECTED_UNDECLARED_ALTER_ROLE' }
+    )
+    foreach ($c in $badSearchPathCases) {
+        $threwCode = ''
+        try {
+            [void](ConvertTo-FilteredRoleScript -RawLines @($c.Sql) -TargetDatabase 'lex_cls05b2_restore_db')
+        } catch {
+            $threwCode = $_.Exception.Message
+        }
+        if ($threwCode -notmatch [regex]::Escape($c.Expect)) {
+            throw "Negative case did not fail with '$($c.Expect)' ($($c.Sql)): got [$threwCode]"
+        }
+    }
+
+    $caseMixedCreate = ConvertTo-FilteredRoleScript -RawLines @('CREATE ROLE "Postgres" WITH NOLOGIN;') -TargetDatabase 'lex_cls05b2_restore_db'
+    if ($caseMixedCreate.Summary.skipped_managed_roles -contains 'Postgres' -or $caseMixedCreate.Summary.declared_non_super_roles -notcontains 'Postgres') {
+        throw 'Quoted mixed-case "Postgres" should not be treated as excluded managed role postgres.'
+    }
 }
 
 $passed = @($results | Where-Object { $_.Status -eq 'PASS' }).Count
