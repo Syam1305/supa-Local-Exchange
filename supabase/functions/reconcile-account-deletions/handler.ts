@@ -50,23 +50,221 @@ export interface ReconcileAdapter {
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const TEXT_ENCODER = new TextEncoder();
 
 function jsonResponse(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-function constantTimeEquals(a: string, b: string): boolean {
-  if (a.length !== b.length || a.length === 0) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+/**
+ * Compares a caller-supplied credential against the expected secret without
+ * early-returning on mismatches or leaking secret length via timing branches.
+ */
+function constantTimeEquals(provided: string, expected: string): boolean {
+  const providedBytes = TEXT_ENCODER.encode(provided);
+  const expectedBytes = TEXT_ENCODER.encode(expected);
+  if (expectedBytes.length === 0) {
+    return false;
+  }
+
+  let diff = providedBytes.length ^ expectedBytes.length;
+  for (let i = 0; i < expectedBytes.length; i++) {
+    diff |= (providedBytes[i] ?? 0) ^ expectedBytes[i];
   }
   return diff === 0;
+}
+
+/**
+ * Parses a strict single-token Bearer credential from an Authorization header.
+ * Rejects missing headers, non-Bearer schemes, empty tokens, and trailing values.
+ */
+function extractBearerToken(authHeader: string | null): string {
+  if (!authHeader) {
+    return "";
+  }
+  const trimmed = authHeader.trim();
+  const match = /^Bearer\s+(\S+)$/i.exec(trimmed);
+  return match?.[1] ?? "";
 }
 
 function sanitizeCode(raw: string | undefined, fallback: string): string {
   const cleaned = (raw ?? fallback).replace(/[^a-zA-Z0-9_.-]/g, "_").slice(0, 64);
   return cleaned.length > 0 ? cleaned : fallback;
+}
+
+export interface SupabaseReconcileClient {
+  auth: {
+    admin: {
+      getUserById(uid: string): PromiseLike<{
+        data: { user: { deleted_at?: string | null } | null };
+        error: { message?: string; code?: string; status?: number } | null;
+      }>;
+      deleteUser(
+        uid: string,
+        shouldSoftDelete?: boolean,
+      ): PromiseLike<{
+        data: unknown;
+        error: { message?: string; code?: string; status?: number } | null;
+      }>;
+    };
+  };
+  rpc(
+    fn: string,
+    params?: Record<string, unknown>,
+  ): PromiseLike<{
+    data: unknown;
+    error: { message: string; code?: string } | null;
+  }>;
+}
+
+export interface ReconcileEdgeEnvDeps {
+  getEnv(name: string): string | undefined;
+  createClient(
+    url: string,
+    key: string,
+    options?: {
+      auth?: { persistSession?: boolean; autoRefreshToken?: boolean };
+    },
+  ): SupabaseReconcileClient;
+}
+
+const WORKER_JOB_NAME = "reconcile_account_deletions";
+
+export function createReconcileAccountDeletionsEdgeHandler(
+  deps: ReconcileEdgeEnvDeps,
+): (req: Request) => Promise<Response> {
+  return async (req: Request): Promise<Response> => {
+    const supabaseUrl = deps.getEnv("SUPABASE_URL");
+    const serviceRoleKey = deps.getEnv("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl?.trim() || !serviceRoleKey?.trim()) {
+      return jsonResponse(
+        { error: "Server configuration missing", code: "config_missing" },
+        500,
+      );
+    }
+
+    const adminClient = deps.createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const adapter: ReconcileAdapter = {
+      async acquireWorkerLease(runId: string, leaseSeconds: number) {
+        const { data, error } = await adminClient.rpc(
+          "acquire_account_deletion_worker_lease",
+          {
+            p_job_name: WORKER_JOB_NAME,
+            p_run_id: runId,
+            p_lease_seconds: leaseSeconds,
+          },
+        );
+        if (error) {
+          return { acquired: false, errorMessage: error.message };
+        }
+        const payload = (data ?? {}) as { acquired?: boolean };
+        return { acquired: Boolean(payload.acquired) };
+      },
+
+      async releaseWorkerLease(runId: string) {
+        await adminClient.rpc("release_account_deletion_worker_lease", {
+          p_job_name: WORKER_JOB_NAME,
+          p_run_id: runId,
+        });
+      },
+
+      async listPendingRetentionDeletions(limit: number) {
+        const { data, error } = await adminClient.rpc(
+          "list_pending_retention_account_deletions",
+          { p_limit: limit },
+        );
+        if (error) {
+          return { items: null, errorMessage: error.message };
+        }
+        return {
+          items: Array.isArray(data) ? (data as PendingRetentionDeletionItem[]) : [],
+        };
+      },
+
+      async processPendingDeletion(requestId: string) {
+        const { data, error } = await adminClient.rpc(
+          "process_pending_account_deletion",
+          { p_request_id: requestId },
+        );
+        if (error) {
+          return { errorMessage: error.message, errorCode: error.code };
+        }
+        const payload = (data ?? {}) as {
+          status?: string;
+          ready_for_auth_deletion?: boolean;
+        };
+        return {
+          status: payload.status,
+          readyForAuthDeletion: Boolean(payload.ready_for_auth_deletion),
+        };
+      },
+
+      async listPendingAuthDeletions(limit: number) {
+        const { data, error } = await adminClient.rpc(
+          "list_account_deletions_pending_auth",
+          { p_limit: limit },
+        );
+        if (error) {
+          return { items: null, errorMessage: error.message };
+        }
+        return {
+          items: Array.isArray(data) ? (data as PendingAuthDeletionItem[]) : [],
+        };
+      },
+
+      async getAuthUserById(authUserId: string) {
+        const { data, error } = await adminClient.auth.admin.getUserById(authUserId);
+        if (!error && data?.user) {
+          return {
+            exists: true,
+            deletedAt: data.user.deleted_at ?? null,
+          };
+        }
+        const status = error?.status;
+        const msg = error?.message?.toLowerCase() ?? "";
+        if (status === 404 || msg.includes("not found")) {
+          return { exists: false };
+        }
+        return {
+          exists: false,
+          errorCode: error?.code ?? `http_${status ?? 500}`,
+        };
+      },
+
+      async deleteAuthUser(authUserId: string) {
+        const { error } = await adminClient.auth.admin.deleteUser(authUserId, false);
+        if (!error) {
+          return { deleted: true };
+        }
+        const status = error.status;
+        const msg = error.message?.toLowerCase() ?? "";
+        if (status === 404 || msg.includes("not found")) {
+          return { deleted: false, alreadyMissing: true };
+        }
+        return {
+          deleted: false,
+          errorCode: error.code ?? `http_${status ?? 500}`,
+        };
+      },
+
+      async completeAuthCleanupRpc(params) {
+        const { data, error } = await adminClient.rpc(
+          "complete_account_deletion_auth_cleanup",
+          params,
+        );
+        if (error) {
+          return { data: null, errorMessage: error.message };
+        }
+        return { data: (data ?? null) as Record<string, unknown> | null };
+      },
+    };
+
+    return await handleReconcileAccountDeletions(req, adapter, { serviceRoleKey });
+  };
 }
 
 export async function handleReconcileAccountDeletions(
@@ -78,11 +276,16 @@ export async function handleReconcileAccountDeletions(
     return jsonResponse({ error: "Method not allowed", code: "method_not_allowed" }, 405);
   }
 
-  const authHeader = (req.headers.get("Authorization") ?? "").trim();
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
-  const bearer = match?.[1]?.trim() ?? "";
+  if (!options.serviceRoleKey || options.serviceRoleKey.trim().length === 0) {
+    return jsonResponse(
+      { error: "Server configuration missing", code: "config_missing" },
+      500,
+    );
+  }
 
-  if (!constantTimeEquals(bearer, options.serviceRoleKey)) {
+  const bearer = extractBearerToken(req.headers.get("Authorization"));
+
+  if (!constantTimeEquals(bearer, options.serviceRoleKey) || bearer.length === 0) {
     return jsonResponse(
       { error: "Service role authorization required.", code: "unauthorized" },
       401,
@@ -96,16 +299,17 @@ export async function handleReconcileAccountDeletions(
     const rawText = await req.text();
     if (rawText.trim().length > 0) {
       const parsed = JSON.parse(rawText);
-      if (parsed && typeof parsed === "object") {
-        if (typeof parsed.limit === "number") {
-          limit = Math.max(1, Math.min(200, Math.floor(parsed.limit)));
-        }
-        if (typeof parsed.leaseSeconds === "number") {
-          leaseSeconds = Math.max(15, Math.min(900, Math.floor(parsed.leaseSeconds)));
-        }
-        if (typeof parsed.includeRetention === "boolean") {
-          includeRetention = parsed.includeRetention;
-        }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return jsonResponse({ error: "Invalid request payload.", code: "invalid_payload" }, 400);
+      }
+      if (typeof parsed.limit === "number" && Number.isFinite(parsed.limit)) {
+        limit = Math.max(1, Math.min(200, Math.floor(parsed.limit)));
+      }
+      if (typeof parsed.leaseSeconds === "number" && Number.isFinite(parsed.leaseSeconds)) {
+        leaseSeconds = Math.max(15, Math.min(900, Math.floor(parsed.leaseSeconds)));
+      }
+      if (typeof parsed.includeRetention === "boolean") {
+        includeRetention = parsed.includeRetention;
       }
     }
   } catch {
@@ -113,8 +317,13 @@ export async function handleReconcileAccountDeletions(
   }
 
   const runId = options.runId ?? crypto.randomUUID();
-  const lease = await adapter.acquireWorkerLease(runId, leaseSeconds);
-  if (lease.errorMessage) {
+  let lease: { acquired: boolean; errorMessage?: string };
+  try {
+    lease = await adapter.acquireWorkerLease(runId, leaseSeconds);
+  } catch {
+    lease = { acquired: false, errorMessage: "lease_acquisition_exception" };
+  }
+  if (!lease || lease.errorMessage) {
     return jsonResponse(
       {
         ok: false,
@@ -155,8 +364,13 @@ export async function handleReconcileAccountDeletions(
     }> = [];
 
     if (includeRetention) {
-      const retListed = await adapter.listPendingRetentionDeletions(limit);
-      if (retListed.errorMessage || !retListed.items) {
+      let retListed: Awaited<ReturnType<ReconcileAdapter["listPendingRetentionDeletions"]>>;
+      try {
+        retListed = await adapter.listPendingRetentionDeletions(limit);
+      } catch {
+        retListed = { items: null, errorMessage: "list_retention_exception" };
+      }
+      if (!retListed || retListed.errorMessage || !retListed.items) {
         return jsonResponse(
           {
             ok: false,
@@ -173,7 +387,18 @@ export async function handleReconcileAccountDeletions(
         const reqId = item.request_id?.trim() ?? "";
         if (!reqId) continue;
 
-        const proc = await adapter.processPendingDeletion(reqId);
+        let proc: Awaited<ReturnType<ReconcileAdapter["processPendingDeletion"]>>;
+        try {
+          proc = await adapter.processPendingDeletion(reqId);
+        } catch {
+          retentionFailed++;
+          retentionResults.push({
+            request_id: reqId,
+            outcome: "process_failed",
+            error_code: "retention_process_exception",
+          });
+          continue;
+        }
         if (proc.errorMessage) {
           const msg = proc.errorMessage;
           if (msg.includes("INVALID_DELETION_STATE") || msg.includes("DELETION_REQUEST_NOT_FOUND")) {
@@ -209,8 +434,13 @@ export async function handleReconcileAccountDeletions(
       }
     }
 
-    const listed = await adapter.listPendingAuthDeletions(limit);
-    if (listed.errorMessage || !listed.items) {
+    let listed: Awaited<ReturnType<ReconcileAdapter["listPendingAuthDeletions"]>>;
+    try {
+      listed = await adapter.listPendingAuthDeletions(limit);
+    } catch {
+      listed = { items: null, errorMessage: "list_pending_exception" };
+    }
+    if (!listed || listed.errorMessage || !listed.items) {
       return jsonResponse(
         {
           ok: false,
@@ -265,7 +495,16 @@ export async function handleReconcileAccountDeletions(
         continue;
       }
 
-      const lookup = await adapter.getAuthUserById(authUserId);
+      let lookup: Awaited<ReturnType<ReconcileAdapter["getAuthUserById"]>>;
+      try {
+        lookup = await adapter.getAuthUserById(authUserId);
+      } catch {
+        const code = "auth_lookup_exception";
+        await safeCompleteCleanup(adapter, requestId, false, code);
+        retryPending++;
+        results.push({ request_id: requestId, outcome: "retry_pending", error_code: code });
+        continue;
+      }
       if (lookup.errorCode) {
         const code = sanitizeCode(lookup.errorCode, "auth_lookup_failed");
         await safeCompleteCleanup(adapter, requestId, false, code);
@@ -290,7 +529,16 @@ export async function handleReconcileAccountDeletions(
         continue;
       }
 
-      const del = await adapter.deleteAuthUser(authUserId);
+      let del: Awaited<ReturnType<ReconcileAdapter["deleteAuthUser"]>>;
+      try {
+        del = await adapter.deleteAuthUser(authUserId);
+      } catch {
+        const delErr = "auth_delete_exception";
+        await safeCompleteCleanup(adapter, requestId, false, delErr);
+        retryPending++;
+        results.push({ request_id: requestId, outcome: "retry_pending", error_code: delErr });
+        continue;
+      }
       if (del.deleted || del.alreadyMissing) {
         const fin = await safeCompleteCleanup(adapter, requestId, true, null);
         if (fin.ok) {

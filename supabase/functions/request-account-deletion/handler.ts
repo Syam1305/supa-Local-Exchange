@@ -27,15 +27,183 @@ export interface AuthClientAdapter {
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const TEXT_ENCODER = new TextEncoder();
 
 function jsonResponse(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
+/**
+ * Compares two credentials in fixed time across expected UTF-8 bytes without
+ * short-circuiting on length or byte mismatch.
+ */
+function constantTimeEquals(provided: string, expected: string): boolean {
+  const providedBytes = TEXT_ENCODER.encode(provided);
+  const expectedBytes = TEXT_ENCODER.encode(expected);
+  if (expectedBytes.length === 0) {
+    return false;
+  }
+
+  let diff = providedBytes.length ^ expectedBytes.length;
+  for (let i = 0; i < expectedBytes.length; i++) {
+    diff |= (providedBytes[i] ?? 0) ^ expectedBytes[i];
+  }
+  return diff === 0;
+}
+
+/**
+ * Parses a strict single-token Bearer credential from an Authorization header.
+ * Rejects missing headers, non-Bearer schemes, empty tokens, and trailing values.
+ */
+function extractBearerToken(authHeader: string | null): string {
+  if (!authHeader) {
+    return "";
+  }
+  const trimmed = authHeader.trim();
+  const match = /^Bearer\s+(\S+)$/i.exec(trimmed);
+  return match?.[1] ?? "";
+}
+
+function sanitizeCode(raw: string | undefined, fallback: string): string {
+  const cleaned = (raw ?? fallback).replace(/[^a-zA-Z0-9_.-]/g, "_").slice(0, 64);
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+/**
+ * Minimal structural Supabase client contract needed by the entrypoint wrapper
+ * without introducing direct third-party imports inside handler.ts.
+ */
+export interface SupabaseDeletionClient {
+  auth: {
+    getUser(jwt?: string): PromiseLike<{
+      data: { user: { id: string } | null };
+      error: { message?: string; code?: string; status?: number } | null;
+    }>;
+    signOut(options?: { scope?: "global" | "local" | "others" }): PromiseLike<unknown>;
+    admin: {
+      deleteUser(
+        uid: string,
+        shouldSoftDelete?: boolean,
+      ): PromiseLike<{
+        data: unknown;
+        error: { message?: string; code?: string; status?: number } | null;
+      }>;
+    };
+  };
+  rpc(
+    fn: string,
+    params?: Record<string, unknown>,
+  ): PromiseLike<{
+    data: unknown;
+    error: { message: string; code?: string } | null;
+  }>;
+}
+
+export interface RequestAccountDeletionEnvDeps {
+  getEnv(name: string): string | undefined;
+  createClient(
+    url: string,
+    key: string,
+    options?: {
+      auth?: { persistSession?: boolean; autoRefreshToken?: boolean };
+      global?: { headers?: Record<string, string> };
+    },
+  ): SupabaseDeletionClient;
+}
+
+export function createRequestAccountDeletionEdgeHandler(
+  deps: RequestAccountDeletionEnvDeps,
+): (req: Request) => Promise<Response> {
+  return async (req: Request): Promise<Response> => {
+    const supabaseUrl = deps.getEnv("SUPABASE_URL");
+    const anonKey = deps.getEnv("SUPABASE_ANON_KEY");
+    const serviceRoleKey = deps.getEnv("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl?.trim() || !anonKey?.trim() || !serviceRoleKey?.trim()) {
+      return jsonResponse(
+        { error: "Server configuration missing", code: "config_missing" },
+        500,
+      );
+    }
+
+    const adminClient = deps.createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const adapter: AuthClientAdapter = {
+      async getUserByJwt(jwt: string) {
+        const { data, error } = await adminClient.auth.getUser(jwt);
+        if (error || !data?.user?.id) {
+          return { userId: null, errorCode: error?.code ?? "session_expired" };
+        }
+        return { userId: data.user.id };
+      },
+
+      async requestAccountDeletionRpc(jwt, params) {
+        const userClient = deps.createClient(supabaseUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${jwt}` } },
+        });
+        const { data, error } = await userClient.rpc(
+          "request_account_deletion",
+          params,
+        );
+        if (error) {
+          return {
+            data: null,
+            errorMessage: error.message,
+            pgCode: error.code,
+          };
+        }
+        return { data: (data ?? null) as DeletionRpcResult | null };
+      },
+
+      async globalSignOut(jwt: string) {
+        const userClient = deps.createClient(supabaseUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${jwt}` } },
+        });
+        await userClient.auth.signOut({ scope: "global" });
+      },
+
+      async deleteAuthUser(authUserId: string) {
+        const { error } = await adminClient.auth.admin.deleteUser(
+          authUserId,
+          false,
+        );
+        if (!error) {
+          return { deleted: true };
+        }
+        const status = error.status;
+        if (status === 404 || error.message?.toLowerCase().includes("not found")) {
+          return { deleted: false, alreadyMissing: true };
+        }
+        return {
+          deleted: false,
+          errorCode: error.code ?? `http_${status ?? 500}`,
+        };
+      },
+
+      async completeAuthCleanupRpc(params) {
+        const { data, error } = await adminClient.rpc(
+          "complete_account_deletion_auth_cleanup",
+          params,
+        );
+        if (error) {
+          return { data: null, errorMessage: error.message };
+        }
+        return { data: (data ?? null) as Record<string, unknown> | null };
+      },
+    };
+
+    return await handleAccountDeletionRequest(req, adapter, { serviceRoleKey });
+  };
+}
+
 export async function handleAccountDeletionRequest(
   req: Request,
   adapter: AuthClientAdapter,
-  options?: { serviceRoleKey?: string },
+  options: { serviceRoleKey: string },
 ): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204 });
@@ -44,23 +212,40 @@ export async function handleAccountDeletionRequest(
     return jsonResponse({ error: "Method not allowed", code: "method_not_allowed" }, 405);
   }
 
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-  const jwt = match?.[1]?.trim() ?? "";
+  if (!options?.serviceRoleKey || options.serviceRoleKey.trim().length === 0) {
+    return jsonResponse(
+      { error: "Server configuration missing", code: "config_missing" },
+      500,
+    );
+  }
 
-  if (!jwt || (options?.serviceRoleKey && jwt === options.serviceRoleKey)) {
+  const jwt = extractBearerToken(req.headers.get("Authorization"));
+  const usesServiceRoleKey = constantTimeEquals(jwt, options.serviceRoleKey);
+
+  if (!jwt || usesServiceRoleKey) {
     return jsonResponse(
       { error: "Authenticated user session required.", code: "unauthorized" },
       401,
     );
   }
 
-  const caller = await adapter.getUserByJwt(jwt);
-  if (!caller.userId) {
+  let caller: { userId: string | null; errorCode?: string };
+  try {
+    caller = await adapter.getUserByJwt(jwt);
+  } catch {
+    return jsonResponse(
+      {
+        error: "Authentication service temporarily unavailable.",
+        code: "auth_verification_failed",
+      },
+      503,
+    );
+  }
+  if (!caller || !caller.userId) {
     return jsonResponse(
       {
         error: "Your authentication session has expired. Please sign in again.",
-        code: caller.errorCode ?? "session_expired",
+        code: sanitizeCode(caller?.errorCode, "session_expired"),
       },
       401,
     );
@@ -91,14 +276,22 @@ export async function handleAccountDeletionRequest(
       ? parsedBody.idempotencyKey.trim()
       : null;
 
-  const rpcRes = await adapter.requestAccountDeletionRpc(jwt, {
-    p_confirmation_phrase: confirmationPhrase,
-    p_reason: reason,
-    p_idempotency_key: idempotencyKey,
-  });
+  let rpcRes: Awaited<ReturnType<AuthClientAdapter["requestAccountDeletionRpc"]>>;
+  try {
+    rpcRes = await adapter.requestAccountDeletionRpc(jwt, {
+      p_confirmation_phrase: confirmationPhrase,
+      p_reason: reason,
+      p_idempotency_key: idempotencyKey,
+    });
+  } catch {
+    return jsonResponse(
+      { error: "Unable to process deletion request.", code: "deletion_rpc_error" },
+      500,
+    );
+  }
 
-  if (rpcRes.errorMessage || !rpcRes.data) {
-    const msg = rpcRes.errorMessage ?? "Deletion request failed";
+  if (!rpcRes || rpcRes.errorMessage || !rpcRes.data) {
+    const msg = rpcRes?.errorMessage ?? "Deletion request failed";
     if (msg.includes("REAUTHENTICATION_REQUIRED")) {
       return jsonResponse(
         {
@@ -185,13 +378,16 @@ export async function handleAccountDeletionRequest(
     // Non-fatal: DB status is already 'deleted' and hard auth delete follows.
   }
 
-  const authDel = await adapter.deleteAuthUser(caller.userId);
-  const authGone = authDel.deleted || Boolean(authDel.alreadyMissing);
+  let authDel: Awaited<ReturnType<AuthClientAdapter["deleteAuthUser"]>>;
+  try {
+    authDel = await adapter.deleteAuthUser(caller.userId);
+  } catch {
+    authDel = { deleted: false, errorCode: "auth_delete_exception" };
+  }
+  const authGone = Boolean(authDel?.deleted || authDel?.alreadyMissing);
 
   if (!authGone) {
-    const errCode = (authDel.errorCode ?? "auth_delete_failed")
-      .replace(/[^a-zA-Z0-9_.-]/g, "_")
-      .slice(0, 64) || "auth_delete_failed";
+    const errCode = sanitizeCode(authDel?.errorCode, "auth_delete_failed");
     try {
       await adapter.completeAuthCleanupRpc({
         p_request_id: requestId,

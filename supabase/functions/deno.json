@@ -1,0 +1,11 @@
+{
+  "lock": {
+    "frozen": true
+  },
+  "compilerOptions": {
+    "checkJs": true
+  },
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.121.0"
+  }
+}

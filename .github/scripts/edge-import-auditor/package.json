@@ -1,0 +1,17 @@
+{
+  "name": "localexchange-edge-import-auditor",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test audit.test.mjs workflow.test.mjs"
+  },
+  "dependencies": {
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "yaml": "2.8.3"
+  }
+}

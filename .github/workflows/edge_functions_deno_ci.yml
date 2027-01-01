@@ -1,0 +1,289 @@
+name: Edge Functions Deno CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lex-edge-functions-deno-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-edge-functions:
+    name: Verify Account Deletion Edge Functions (Deno 2.1.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js for the AST auditor
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.16.0"
+
+      - name: Install locked AST auditor dependencies
+        working-directory: .github/scripts/edge-import-auditor
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test the AST auditor
+        working-directory: .github/scripts/edge-import-auditor
+        run: npm test
+
+      - name: Audit all Edge Function imports and lockfile using the TypeScript AST
+        id: import_audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          if node .github/scripts/edge-import-auditor/cli.mjs audit; then
+            echo "exit_code=0" >> "$GITHUB_OUTPUT"
+            echo "status=PASS (layout, deno.lock, and AST import policy)" >> "$GITHUB_OUTPUT"
+          else
+            rc=$?
+            echo "exit_code=${rc}" >> "$GITHUB_OUTPUT"
+            echo "status=FAIL (AST auditor exit ${rc})" >> "$GITHUB_OUTPUT"
+            exit "$rc"
+          fi
+
+      - name: Setup pinned Deno 2.1.4
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: "2.1.4"
+
+      - name: Capture and verify Deno 2.1.4 version
+        id: deno_meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          DENO_RAW=$(deno --version)
+          printf '%s\n' "$DENO_RAW"
+          DENO_SHORT=$(printf '%s\n' "$DENO_RAW" | head -n 1)
+          DENO_FULL=$(printf '%s\n' "$DENO_RAW" | awk 'NR>1{printf "; "} {printf "%s", $0}')
+          if ! printf '%s\n' "$DENO_SHORT" | grep -qE '^deno 2\.1\.4($|[^0-9.])'; then
+            echo "ERROR: Expected Deno 2.1.4, got '${DENO_SHORT}'."
+            exit 1
+          fi
+          echo "deno_version=${DENO_SHORT}" >> "$GITHUB_OUTPUT"
+          echo "deno_full=${DENO_FULL}" >> "$GITHUB_OUTPUT"
+
+      - name: Hydrate and verify locked Deno dependencies (--frozen)
+        id: cache_deps
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK_DIR=$(mktemp -d)
+          trap 'rm -rf "$WORK_DIR"' EXIT
+          node .github/scripts/edge-import-auditor/cli.mjs list entrypoints > "$WORK_DIR/entrypoints.list"
+          mapfile -d '' -t ENTRYPOINT_FILES < "$WORK_DIR/entrypoints.list"
+          if [ "${#ENTRYPOINT_FILES[@]}" -eq 0 ]; then
+            echo "INFRA ERROR: Zero entrypoint files discovered." >&2
+            echo "exit_code=2" >> "$GITHUB_OUTPUT"
+            echo "status=FAIL (zero entrypoints)" >> "$GITHUB_OUTPUT"
+            exit 2
+          fi
+
+          set +e
+          deno cache --frozen --config=supabase/functions/deno.json --lock=supabase/functions/deno.lock "${ENTRYPOINT_FILES[@]}"
+          EXIT_CODE=$?
+          set -e
+
+          echo "exit_code=${EXIT_CODE}" >> "$GITHUB_OUTPUT"
+          if [ "$EXIT_CODE" -eq 0 ]; then
+            echo "status=PASS (frozen deno.lock verified)" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=FAIL (exit=${EXIT_CODE})" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$EXIT_CODE"
+
+      - name: Type-check all non-entrypoint Edge Function files (--frozen --no-remote)
+        id: check_handlers
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK_DIR=$(mktemp -d)
+          trap 'rm -rf "$WORK_DIR"' EXIT
+          node .github/scripts/edge-import-auditor/cli.mjs list handlers > "$WORK_DIR/handlers.list"
+          mapfile -d '' -t NON_ENTRY_FILES < "$WORK_DIR/handlers.list"
+          if [ "${#NON_ENTRY_FILES[@]}" -eq 0 ]; then
+            echo "INFRA ERROR: Zero non-entrypoint files discovered." >&2
+            echo "exit_code=2" >> "$GITHUB_OUTPUT"
+            echo "status=FAIL (zero files)" >> "$GITHUB_OUTPUT"
+            exit 2
+          fi
+
+          set +e
+          deno check --frozen --no-remote --config=supabase/functions/deno.json "${NON_ENTRY_FILES[@]}"
+          EXIT_CODE=$?
+          set -e
+
+          echo "exit_code=${EXIT_CODE}" >> "$GITHUB_OUTPUT"
+          if [ "$EXIT_CODE" -eq 0 ]; then
+            echo "status=PASS (${#NON_ENTRY_FILES[@]} files)" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=FAIL (${#NON_ENTRY_FILES[@]} files)" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$EXIT_CODE"
+
+      - name: Type-check each index.ts entrypoint against frozen lockfile (--frozen --no-remote)
+        id: check_entrypoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK_DIR=$(mktemp -d)
+          trap 'rm -rf "$WORK_DIR"' EXIT
+          node .github/scripts/edge-import-auditor/cli.mjs list entrypoints > "$WORK_DIR/entrypoints.list"
+          mapfile -d '' -t ENTRYPOINT_FILES < "$WORK_DIR/entrypoints.list"
+
+          OVERALL_EXIT=0
+          NESTED_COUNT=0
+          for FILE in "${ENTRYPOINT_FILES[@]}"; do
+            RELATIVE="${FILE#supabase/functions/}"
+            FUNC_NAME="${RELATIVE%%/*}"
+            case "$FUNC_NAME" in
+              request-account-deletion) KEY="req" ;;
+              reconcile-account-deletions) KEY="rec" ;;
+              expire-stale-allocations) KEY="exp" ;;
+              *)
+                echo "ERROR: Unmapped entrypoint function '$FUNC_NAME'." >&2
+                echo "exit_code=1" >> "$GITHUB_OUTPUT"
+                exit 1
+                ;;
+            esac
+
+            if deno check --frozen --no-remote --config=supabase/functions/deno.json "$FILE"; then
+              FILE_EXIT=0
+              printf 'PASS: %s (exit=0)\n' "$FILE"
+            else
+              FILE_EXIT=$?
+              printf 'FAIL: %s (exit=%s)\n' "$FILE" "$FILE_EXIT" >&2
+              if [ "$OVERALL_EXIT" -eq 0 ]; then OVERALL_EXIT=$FILE_EXIT; fi
+            fi
+
+            if [ "$RELATIVE" = "$FUNC_NAME/index.ts" ]; then
+              echo "${KEY}_exit=${FILE_EXIT}" >> "$GITHUB_OUTPUT"
+              if [ "$FILE_EXIT" -eq 0 ]; then
+                echo "${KEY}_status=PASS (frozen deno.lock @supabase/supabase-js@2.121.0)" >> "$GITHUB_OUTPUT"
+              else
+                echo "${KEY}_status=FAIL (exit=${FILE_EXIT})" >> "$GITHUB_OUTPUT"
+              fi
+            else
+              NESTED_COUNT=$((NESTED_COUNT + 1))
+            fi
+          done
+
+          echo "nested_count=${NESTED_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "exit_code=${OVERALL_EXIT}" >> "$GITHUB_OUTPUT"
+          exit "$OVERALL_EXIT"
+
+      - name: Run Edge Function unit tests (--frozen --no-prompt --no-remote)
+        id: test_handlers
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED_TESTS=33
+          WORK_DIR=$(mktemp -d)
+          trap 'rm -rf "$WORK_DIR"' EXIT
+          TEST_LOG="$WORK_DIR/deno_test_output.log"
+
+          node .github/scripts/edge-import-auditor/cli.mjs list tests > "$WORK_DIR/tests.list"
+          mapfile -d '' -t TEST_FILES < "$WORK_DIR/tests.list"
+          if [ "${#TEST_FILES[@]}" -ne 3 ]; then
+            echo "ERROR: Expected 3 test suites under supabase/functions/, discovered ${#TEST_FILES[@]}." >&2
+            echo "exit_code=1" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          set +e
+          NO_COLOR=1 deno test --no-prompt --frozen --no-remote --config=supabase/functions/deno.json "${TEST_FILES[@]}" 2>&1 | tee "$TEST_LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          CLEAN_LOG=$(sed -E 's/\x1B\[[0-9;]*[mK]//g' "$TEST_LOG")
+          SUMMARY_LINE=$(printf '%s\n' "$CLEAN_LOG" | grep -E '^(ok|FAILED)[[:space:]]*\|[[:space:]]*[0-9]+[[:space:]]+passed.*\|[[:space:]]*[0-9]+[[:space:]]+failed' | tail -n 1 || true)
+
+          PASSED="unknown"
+          FAILED="unknown"
+          IGNORED="unknown"
+          FILTERED="0"
+          TOTAL="unknown"
+
+          if [ -n "$SUMMARY_LINE" ]; then
+            PASSED=$(printf '%s\n' "$SUMMARY_LINE" | sed -nE 's/^[^|]*\|[[:space:]]*([0-9]+)[[:space:]]+passed.*$/\1/p')
+            FAILED=$(printf '%s\n' "$SUMMARY_LINE" | sed -nE 's/^[^|]*\|[^|]*\|[[:space:]]*([0-9]+)[[:space:]]+failed.*$/\1/p')
+            PARSED_IGNORED=$(printf '%s\n' "$SUMMARY_LINE" | sed -nE 's/.*\|[[:space:]]*([0-9]+)[[:space:]]+ignored.*/\1/p')
+            PARSED_FILTERED=$(printf '%s\n' "$SUMMARY_LINE" | grep -oE '[0-9]+[[:space:]]+filtered out' | head -n 1 | awk '{print $1}' || true)
+            IGNORED="${PARSED_IGNORED:-0}"
+            FILTERED="${PARSED_FILTERED:-0}"
+            PASSED="${PASSED:-unknown}"
+            FAILED="${FAILED:-unknown}"
+            if [[ "$PASSED" =~ ^[0-9]+$ ]] && [[ "$FAILED" =~ ^[0-9]+$ ]] && [[ "$IGNORED" =~ ^[0-9]+$ ]]; then
+              TOTAL=$((PASSED + FAILED + IGNORED))
+            fi
+          fi
+
+          echo "exit_code=${TEST_EXIT}" >> "$GITHUB_OUTPUT"
+          echo "test_count=${TOTAL}" >> "$GITHUB_OUTPUT"
+          echo "passed=${PASSED}" >> "$GITHUB_OUTPUT"
+          echo "failed=${FAILED}" >> "$GITHUB_OUTPUT"
+          echo "ignored=${IGNORED}" >> "$GITHUB_OUTPUT"
+          echo "filtered=${FILTERED}" >> "$GITHUB_OUTPUT"
+
+          echo "Deno Test Summary -> expected=${EXPECTED_TESTS}, total=${TOTAL}, passed=${PASSED}, failed=${FAILED}, ignored=${IGNORED}, filtered=${FILTERED}, exit_code=${TEST_EXIT}"
+
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            exit "$TEST_EXIT"
+          fi
+          if [ -z "$SUMMARY_LINE" ] || [ "$TOTAL" != "$EXPECTED_TESTS" ] || [ "$PASSED" != "$EXPECTED_TESTS" ] || [ "$FAILED" != "0" ] || [ "$IGNORED" != "0" ] || [ "$FILTERED" != "0" ]; then
+            echo "ERROR: Strict test verification failed (expected=${EXPECTED_TESTS}, total=${TOTAL}, passed=${PASSED}, failed=${FAILED}, ignored=${IGNORED}, filtered=${FILTERED})."
+            exit 1
+          fi
+
+      - name: Publish Deno CI Verification Summary
+        if: always()
+        shell: bash
+        env:
+          DENO_FULL: ${{ steps.deno_meta.outputs.deno_full }}
+          IMPORT_AUDIT_STATUS: ${{ steps.import_audit.outputs.status }}
+          IMPORT_AUDIT_EXIT: ${{ steps.import_audit.outputs.exit_code }}
+          CACHE_STATUS: ${{ steps.cache_deps.outputs.status }}
+          CACHE_EXIT: ${{ steps.cache_deps.outputs.exit_code }}
+          HANDLERS_STATUS: ${{ steps.check_handlers.outputs.status }}
+          HANDLERS_EXIT: ${{ steps.check_handlers.outputs.exit_code }}
+          REQ_STATUS: ${{ steps.check_entrypoints.outputs.req_status }}
+          REQ_EXIT: ${{ steps.check_entrypoints.outputs.req_exit }}
+          REC_STATUS: ${{ steps.check_entrypoints.outputs.rec_status }}
+          REC_EXIT: ${{ steps.check_entrypoints.outputs.rec_exit }}
+          EXP_STATUS: ${{ steps.check_entrypoints.outputs.exp_status }}
+          EXP_EXIT: ${{ steps.check_entrypoints.outputs.exp_exit }}
+          TEST_COUNT: ${{ steps.test_handlers.outputs.test_count }}
+          TEST_PASSED: ${{ steps.test_handlers.outputs.passed }}
+          TEST_FAILED: ${{ steps.test_handlers.outputs.failed }}
+          TEST_IGNORED: ${{ steps.test_handlers.outputs.ignored }}
+          TEST_FILTERED: ${{ steps.test_handlers.outputs.filtered }}
+          TEST_EXIT: ${{ steps.test_handlers.outputs.exit_code }}
+        run: |
+          set -euo pipefail
+          {
+            printf '## Edge Functions Deno CI Summary\n\n'
+            printf -- '- **Deno Runtime:** `%s`\n' "${DENO_FULL:-unknown}"
+            printf -- '- **Permissions:** `contents: read` (zero secrets, zero Cloud/DB/Docker, frozen `deno.lock` + `--no-remote` verification)\n\n'
+            printf '| Check | Outcome | Exit Code |\n'
+            printf '|---|---|---|\n'
+            printf '| AST Import Policy, Lockfile & Discovery | %s | `%s` |\n' "${IMPORT_AUDIT_STATUS:-NOT RUN}" "${IMPORT_AUDIT_EXIT:-N/A}"
+            printf '| Frozen Dependency Cache (`--frozen`) | %s | `%s` |\n' "${CACHE_STATUS:-NOT RUN}" "${CACHE_EXIT:-N/A}"
+            printf '| Non-Entrypoint File Type-Check (`--frozen --no-remote`) | %s | `%s` |\n' "${HANDLERS_STATUS:-NOT RUN}" "${HANDLERS_EXIT:-N/A}"
+            printf '| Entrypoint: `request-account-deletion/index.ts` | %s | `%s` |\n' "${REQ_STATUS:-NOT RUN}" "${REQ_EXIT:-N/A}"
+            printf '| Entrypoint: `reconcile-account-deletions/index.ts` | %s | `%s` |\n' "${REC_STATUS:-NOT RUN}" "${REC_EXIT:-N/A}"
+            printf '| Entrypoint: `expire-stale-allocations/index.ts` | %s | `%s` |\n' "${EXP_STATUS:-NOT RUN}" "${EXP_EXIT:-N/A}"
+            printf '| Unit Test Suite (`deno test --no-prompt --frozen --no-remote`, Expected: `33`) | Passed: `%s` / Total: `%s` (Failed: `%s`, Ignored: `%s`, Filtered: `%s`) | `%s` |\n\n' "${TEST_PASSED:-unknown}" "${TEST_COUNT:-unknown}" "${TEST_FAILED:-unknown}" "${TEST_IGNORED:-unknown}" "${TEST_FILTERED:-unknown}" "${TEST_EXIT:-N/A}"
+            printf '> **Operational Scope Boundary:** Dependency resolution is locked to `npm:@supabase/supabase-js@2.121.0` via `supabase/functions/deno.json` and `supabase/functions/deno.lock`. Live Cloud gateway JWT verification (`ES256`/`sb_secret_*`) and live GoTrue/PostgREST transport behavior remain validated in staging deployment integration.\n'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
